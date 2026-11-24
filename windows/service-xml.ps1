@@ -55,12 +55,13 @@ function New-RSS2ServiceXml {
 
     $accountXml = ""
     if ($Account -and $Account -ne 'LocalSystem') {
-        # Cuenta de servicio: sin contrasena (NetworkService y las cuentas
-        # virtuales no la usan) y con el derecho de inicio de sesion.
+        # Cuenta de servicio: las cuentas integradas (NetworkService, LocalService)
+        # no usan contrasena. WinSW 2.12 puede ignorar este bloque y dejar el
+        # servicio como LocalSystem; install.ps1 verifica la cuenta real con
+        # sc.exe despues de registrarlo y la corrige.
         $accountXml = @"
     <serviceaccount>
         <username>$(XmlEscape $Account)</username>
-        <password></password>
         <allowservicelogon>true</allowservicelogon>
     </serviceaccount>
 "@

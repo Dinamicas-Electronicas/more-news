@@ -11,6 +11,19 @@
 
 BEGIN;
 
+-- La tabla la crea el backend en su initDB(), DESPUES de las migraciones: en
+-- una instalacion nueva hay que crearla aqui o los ALTER de abajo fallan con
+-- "relation user_saved_searches does not exist". Misma definicion que
+-- backend/cmd/server/main.go.
+CREATE TABLE IF NOT EXISTS user_saved_searches (
+    id SERIAL PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(20) NOT NULL,
+    label VARCHAR(255) NOT NULL,
+    params JSONB NOT NULL,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
 ALTER TABLE user_saved_searches ADD COLUMN IF NOT EXISTS last_used TIMESTAMP;
 ALTER TABLE user_saved_searches ADD COLUMN IF NOT EXISTS use_count INTEGER DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_saved_searches_last_used ON user_saved_searches(last_used DESC);

@@ -449,6 +449,18 @@ function Install-WinSWService {
     }
     if ($LASTEXITCODE -ne 0) { Fail "WinSW no pudo instalar el servicio $Id" }
 
+    # WinSW puede ignorar <serviceaccount> (sobre todo si no hay contrasena) y
+    # dejar el servicio como LocalSystem sin devolver error. El SCM es la
+    # fuente de verdad: se comprueba y, si hace falta, se aplica con sc.exe.
+    if ($ServiceAccount -and $ServiceAccount -ne 'LocalSystem') {
+        $actual = (Get-CimInstance Win32_Service -Filter "Name='$Id'" -ErrorAction SilentlyContinue).StartName
+        if ($actual -and $actual -ne $ServiceAccount) {
+            & sc.exe config $Id obj= "$ServiceAccount" | Out-Null
+            $actual = (Get-CimInstance Win32_Service -Filter "Name='$Id'" -ErrorAction SilentlyContinue).StartName
+            Write-Warning "Cuenta de ${Id}: solicitada=$ServiceAccount efectiva=$actual"
+        }
+    }
+
     try { Start-Service -Name $Id -ErrorAction Stop } catch {
         Start-Sleep -Seconds 2
         Start-Service -Name $Id -ErrorAction SilentlyContinue
@@ -459,6 +471,18 @@ function Install-WinSWService {
         Start-Sleep -Seconds 1
     }
     $s = Get-Service -Name $Id -ErrorAction SilentlyContinue
+    if ((-not $s -or $s.Status -ne "Running") -and $ServiceAccount -and $ServiceAccount -ne 'LocalSystem') {
+        # Ultimo recurso documentado: la cuenta no arranca en este equipo.
+        & sc.exe config $Id obj= "LocalSystem" | Out-Null
+        Write-Warning "AVISO: $Id no arranco con $ServiceAccount; se degrada a LocalSystem."
+        Start-Service -Name $Id -ErrorAction SilentlyContinue
+        for ($i = 0; $i -lt 20; $i++) {
+            $s = Get-Service -Name $Id -ErrorAction SilentlyContinue
+            if ($s -and $s.Status -eq "Running") { break }
+            Start-Sleep -Seconds 1
+        }
+        $s = Get-Service -Name $Id -ErrorAction SilentlyContinue
+    }
     if (-not $s -or $s.Status -ne "Running") {
         Fail "El servicio $Id no arranco. Revisa $LogsDir\$Id.err.log"
     }
@@ -560,7 +584,7 @@ if (-not $ok) {
 }
 
 Set-Content -Path (Join-Path $DataDir "install-ok.txt") -Encoding ascii `
-    -Value ("installed_at=" + (Get-Date).ToString("s") + "`napp_dir=$AppDir`nport=$AppPort`nservice_account=$ServiceAccount")
+    -Value ("installed_at=" + (Get-Date).ToString("s") + "`napp_dir=$AppDir`nport=$AppPort`nservice_account=$ServiceAccount`nservice_account_effective=" + ((Get-CimInstance Win32_Service -Filter "Name='RSS2Server'" -ErrorAction SilentlyContinue).StartName))
 # El marcador lo lee verify.ps1 desde una cuenta estandar.
 & icacls.exe (Join-Path $DataDir "install-ok.txt") /grant "*S-1-5-32-545:(R)" | Out-Null
 
