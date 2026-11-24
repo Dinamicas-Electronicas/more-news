@@ -1,6 +1,8 @@
 # RSS2 2.0 — Esquema monolítico, instalador nativo y agente de bandeja
 
-**Estado**: propuesta para aprobación · 24 de noviembre de 2026
+**Estado**: F1 completada (2026-11-24). F2 (motor `rss2ctl`) y F3 (UI nativa)
+son las siguientes fases. La instalación actual sigue funcionando con 12
+servicios; el esquema monolítico se aplicará en la próxima instalación.
 **Sustituye**: `specs/11-windows-desktop/spec.md` §WIN-05 (migraciones) y la
 parte de actualización incremental de §WIN-07. El resto de WIN sigue vigente.
 
@@ -27,6 +29,20 @@ Simplificar y cerrar la edición Windows con cuatro cambios de fondo:
 
 También se conserva y pule lo ya entregado: panel **System** con traducciones,
 servicios, configuración de workers y GPU.
+
+### F1 ejecutada (2026-11-24)
+
+- Copia de las migraciones en `archive/2026-11-24-migrations/` (74 SQL +
+  `migrate.ps1` + `migrations.sh` + `migrations/`).
+- `database/schema.sql` generado de la base con las 74 migraciones aplicadas y
+  validado en una base limpia: **56 tablas**, pgvector, `app.schema` 1.0.0.
+- `database/seed/core.sql`: 6 continentes, 195 países, 15 categorías,
+  12 idiomas y 3 claves de configuración.
+- `make check-schema` contra `database/schema.sql`: sin deriva.
+- Se retiraron `init-db/`, `migrations/`, `migrate.ps1` y
+  `scripts/migrations.sh`; `install.ps1`, Docker, CI, Makefile y docs usan el
+  esquema monolítico.
+- Commit `efef7ed`.
 
 ## 2. Problemas observados (línea base)
 
