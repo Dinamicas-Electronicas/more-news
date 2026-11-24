@@ -130,6 +130,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "go build rss-ingestor fallo" }
 } finally { Pop-Location }
 
+# Motor de instalación/control (F2): sin PowerShell.
+Push-Location (Join-Path $Root "backend")
+try {
+    & $go build -trimpath -ldflags "-s -w" -o (Join-Path $BinDir "rss2ctl.exe") "./cmd/rss2ctl"
+    if ($LASTEXITCODE -ne 0) { throw "go build rss2ctl fallo" }
+} finally { Pop-Location }
+
 # --- 2b) WinSW: wrapper de servicios ----------------------------------------
 # Un .exe normal no se puede registrar con New-Service (error 1053: no
 # implementa el protocolo del SCM). WinSW lo envuelve, reinicia al fallar y
