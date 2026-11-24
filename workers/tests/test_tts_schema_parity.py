@@ -2,10 +2,9 @@
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
-"""El esquema TTS debe ser el mismo en los tres sitios donde vive:
+"""El esquema TTS debe ser el mismo en los dos sitios donde vive:
 
-- ``init-db/57-add-tts.sql`` (fuente canonica para bases nuevas)
-- ``migrations/add_tts.sql`` (bases existentes)
+- ``database/schema.sql`` (fuente canonica)
 - ``workers/tts/schema.py`` (el servicio lo asegura al arrancar)
 
 Si divergen, el servicio podria crear tablas distintas de las que espera el
@@ -23,13 +22,11 @@ from workers.tts.schema import DDL_STATEMENTS
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-SQL_FILES = [
-    os.path.join(REPO_ROOT, "init-db", "57-add-tts.sql"),
-    os.path.join(REPO_ROOT, "migrations", "add_tts.sql"),
-]
+SQL_FILES = [os.path.join(REPO_ROOT, "database", "schema.sql")]
 
 CREATE_TABLE_RE = re.compile(
-    r"CREATE TABLE IF NOT EXISTS\s+(\w+)\s*\((.*?)\n\s*\)", re.DOTALL | re.IGNORECASE
+    r"CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?(\w+)\s*\((.*?)\n\s*\)",
+    re.DOTALL | re.IGNORECASE,
 )
 
 _CONSTRAINT_KEYWORDS = (
@@ -48,7 +45,7 @@ def extract_tables(sql: str) -> dict:
             line = raw_line.strip().rstrip(",")
             if not line or line.startswith("--"):
                 continue
-            first = line.split()[0].lower()
+            first = line.split()[0].lower().strip('"')
             if first in _CONSTRAINT_KEYWORDS:
                 continue
             columns.add(first)
@@ -70,7 +67,7 @@ EXPECTED_TABLES = {
 }
 
 
-@pytest.mark.parametrize("path", SQL_FILES, ids=["init-db", "migrations"])
+@pytest.mark.parametrize("path", SQL_FILES, ids=["schema"])
 def test_sql_files_have_the_same_tables(path):
     if not os.path.isfile(path):
         pytest.skip("Fichero de esquema no encontrado: %s" % path)
@@ -79,7 +76,7 @@ def test_sql_files_have_the_same_tables(path):
     assert set(tables) == EXPECTED_TABLES
 
 
-@pytest.mark.parametrize("path", SQL_FILES, ids=["init-db", "migrations"])
+@pytest.mark.parametrize("path", SQL_FILES, ids=["schema"])
 def test_python_ddl_matches_the_sql_files(path):
     if not os.path.isfile(path):
         pytest.skip("Fichero de esquema no encontrado: %s" % path)
@@ -90,13 +87,3 @@ def test_python_ddl_matches_the_sql_files(path):
     assert set(python_tables) == set(sql_tables), "Las tablas no coinciden"
     for table, columns in sql_tables.items():
         assert python_tables[table] == columns, "Las columnas de %s no coinciden" % table
-
-
-def test_the_two_sql_files_are_identical():
-    if not all(os.path.isfile(path) for path in SQL_FILES):
-        pytest.skip("Ficheros de esquema no encontrados")
-    with open(SQL_FILES[0], "r", encoding="utf-8") as handle:
-        first = handle.read()
-    with open(SQL_FILES[1], "r", encoding="utf-8") as handle:
-        second = handle.read()
-    assert extract_tables(first) == extract_tables(second)

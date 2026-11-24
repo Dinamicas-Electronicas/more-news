@@ -151,7 +151,7 @@ Hay dos formatos de entrega:
 El Setup online muestra la **página de descarga nativa**: cada archivo, su
 tamaño, lo descargado, la velocidad y el porcentaje, verificando el SHA-256.
 Antes de instalar resume los componentes y el total; después muestra el avance
-de PostgreSQL, migraciones, feeds y servicios. El inventario completo de los
+de PostgreSQL, esquema, feeds y servicios. El inventario completo de los
 31.587 ficheros instalados queda en `components\payload-files.csv`.
 
 | Variante | Contenido |
@@ -163,7 +163,7 @@ de PostgreSQL, migraciones, feeds y servicios. El inventario completo de los
 
 La variante de escritorio con IA está instalada y verificada: 12 servicios
 `Running`, `verify.ps1` → “Todo correcto”, `RSS2.exe --smoke-test` = 0,
-74 migraciones y búsqueda semántica 200. El **Setup online** se probó con un
+esquema 1.0.0 (una sola estructura) y búsqueda semántica 200. El **Setup online** se probó con un
 servidor HTTP local (2 MB + 4,6 GB de componentes) y dio el mismo resultado.
 
 El panel **System** (`/admin/workers`) muestra las traducciones pendientes y su
@@ -180,7 +180,7 @@ descargar el pack CUDA/cuDNN y cambiar el traductor a GPU; sin GPU sigue en CPU.
 2. En el online, marca los componentes (IA y traductor vienen activados) y
    acepta: descarga los ZIP, verifica su SHA-256 y los extrae con el manifiesto.
 3. El Setup crea `%ProgramData%\RSS2`, inicializa la base en el puerto **55432**,
-   aplica las migraciones, siembra `feeds.csv` y registra/arranca los servicios.
+   aplica `database/schema.sql`, siembra `feeds.csv` y registra/arranca los servicios.
    Si el API no responde en `/health`, aborta con código 9 y deja la ruta de
    `install.log`.
 4. Abre **RSS2** desde el menú Inicio o el acceso directo. El primer usuario
@@ -225,8 +225,8 @@ Detalles, tamaños, hashes, fases y criterios:
 [`docs/INSTALACION-COMPLETA.md`](docs/INSTALACION-COMPLETA.md).
 
 Solo los binarios, sin MSVC ni Inno Setup: `make windows` (deja `bin/windows/*.exe`
-con la SPA dentro). Las migraciones de la base nativa se aplican con
-`migrate.ps1`; en la edición Docker, con `make migrate` / `make migrate-status`.
+con la SPA dentro). El esquema nativo se aplica desde `database/schema.sql` y
+`database/seed/core.sql`; en Docker, el entrypoint monta esos mismos archivos.
 
 ---
 
@@ -692,14 +692,11 @@ rss2/
 │   ├── prepare_tts_models.sh # Descarga los pesos del motor de voz
 │   └── setup_tts_test_db.sh  # Base de datos de pruebas del TTS
 │
-├── init-db/                  # Scripts SQL de inicialización (orden alfabético)
-│   ├── 00-complete-schema.sql # Schema base + extensión pgvector
-│   ├── 01.schema.sql          # Tablas mínimas idempotentes
-│   ├── 02-…-04-*.sql          # Continentes, categorías y países
-│   ├── 05-…-70-*.sql          # Migraciones incrementales
-│   └── 99_stable_keys.sql     # Claves ISO/estables
-│
-├── migrations/               # Migraciones para bases ya existentes
+├── database/                 # Esquema monolítico (sin migraciones)
+│   ├── schema.sql            # Estructura completa; se aplica en base vacía
+│   ├── schema.version        # Versión y hash del esquema
+│   ├── seed/core.sql         # Países, categorías, idiomas y configuración
+│   └── maintenance/          # SQL operativo (deduplicación, etc.)
 │
 ├── specs/                    # Especificaciones
 │   ├── 00-architecture/      # Arquitectura del sistema
@@ -769,7 +766,7 @@ torch y tres motores y es la más pesada del proyecto. Si no está activo, los
 endpoints `/api/tts/*` responden `503` y el resto de la aplicación funciona
 igual.
 
-En una base nueva, `init-db/57-add-tts.sql` se aplica solo.
+En una base nueva, `database/schema.sql` ya incluye las tablas TTS.
 
 #### Variables del servicio `tts`
 

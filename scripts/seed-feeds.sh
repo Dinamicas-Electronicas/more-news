@@ -43,7 +43,7 @@ psql_run() {
 
 echo "==> Esperando a que el esquema esté inicializado"
 # En el primer arranque Postgres está aceptando conexiones (y pg_isready dice
-# "ok") MIENTRAS aplica init-db/. Se espera a una tabla de las últimas
+# "ok") MIENTRAS se aplica database/schema.sql. Se espera a una tabla de las últimas
 # migraciones (66) para no sembrar ni arrancar el ingestor con un esquema a
 # medias (noticias.feed_id es de la 61 y noticias.lang de la 64).
 for _ in $(seq 1 150); do
@@ -79,7 +79,7 @@ psql_run -q -c "\\copy _seed_feeds FROM pstdin WITH (FORMAT csv, HEADER true)" <
 BEFORE="$(psql_run -tA -c "SELECT count(*) FROM feeds;")"
 
 # categoria_id / pais_id se resuelven por nombre para no depender de que los
-# ids del CSV coincidan con el seed de init-db/.
+# ids del CSV coincidan con el seed de database/.
 psql_run -q -c "
 INSERT INTO feeds (nombre, descripcion, url, categoria_id, pais_id, idioma, activo, fallos)
 SELECT

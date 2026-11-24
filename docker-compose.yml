@@ -39,7 +39,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - ./data/pgdata:/var/lib/postgresql/data
-      - ./init-db:/docker-entrypoint-initdb.d:ro
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed/core.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     # Docker asigna 64 MB a /dev/shm por contenedor: con consultas que usan
     # agregación hash en paralelo Postgres falla con «could not resize shared
     # memory segment… No space left on device» (SQLSTATE 53100) y se caen
@@ -65,11 +66,11 @@ services:
       -c autovacuum_max_workers=3
       -c wal_level=replica
     healthcheck:
-      # -h 127.0.0.1 es importante: durante la inicialización (init-db/) el
+      # -h 127.0.0.1 es importante: durante la inicialización (database/) el
       # entrypoint arranca un servidor temporal que solo escucha en el socket
-      # Unix. Sin -h, pg_isready responde "ok" mientras las migraciones aún se
-      # aplican y los workers arrancan con un esquema a medias. Por TCP el
-      # puerto solo abre cuando init-db/ ha terminado.
+      # Unix. Sin -h, pg_isready responde "ok" mientras se aplica el esquema
+      # y los workers no arrancan con un esquema a medias. Por TCP el
+      # puerto solo abre cuando el esquema ha terminado.
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       timeout: 5s

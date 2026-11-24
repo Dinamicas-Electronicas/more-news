@@ -121,9 +121,9 @@ if (-not $envBody) {
             Check "consulta pgvector" ($LASTEXITCODE -eq 0 -and $vector -eq "0")
             $feeds = (& $psql -h 127.0.0.1 -p $PgPort -U $DbUser -d $DbName -tAc "SELECT count(*) FROM feeds;" | Out-String).Trim()
             $news  = (& $psql -h 127.0.0.1 -p $PgPort -U $DbUser -d $DbName -tAc "SELECT count(*) FROM noticias;" | Out-String).Trim()
-            $migs  = (& $psql -h 127.0.0.1 -p $PgPort -U $DbUser -d $DbName -tAc "SELECT count(*) FROM app.schema_migrations;" | Out-String).Trim()
+            $schema = (& $psql -h 127.0.0.1 -p $PgPort -U $DbUser -d $DbName -tAc "SELECT version FROM app.schema WHERE id;" | Out-String).Trim()
             Check "feeds"    ([int]$feeds -gt 0) "=$feeds"
-            Check "migraciones" ([int]$migs -gt 0) "=$migs"
+            Check "esquema"  ($schema -ne "") "=$schema"
             Write-Host ("  INFO    noticias = {0}" -f $news) -ForegroundColor DarkGray
         }
     }

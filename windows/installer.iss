@@ -82,7 +82,8 @@ Filename: "powershell.exe"; \
 Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{app}\pgsql"
 Type: filesandordirs; Name: "{app}\ai"
-Type: filesandordirs; Name: "{app}\init-db"
+Type: filesandordirs; Name: "{app}\database"
+Type: files;          Name: "{app}\rss2.ico"
 Type: filesandordirs; Name: "{app}\__pycache__"
 
 [Code]

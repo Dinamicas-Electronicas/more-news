@@ -14,7 +14,7 @@ Que `RSS2-Setup-<versión>.exe` deje una instalación **completa y autónoma**:
 - IA base: langdetect, NER y embeddings,
 - traductor NLLB-200 (CTranslate2 int8),
 - **TTS** (MeloTTS, OpenVoice, Chatterbox) y sus pesos,
-- `feeds.csv`, `entity_config.json`, migraciones y scripts.
+- `feeds.csv`, `entity_config.json`, `database/schema.sql` y scripts.
 
 Dos modos posibles:
 
@@ -31,7 +31,7 @@ cubre el resto y el flujo de descarga.
 
 | Componente | Contenido | Comprimido | Instalado |
 |---|---|---|---|
-| `core` | 9 binarios Go + SPA + scripts + migraciones + feeds | ~65 MB | ~150 MB |
+| `core` | 9 binarios Go + SPA + scripts + esquema + feeds | ~65 MB | ~150 MB |
 | `pgsql` | PostgreSQL 16 portable (bin/lib/share/include) | ~380 MB | ~1,1 GB |
 | `pgvector` | `vector.dll` + SQL (se compila en el build) | <1 MB | ~5 MB |
 | `webview2` | Runtime fijo WebView2 x64 | ~130-250 MB (CAB) | ~770 MB |
@@ -99,7 +99,7 @@ Lo que hace hoy el bootstrap:
    - si no, lo copia de `-LocalDir` (offline) o lo descarga con `curl.exe`
      (`--retry 3`, reanudación con `-C -`);
    - verifica el SHA-256 y extrae **directamente** en `{app}` con `tar.exe`.
-3. Ejecuta el `install.ps1` actual (initdb, migraciones, feeds, servicios,
+3. Ejecuta el `install.ps1` actual (initdb, esquema, feeds, servicios,
    health check).
 4. Si un componente **requerido** falla, el Setup devuelve 9 con mensaje y la
    ruta de `install.log`; si falla uno opcional, se omite con aviso. No hay
@@ -133,7 +133,7 @@ bootstrap.ps1 -Manifest payload-manifest.json -Dest "C:\Program Files\RSS2" `
 Implementado en `windows/installer-online.iss`:
 
 - `[Files]` solo copia el stub: `bootstrap.ps1`, `run-install.ps1`,
-  `install.ps1`, `uninstall.ps1`, `verify.ps1`, `migrate.ps1`,
+  `install.ps1`, `uninstall.ps1`, `verify.ps1`,
   `seed-feeds.ps1`, `service-xml.ps1`, `payload-manifest.json` y licencias
   (~2 MB de Setup).
 - `[Components]` ofrece IA base y traductor (TTS cuando exista el artefacto).
@@ -145,7 +145,7 @@ Implementado en `windows/installer-online.iss`:
 - La extracción la hace Inno (`extractarchive`) durante la instalación normal,
   con su barra de progreso; el bootstrap solo se usa en modo silencioso.
 - `run-install.ps1` + `install.ps1 -ProgressFile` alimentan una segunda página
-  de progreso con las fases: PostgreSQL, configuración, migraciones, feeds,
+  de progreso con las fases: PostgreSQL, configuración, esquema, feeds,
   servicios y health check.
 - Si falla, `GetCustomSetupExitCode` devuelve **9** y un mensaje con la ruta de
   `install.log`; los servicios se detienen antes de copiar nada.
@@ -285,7 +285,7 @@ Instalación en silencio con `/COMPONENTS=ai,translator` desde
 - Búsqueda semántica = 200 (los primeros intentos dan 500 mientras el worker de
   embeddings carga el modelo, ~3 min; no es un fallo de la instalación).
 - `verify.ps1` (variante offline del mismo payload) = “Todo correcto”, 74
-  migraciones y pgvector.
+  esquema 1.0.0 y pgvector.
 - Interfaz verificada con capturas: la página **Componentes** muestra
   “deteccion”, “instalados” y el aviso **4581 MB de app + ~1,5 GB de base**;
   la página **Destino** exige **5,88 GB** libres; **Ready** resume 4589 MB de
@@ -304,7 +304,7 @@ aborta con “Checksum incorrecto…” y no extrae nada.
 **Desinstalación y release limpio**: `unins000.exe /VERYSILENT` → exit 0,
 0 servicios y `C:\Program Files\RSS2` eliminado. **No se conservan datos entre
 releases**: el flujo borra `C:\ProgramData\RSS2` y la instalación arranca con
-base nueva (sin migraciones ni recuperación de `pgdata`).
+base nueva (con el esquema monolítico y sin recuperación de `pgdata`).
 
 ### 8.5 Pendiente
 

@@ -41,8 +41,7 @@ RUN pip install --no-cache-dir \
 RUN python -m spacy download es_core_news_lg
 
 COPY workers/ ./workers/
-COPY init-db/ ./init-db/
-COPY migrations/ ./migrations/
+COPY database/ ./database/
 COPY entity_config.json .
 
 ENV DB_HOST=db

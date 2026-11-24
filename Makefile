@@ -4,7 +4,7 @@
 
 # RSS2 Workers Makefile
 
-.PHONY: all build clean deps ingestor scraper discovery topics related server test parity headers headers-check sanitize sanitize-dry-run sanitize-restore sanitize-local entities-scan entities-scan-apply entities-scan-local alerts-prune alerts-prune-apply alerts-prune-local dedupe-noticias event-clustering tts-models tts-test-db tts-test tts-test-local deploy seed-feeds verify check-schema migrate migrate-status migrate-baseline migrate-sql windows
+.PHONY: all build clean deps ingestor scraper discovery topics related server test parity headers headers-check sanitize sanitize-dry-run sanitize-restore sanitize-local entities-scan entities-scan-apply entities-scan-local alerts-prune alerts-prune-apply alerts-prune-local dedupe-noticias event-clustering tts-models tts-test-db tts-test tts-test-local deploy seed-feeds verify check-schema windows
 
 # Binary output directory
 BIN_DIR := bin
@@ -136,7 +136,7 @@ alerts-prune-local:
 # regenera los contadores por fuente. Es idempotente: se puede repetir.
 dedupe-noticias:
 	docker compose exec -T db psql -v ON_ERROR_STOP=1 -U $${POSTGRES_USER:-rss} -d $${POSTGRES_DB:-rss} \
-		-f /docker-entrypoint-initdb.d/63-dedupe-noticias.sql
+		< database/maintenance/dedupe-noticias.sql
 
 # Despliegue completo en un paso (credenciales, build, up, seed de feeds).
 # Ver ./deploy.sh --help para las opciones (--with-tts, --no-seed, --no-build).
@@ -151,9 +151,8 @@ seed-feeds:
 verify:
 	./scripts/verify-deploy.sh
 
-# Comprueba que la base tiene todo lo que declaran los scripts de init-db/.
-# init-db/ solo se ejecuta en la PRIMERA inicializacion: una migracion
-# anadida despues no se aplica nunca y el sistema se rompe en silencio.
+# Comprueba que la base viva coincide con database/schema.sql.
+# El esquema es un unico archivo; no hay migraciones incrementales.
 check-schema:
 	@set -a; [ -f .env ] && . ./.env; set +a; \
 	DB_HOST=$${DB_HOST:-db} DB_PASS=$${POSTGRES_PASSWORD:-rss} \
@@ -223,29 +222,11 @@ docker-build:
 	docker compose --profile tts build tts
 
 # ---------------------------------------------------------------------------
-# Migraciones de init-db/ sobre la base del compose
+# Esquema monolítico
 # ---------------------------------------------------------------------------
-# init-db/ solo se aplica entero en la PRIMERA inicializacion: cualquier
-# migracion anadida despues se aplica con estos targets, que registran version
-# y checksum en app.schema_migrations. En la instalacion Windows nativa el
-# equivalente es windows\migrate.ps1.
-migrate-status:
-	bash scripts/migrations.sh status
-
-migrate:
-	bash scripts/migrations.sh apply
-
-# Marca como aplicado lo que ya esta en una base creada antes del registro
-# (p. ej. una copia importada de Linux). Solo se ejecuta una vez.
-migrate-baseline:
-	bash scripts/migrations.sh baseline
-
-# Aplica UN fichero suelto sin registrarlo (migraciones que documentan su uso
-# manual): make migrate-sql FILE=init-db/72-orchestration-jobs.sql
-migrate-sql:
-	@test -n "$(FILE)" || (echo "Uso: make migrate-sql FILE=init-db/72-orchestration-jobs.sql" >&2; exit 1)
-	docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U $${POSTGRES_USER:-rss} -d $${POSTGRES_DB:-rss} \
-		-f /docker-entrypoint-initdb.d/$(notdir $(FILE))
+# database/schema.sql es la única fuente de verdad y se aplica solo sobre una
+# base vacía. No hay migraciones incrementales ni app.schema_migrations.
+# Para desarrollo, recrea el volumen de PostgreSQL y vuelve a desplegar.
 
 # ---------------------------------------------------------------------------
 # Edicion Windows nativa (ver windows/README.md)

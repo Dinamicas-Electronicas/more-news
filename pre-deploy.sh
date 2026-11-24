@@ -255,10 +255,10 @@ deploy_with_compose() {
         echo -e "${GREEN}✅ Esperando inicialización del schema...${NC}"
         sleep 10
         
-        # Ejecutar scripts SQL si existen
-        if [ -d init-db ] && [ "$(ls -A init-db 2>/dev/null)" ]; then
-            echo -e "${YELLOW}📄 Ejecutando scripts de inicialización...${NC}"
-            docker compose exec -T db psql -U rss -d rss -f /docker-entrypoint-initdb.d/*.sql 2>&1 | head -20 || true
+        # El entrypoint de PostgreSQL aplica database/schema.sql y
+        # database/seed/core.sql montados en /docker-entrypoint-initdb.d/.
+        if [ -f database/schema.sql ]; then
+            echo -e "${GREEN}✅ Esquema monolítico montado (lo aplica el entrypoint)${NC}"
         fi
         
         # Verificar Redis

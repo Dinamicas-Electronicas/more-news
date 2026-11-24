@@ -1,5 +1,11 @@
 # RSS2 Desktop para Windows
 
+> **Actualizado 2026-11-24:** la migración incremental de WIN-05 y la parte de
+> actualización de WIN-07 quedan sustituidas por
+> [`specs/13-installer-agent-monolith/spec.md`](../13-installer-agent-monolith/spec.md):
+> esquema monolítico (`database/schema.sql`), instalador nativo sin PowerShell
+> y agente de bandeja.
+
 **Estado** Propuesta de implementación y aceptación · 23 de noviembre de 2026
 
 ## 1. Objetivo y alcance

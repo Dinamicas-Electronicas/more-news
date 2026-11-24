@@ -16,7 +16,7 @@ mismo código Go y el mismo frontend.
 
 | Ruta | Contenido |
 |---|---|
-| `C:\Program Files\RSS2\` | binarios (`bin\`), PostgreSQL portable (`pgsql\`), AI pack (`ai\`), runtime WebView2 privado (`webview2\`), `init-db\`, `feeds.csv`, scripts de mantenimiento |
+| `C:\Program Files\RSS2\` | binarios (`bin\`), PostgreSQL portable (`pgsql\`), AI pack (`ai\`), runtime WebView2 privado (`webview2\`), `database\`, `feeds.csv`, scripts de mantenimiento |
 | `C:\ProgramData\RSS2\` | `pgdata\` (**no borrar**), `services\` (XML de WinSW), `logs\`, `rss2.env`, `wiki_images\`, `tts_audio\`, `tts_voices\`, `tts_tmp\`, `models\`, `install-ok.txt` |
 | `%LOCALAPPDATA%\RSS2\WebView2\` | perfil del navegador embebido (por usuario) |
 
@@ -101,8 +101,8 @@ El `.exe` copia los ficheros, para los servicios anteriores y ejecuta
 2. `initdb` con `scram-sha-256`, UTF-8, locale ICU `es` (con reintento en `C`),
    `listen_addresses=127.0.0.1` y puerto 55432;
 3. registra `RSS2Postgres` y espera a que acepte conexiones;
-4. crea la base `rss` y aplica **solo las migraciones pendientes**
-   (`migrate.ps1`, registro con checksum en `app.schema_migrations`);
+4. crea la base `rss` y aplica el **esquema monolítico** (`database\schema.sql` + semilla)
+   en una base vacía (`app.schema` guarda versión y hash);
 5. siembra `feeds.csv` si la tabla `feeds` está vacía y aún no se sembró;
 6. activa las feature flags de los trabajos SQL disponibles;
 7. escribe `rss2.env` y registra cada servicio con WinSW;
@@ -115,8 +115,9 @@ Reparar o actualizar sin instalador (como administrador):
 powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" -AppDir "C:\Program Files\RSS2"
 ```
 
-Conserva `pgdata`, `rss2.env`, la contraseña y `SECRET_KEY`; reaplica solo las
-migraciones nuevas y vuelve a registrar los servicios.
+Conserva `pgdata`, `rss2.env`, la contraseña y `SECRET_KEY`; si `app.schema`
+existe, conserva el esquema y vuelve a registrar los servicios. Si la base no
+tiene `app.schema`, el script pide desinstalar y borrar `%ProgramData%\RSS2`.
 
 Desinstalar conserva `%ProgramData%\RSS2` (base de datos, configuración y
 audios). Borrar esa carpeta equivale a empezar de cero.
@@ -153,31 +154,28 @@ powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RS
 ```
 
 Comprueba servicios (y su cuenta), `/health`, la SPA, `pg_dump` y `pg_isready`.
-Sin elevación no puede leer `rss2.env`, así que omite pgvector, feeds y
-migraciones con un aviso: ejecútalo como administrador para el diagnóstico
+Sin elevación no puede leer `rss2.env`, así que omite pgvector, feeds y el
+esquema con un aviso: ejecútalo como administrador para el diagnóstico
 completo.
 
-## Migraciones y bases importadas
+## Esquema monolítico
 
-`init-db/*.sql` se aplica entero solo en el primer arranque. A partir de ahí:
-
-```powershell
-powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode status
-powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2"            # aplica
-```
-
-Una migración ya aplicada con otro checksum se rechaza. Si la base se creó
-antes de existir `app.schema_migrations` (o viene de la edición Docker, cuyo
-entrypoint aplica `init-db/` sin registrar nada), no se debe ejecutar `apply`
-encima: primero
+`database/schema.sql` es la única fuente de verdad. Se aplica **solo** sobre
+una base vacía:
 
 ```powershell
-powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode baseline
+psql -h 127.0.0.1 -p 55432 -U rss -d rss -v ON_ERROR_STOP=1 -f database\schema.sql
+psql -h 127.0.0.1 -p 55432 -U rss -d rss -v ON_ERROR_STOP=1 -f database\seed\core.sql
 ```
 
-que marca lo que ya está sin volver a aplicarlo. El equivalente en la edición
-Docker es `make migrate-baseline` (`scripts/migrations.sh`, misma lógica y
-mismo registro).
+No hay migraciones incrementales, `app.schema_migrations` ni `migrate.ps1`.
+`app.schema` guarda una sola fila con la versión y el SHA-256 del esquema para
+diagnóstico. Cada release se instala de cero: si la base no tiene `app.schema`,
+el instalador se detiene y pide desinstalar y borrar `C:\ProgramData\RSS2`.
+
+La edición Docker monta los mismos dos archivos en
+`/docker-entrypoint-initdb.d/` (`01-schema.sql`, `02-seed.sql`). Para
+desarrollo, se recrea el volumen de PostgreSQL; no se aplican parches sueltos.
 
 **No se copia `PGDATA` de Linux.** Una base importada se restaura con
 `pg_dump`/`pg_restore` o con la copia lógica que ofrece la propia aplicación.

@@ -79,7 +79,7 @@ def ensure_schema(conn):
     """
     Asegura que la tabla de embeddings existe. Idempotente.
 
-    El DDL tiene que coincidir con init-db/60-add-embeddings-noticia-id.sql:
+    El DDL tiene que coincidir con database/schema.sql:
     `traduccion_id` es NULLABLE y existe `noticia_id`, porque los originales
     que ya estan en el idioma destino (canales marcados `feeds.traducido`)
     NO tienen fila en `traducciones` y se guardan con `traduccion_id IS NULL`.
@@ -87,7 +87,7 @@ def ensure_schema(conn):
     `noticia_id`: en una base nueva, la ruta de los originales fallaria.
 
     La tabla ya existe en produccion, asi que este CREATE no hace nada
-    (IF NOT EXISTS). El esquema canonico sigue siendo init-db/.
+    (IF NOT EXISTS). El esquema canonico sigue siendo database/schema.sql.
     """
     with conn.cursor() as cur:
         cur.execute(

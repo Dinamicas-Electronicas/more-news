@@ -248,12 +248,12 @@ foreach ($target in $runtimeTargets) {
 }
 
 # --- 5) ficheros del instalador ---------------------------------------------
-Step "Copiando migraciones y scripts"
-$InitDst = Join-Path $Payload "init-db"
-if (Test-Path $InitDst) { Remove-Item $InitDst -Recurse -Force }
-Copy-Item (Join-Path $Root "init-db") $InitDst -Recurse
+Step "Copiando esquema monolítico y scripts"
+$DbDst = Join-Path $Payload "database"
+if (Test-Path $DbDst) { Remove-Item $DbDst -Recurse -Force }
+Copy-Item (Join-Path $Root "database") $DbDst -Recurse
 
-foreach ($script in @("install.ps1", "uninstall.ps1", "migrate.ps1", "seed-feeds.ps1", "verify.ps1", "service-xml.ps1")) {
+foreach ($script in @("install.ps1", "uninstall.ps1", "seed-feeds.ps1", "verify.ps1", "service-xml.ps1")) {
     Copy-Item (Join-Path $PSScriptRoot $script) $Payload
 }
 Copy-Item (Join-Path $Root "feeds.csv")        $Payload

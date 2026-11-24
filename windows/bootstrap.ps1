@@ -108,7 +108,7 @@ foreach ($c in $selected) {
         Write-Host "    extrayendo en $Dest"
         $tarArgs = @('-xf', $zip, '-C', $Dest)
         if ($SkipScriptFiles) {
-            foreach ($name in @('install.ps1', 'migrate.ps1', 'seed-feeds.ps1', 'uninstall.ps1',
+            foreach ($name in @('install.ps1', 'seed-feeds.ps1', 'uninstall.ps1',
                                 'verify.ps1', 'service-xml.ps1', 'run-install.ps1')) {
                 $tarArgs += @('--exclude', $name)
             }

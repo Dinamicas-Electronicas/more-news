@@ -365,20 +365,39 @@ Report 40 "PostgreSQL en marcha"
 $env:PGPASSWORD = $dbPass
 $env:PGCLIENTENCODING = "UTF8"
 
-# --- 4) base y migraciones --------------------------------------------------
+# --- 4) base y esquema monolítico -------------------------------------------
 $exists = & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='rss'"
 if ($LASTEXITCODE -ne 0) { Fail "No se pudo consultar la lista de bases" }
-if (($exists | Out-String).Trim() -ne "1") {
+$freshDatabase = (($exists | Out-String).Trim() -ne "1")
+if ($freshDatabase) {
     Write-Step "Creando base rss"
     & "$PgBin\createdb.exe" -h 127.0.0.1 -p $PgPort -U rss rss
     if ($LASTEXITCODE -ne 0) { Fail "createdb fallo" }
 }
 
-Write-Step "Aplicando migraciones pendientes"
-Report 45 "Aplicando las migraciones de la base"
-& (Join-Path $AppDir "migrate.ps1") -AppDir $AppDir -PgBin $PgBin -DbPort $PgPort -DbPass $dbPass
-if ($LASTEXITCODE -ne 0) { Fail "Las migraciones fallaron (ver $LogsDir\install.log)" }
-Report 60 "Migraciones aplicadas"
+$schemaFile = Join-Path $AppDir "database\schema.sql"
+$seedFile   = Join-Path $AppDir "database\seed\core.sql"
+if (-not (Test-Path -LiteralPath $schemaFile)) { Fail "Falta database\schema.sql en el paquete" }
+if (-not (Test-Path -LiteralPath $seedFile))   { Fail "Falta database\seed\core.sql en el paquete" }
+
+$hasSchema = (& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -tAc "SELECT to_regclass('app.schema') IS NOT NULL" | Out-String).Trim()
+if ($hasSchema -ne "t") {
+    if (-not $freshDatabase) {
+        Fail "La base existente no usa el esquema monolítico. Desinstala, borra C:\ProgramData\RSS2 y vuelve a instalar esta versión."
+    }
+    Write-Step "Aplicando el esquema monolítico"
+    Report 45 "Aplicando el esquema de la base"
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -v ON_ERROR_STOP=1 -q -f $schemaFile
+    if ($LASTEXITCODE -ne 0) { Fail "database\schema.sql falló (ver $LogsDir\install.log)" }
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -v ON_ERROR_STOP=1 -q -f $seedFile
+    if ($LASTEXITCODE -ne 0) { Fail "database\seed\core.sql falló (ver $LogsDir\install.log)" }
+    $schemaHash = (Get-FileHash -LiteralPath $schemaFile -Algorithm SHA256).Hash.ToLowerInvariant()
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -q -c "UPDATE app.schema SET sha256='$schemaHash', applied_at=now() WHERE id" | Out-Null
+    Report 60 "Esquema aplicado"
+} else {
+    Write-Step "Esquema monolítico existente; se conserva"
+    Report 60 "Esquema existente"
+}
 
 $seedMarker = Join-Path $DataDir "feeds-initialized"
 if (-not $SkipSeed -and -not (Test-Path -LiteralPath $seedMarker)) {

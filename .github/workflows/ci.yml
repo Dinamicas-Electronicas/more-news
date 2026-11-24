@@ -74,7 +74,7 @@ jobs:
         run: npm run build
 
   schema:
-    name: Esquema (init-db desde cero)
+    name: Esquema monolítico desde cero
     runs-on: ubuntu-latest
     services:
       db:
@@ -96,20 +96,14 @@ jobs:
       - name: Instalar psql
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
 
-      # Los scripts de init-db/ solo se ejecutan en la PRIMERA inicializacion
-      # de la base: una migracion anadida despues no se aplica nunca. Eso
-      # dejo fuera las migraciones 51 y 52 y el trigger
-      # update_noticias_updated_at, y el sistema se rompio en silencio.
-      - name: Aplicar init-db desde cero
+      # database/schema.sql es la unica fuente de verdad y se aplica sobre una
+      # base vacia. No hay migraciones incrementales ni app.schema_migrations.
+      - name: Aplicar database/schema.sql y semilla
         env:
           PGPASSWORD: rss
         run: |
-          for f in init-db/*.sql; do
-            echo "== $f"
-            psql -h 127.0.0.1 -U rss -d rss -v ON_ERROR_STOP=1 -f "$f" || {
-              echo "FALLO en $f"; exit 1;
-            }
-          done
+          psql -h 127.0.0.1 -U rss -d rss -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -h 127.0.0.1 -U rss -d rss -v ON_ERROR_STOP=1 -f database/seed/core.sql
 
       - name: Comprobar deriva de esquema
         env:

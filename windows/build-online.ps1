@@ -102,7 +102,7 @@ Write-Host "==> Empaquetando componentes desde $Payload"
 # Los scripts del instalador son la fuente de verdad: build.ps1 los copia al
 # payload y aqui se refrescan para que el ZIP "core" no lleve una version vieja
 # (por ejemplo, install.ps1 sin -ProgressFile).
-foreach ($f in @("install.ps1", "migrate.ps1", "seed-feeds.ps1", "uninstall.ps1",
+foreach ($f in @("install.ps1", "seed-feeds.ps1", "uninstall.ps1",
                  "verify.ps1", "service-xml.ps1", "bootstrap.ps1", "run-install.ps1")) {
     $src = Join-Path $PSScriptRoot $f
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $Payload -Force }
@@ -110,7 +110,7 @@ foreach ($f in @("install.ps1", "migrate.ps1", "seed-feeds.ps1", "uninstall.ps1"
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\rss2.ico') -Destination $Payload -Force
 $components = @()
 $components += Add-Component -Id "core" -Title "Nucleo: binarios, SPA, scripts y feeds" -Order 1 -Required $true `
-    -Paths @("RSS2.exe", "bin", "init-db", "install.ps1", "migrate.ps1", "seed-feeds.ps1",
+    -Paths @("RSS2.exe", "bin", "database", "install.ps1", "seed-feeds.ps1",
               "uninstall.ps1", "verify.ps1", "service-xml.ps1", "run-install.ps1",
               "feeds.csv", "entity_config.json", "rss2.ico", "LICENSE", "NOTICE")
 $components += Add-Component -Id "pgsql" -Title "PostgreSQL 16 portable + pgvector" -Order 2 -Required $true `
@@ -217,7 +217,7 @@ Write-Host "==> Incluye generados en $BuildDir"
 
 # Stub: scripts + manifiesto (Inno solo copia esto).
 Get-ChildItem -LiteralPath $StubDir -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-foreach ($f in @("install.ps1", "migrate.ps1", "seed-feeds.ps1", "uninstall.ps1", "verify.ps1",
+foreach ($f in @("install.ps1", "seed-feeds.ps1", "uninstall.ps1", "verify.ps1",
                  "service-xml.ps1", "bootstrap.ps1", "run-install.ps1")) {
     Copy-Item (Join-Path $PSScriptRoot $f) $StubDir -Force
 }

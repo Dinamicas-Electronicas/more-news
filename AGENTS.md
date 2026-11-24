@@ -36,10 +36,12 @@ no hay Docker, Redis ni nginx. Las diferencias que afectan al código son:
   genera `windows/service-xml.ps1` (probado sin instalar nada con
   `windows\tests\service-xml.tests.ps1`). `SECRET_KEY` y `TTS_API_KEY` solo se
   pasan a `RSS2Server`/`RSS2TTS`; el resto corre como `NetworkService`.
-- **Migraciones**: `windows\migrate.ps1` (registro `app.schema_migrations`) es el
-  equivalente de `scripts/migrations.sh` (`make migrate`, `make migrate-status`,
-  `make migrate-baseline`). `init-db/` solo se aplica entero en la primera
-  inicialización.
+- **Esquema monolítico**: `database/schema.sql` es la única fuente de verdad y
+  se aplica solo sobre una base vacía. `database/seed/core.sql` siembra países,
+  categorías, idiomas y configuración. No hay migraciones incrementales,
+  `app.schema_migrations`, `migrate.ps1` ni `scripts/migrations.sh`; `app.schema`
+  guarda una fila con versión y SHA-256. Las migraciones antiguas están en
+  `archive/2026-11-24-migrations/`.
 - **Instalador online**: `windows\build-online.ps1` trocea
   `dist\windows\payload-desktop` en ZIP por componente, calcula SHA-256 y
   escribe `payload-manifest.json`; `windows\installer-online.iss` compila un
@@ -178,7 +180,7 @@ docker compose build --pull translation-scheduler langdetect ner embeddings
 - **`SECRET_KEY` is mandatory**: `config.Load()` panics without it (fail fast, on purpose). Tests that call `Load()` after `os.Clearenv()` must set it. The CORS default is no longer `*` but the two dev servers; a request from any other origin gets no `Access-Control-Allow-Origin` header.
 - **No CI exists**: `make test` and `npm test` are the only safety net and they were red for a long time (nothing runs them automatically).
 - **Bulk delete requires the confirmation on the server**: `POST /api/feeds/bulk-delete` answers **428** with the impact preview (`feeds_affected`, `noticias_affected`) unless the body has `confirmar: true`. The browser `confirm()` is not a protection for whoever calls the API directly, and one wrong call deletes thousands of channels plus their news.
-- **`make dedupe-noticias`** runs `init-db/63-dedupe-noticias.sql`: it collapses the news that are the same article with a variant URL (keeping the **newest** copy, the one the current ingestor generates, so the next `INSERT ... ON CONFLICT` does not re-create it) and rebuilds `feed_stats`. It is idempotent. Grouping by title is **wrong** (24.275 rows, only 1.098 real duplicates); group by (feed, normalised URL).
+- **`make dedupe-noticias`** runs `database/maintenance/dedupe-noticias.sql`: it collapses the news that are the same article with a variant URL (keeping the **newest** copy, the one the current ingestor generates, so the next `INSERT ... ON CONFLICT` does not re-create it) and rebuilds `feed_stats`. It is idempotent. Grouping by title is **wrong** (24.275 rows, only 1.098 real duplicates); group by (feed, normalised URL).
 - **The embeddings worker walks `noticias` with a cursor on `created_at`**: the news id is an md5 (not orderable) and without the cursor the query was a parallel seq scan of the whole table (2,1 s every 5 s). With `created_at > cursor` it costs ~18 ms.
 - **The ingestor must survive a feed being deleted mid-flight**: `noticias.feed_id` is a FK `ON DELETE CASCADE`, so deleting a feed also deletes its news. If the insert then fails on that FK the whole batch is lost; the worker now detects the FK violation (SQLSTATE 23503) and reports that the feed is gone instead of logging a generic "batch insert error" and moving on.
 - **init-db/ must be applicable from scratch — and it was not**: `47-pgvector-init.sh` re-applied every `.sql` file (the entrypoint had already applied them), so migrations 00-46 ran twice: the countries were seeded twice (390 rows for 195 countries, because `paises.nombre` had no UNIQUE) and `99_stable_keys.sql` then died with "duplicate key value violates unique constraint paises_iso2_key", aborting the whole init with `ON_ERROR_STOP=1` (the migrations after 47 were never applied). Fixed: the `.sh` only creates the `vector` extension, the extension is also created in `00-complete-schema.sql` (00/01/09/34 already use the `vector` type) and `paises.nombre` is UNIQUE. Verify with `make check-schema` and by applying init-db/ to a fresh `pgvector/pgvector:pg16` (the CI does exactly that).
@@ -198,12 +200,16 @@ The news corpus can be rebuilt from the feeds (RSS only exposes a rolling window
 3. Restart the chain in order: ingestor → langdetect → scheduler → translator → ner → topics → embeddings → enrichment (wiki, related, scraper, discovery, cooccurrences).
 4. After recreating the `backend`, **restart nginx**: it resolves `upstream backend` once at startup and keeps the old IP, which may be recycled by another container (symptom: 404 from an unrelated service).
 
-Note that `init-db/*.sql` only runs on the **first** initialisation of `data/pgdata`. Migrations added later are never applied automatically — check for missing columns/tables before rebuilding any image that uses them (e.g. `traducciones.confidence`/`retry_count` from migration 51 were missing and would have broken every translation UPDATE).
+Note that `database/schema.sql` is applied only to a **fresh** database. There
+are no incremental migrations: schema changes are made in `schema.sql`, the
+database is recreated, and `make check-schema` verifies the live DB against the
+file. The old numbered migrations are archived in
+`archive/2026-11-24-migrations/`.
 
 ## Sources of Truth ( Constitution)
 
 When docs conflict with code or config, trust in this order:
-1. **Schema**: `init-db/*.sql` (e.g., `noticias.id VARCHAR(32)`, no `contenido` column historically)
+1. **Schema**: `database/schema.sql` (e.g., `noticias.id VARCHAR(32)`, no `contenido` column historically)
 2. **docker-compose.yml**: services, networks, env vars — what has no service does not run
 3. **HTTP contracts**: `backend/cmd/server/main.go` + `backend/internal/models/` + `frontend/src/services/api.ts`
 4. **specs/**: agreed behavior documentation
@@ -214,9 +220,9 @@ When docs conflict with code or config, trust in this order:
 - **Rotate passwords**: use `ALTER USER` via SQL, then update `.env`; never rely on init script re-run
 - **Sanitize restore**: `make sanitize-restore` reads from `noticias.*_raw` columns, not backups
 - **TTS schema duplication**: the DDL of the `tts_*` tables exists in
-  `init-db/57-add-tts.sql`, `migrations/add_tts.sql` and `workers/tts/schema.py`.
-  They must stay in sync — `workers/tests/test_tts_schema_parity.py` checks it
-  (run it with `make tts-test`).
+  `database/schema.sql` and `workers/tts/schema.py`. They must stay in sync —
+  `workers/tests/test_tts_schema_parity.py` checks it (run it with
+  `make tts-test`).
 - **TTS service is internal**: it publishes no ports and is only reachable on
   the `backend` network. The Go backend is the only public entry point, and
   audio is only served to authenticated users.
@@ -230,7 +236,7 @@ When docs conflict with code or config, trust in this order:
 | `workers/` | Python | ner, langdetect, translation-scheduler, embeddings, tts |
 | `translator/` | Python | ctranslator worker (NLLB via CTranslate2) |
 | `frontend/` | TypeScript/React | SPA (Vite) |
-| `init-db/` | SQL | Postgres schema + migrations (numbered) |
+| `database/` | SQL | Esquema monolítico (`schema.sql`), semillas y SQL de mantenimiento |
 | `windows/` | PowerShell/C++/Python | Instalador y servicios de la edición Windows nativa |
 | `specs/` | Markdown | Architecture docs, specs, constitution |
 

@@ -4,36 +4,29 @@
 # SPDX-License-Identifier: MIT
 
 """
-Comprueba que la base de datos tiene TODO lo que declaran los scripts de
-init-db/.
+Comprueba que la base de datos tiene TODO lo que declara database/schema.sql.
 
-Motivo: init-db/ solo se ejecuta en la PRIMERA inicializacion de
-data/pgdata. Una migracion anadida despues (o un trigger que alguien creo a
-mano) no se aplica nunca, y el sistema se rompe en silencio: asi se
-perdieron las migraciones 51 y 52 (traducciones.confidence/retry_count y las
-tablas idiomas_disponibles/traducciones_target) y el trigger
-update_noticias_updated_at, que hacia que la ruta de catch-up del scheduler
-no encontrara nada.
+El esquema es un unico archivo (sin migraciones incrementales). Este script
+detecta objetos que existen en el archivo pero faltan en la base viva, o
+viceversa, para que un cambio de esquema no se quede a medias.
 
 Uso:
-    scripts/check-schema-drift.sh            # contra la BD por defecto
-    DB_NAME=... DB_USER=... scripts/check-schema-drift.sh
+    scripts/check-schema-drift.py            # contra la BD por defecto
+    DB_NAME=... DB_USER=... scripts/check-schema-drift.py
 
 Sale con codigo 1 si falta algo.
 """
 import os
 import re
-import shutil
 import subprocess
 import sys
-import glob
 
 DB_NAME = os.environ.get("DB_NAME", "rss")
 DB_USER = os.environ.get("DB_USER", "rss")
 DB_HOST = os.environ.get("DB_HOST", "db")
 DB_PASS = os.environ.get("DB_PASS", "rss")
 
-INIT_DIR = os.environ.get("INIT_DB_DIR", "init-db")
+SCHEMA_FILE = os.environ.get("SCHEMA_FILE", "database/schema.sql")
 
 
 def q(sql):
@@ -80,34 +73,35 @@ def qual(name):
 
 
 def declared():
-    """Objetos declarados en los scripts de init-db."""
+    """Objetos declarados en database/schema.sql."""
     tables, columns, indexes, triggers, functions = set(), set(), set(), set(), set()
-    for path in sorted(glob.glob(os.path.join(INIT_DIR, "*.sql"))):
-        txt = strip_comments(open(path, encoding="utf-8", errors="replace").read())
-        for m in re.finditer(
-            r"CREATE\s+(?:TABLE|UNIQUE\s+TABLE|UNLOGGED\s+TABLE)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
-            txt, re.I):
-            tables.add(qual(m.group(1)))
-        for m in re.finditer(
-            r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
-            txt, re.I):
-            indexes.add(qual(m.group(1)))
-        for m in re.finditer(
-            r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([A-Za-z_][\w.]*)", txt, re.I):
-            functions.add(qual(m.group(1)))
-        # ALTER TABLE <t> ADD COLUMN [IF NOT EXISTS] <c>
-        for m in re.finditer(
-            r"ALTER\s+TABLE\s+([A-Za-z_][\w.]*)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w]*)",
-            txt, re.I):
-            tbl = qual(m.group(1))
-            col = m.group(2).strip().strip('"')
-            columns.add((tbl, col))
-            tables.add(tbl)
-        # CREATE [CONSTRAINT] TRIGGER <n> ... ON <t>
-        for m in re.finditer(
-            r"CREATE\s+(?:CONSTRAINT\s+)?TRIGGER\s+([A-Za-z_][\w]*)\s+[\s\S]{0,120}?\sON\s+([A-Za-z_][\w.]*)",
-            txt, re.I):
-            triggers.add((qual(m.group(2)), m.group(1)))
+    if not os.path.exists(SCHEMA_FILE):
+        sys.exit(f"No existe {SCHEMA_FILE}")
+    txt = strip_comments(open(SCHEMA_FILE, encoding="utf-8", errors="replace").read())
+    for m in re.finditer(
+        r"CREATE\s+(?:TABLE|UNIQUE\s+TABLE|UNLOGGED\s+TABLE)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
+        txt, re.I):
+        tables.add(qual(m.group(1)))
+    for m in re.finditer(
+        r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
+        txt, re.I):
+        indexes.add(qual(m.group(1)))
+    for m in re.finditer(
+        r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([A-Za-z_][\w.]*)", txt, re.I):
+        functions.add(qual(m.group(1)))
+    # ALTER TABLE <t> ADD COLUMN [IF NOT EXISTS] <c>
+    for m in re.finditer(
+        r"ALTER\s+TABLE\s+([A-Za-z_][\w.]*)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w]*)",
+        txt, re.I):
+        tbl = qual(m.group(1))
+        col = m.group(2).strip().strip('"')
+        columns.add((tbl, col))
+        tables.add(tbl)
+    # CREATE [CONSTRAINT] TRIGGER <n> ... ON <t>
+    for m in re.finditer(
+        r"CREATE\s+(?:CONSTRAINT\s+)?TRIGGER\s+([A-Za-z_][\w]*)\s+[\s\S]{0,120}?\sON\s+([A-Za-z_][\w.]*)",
+        txt, re.I):
+        triggers.add((qual(m.group(2)), m.group(1)))
     return tables, columns, indexes, triggers, functions
 
 
@@ -155,7 +149,7 @@ def main():
         for p in problems:
             print(f"  - {p}")
         return 1
-    print("Sin deriva: la base tiene todo lo que declaran los scripts de init-db/.")
+    print("Sin deriva: la base tiene todo lo que declara database/schema.sql.")
     return 0
 
 
