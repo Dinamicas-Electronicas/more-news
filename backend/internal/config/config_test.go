@@ -157,3 +157,19 @@ func TestGetEnvDuration(t *testing.T) {
 		t.Errorf("expected 5m, got %v", result)
 	}
 }
+
+// Get cachea la configuracion: los handlers la llaman en cada peticion y no
+// deben re-leer rss2.env del disco ni re-evaluar el entorno.
+func TestGetCachesConfig(t *testing.T) {
+	t.Setenv("SECRET_KEY", "cache-test-secret")
+	first := Get()
+	if first == nil {
+		t.Fatal("Get no puede devolver nil")
+	}
+	if second := Get(); second != first {
+		t.Fatal("Get debe devolver la misma instancia")
+	}
+	if first.SecretKey != "cache-test-secret" {
+		t.Fatalf("SecretKey = %q", first.SecretKey)
+	}
+}

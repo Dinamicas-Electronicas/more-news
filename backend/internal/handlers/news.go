@@ -27,7 +27,7 @@ import (
 func getTargetLang(c *gin.Context) string {
 	lang := c.Query("lang")
 	if lang == "" {
-		cfg := config.Load()
+		cfg := config.Get()
 		lang = cfg.DefaultLang
 	}
 	return lang

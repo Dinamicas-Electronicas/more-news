@@ -23,6 +23,8 @@ import (
 	"github.com/rss2/backend/internal/logger"
 	"github.com/rss2/backend/internal/middleware"
 	"github.com/rss2/backend/internal/services"
+	"github.com/rss2/backend/internal/sqljobs"
+	"github.com/rss2/backend/internal/webui"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
@@ -339,10 +341,12 @@ func Main() {
 	initDB()
 
 	if err := cache.Connect(cfg.RedisURL); err != nil {
-		log.Warn().Err(err).Msg("Failed to connect to Redis")
-	} else {
+		log.Warn().Err(err).Msg("Redis no disponible; usando cache en memoria")
+	} else if cache.Enabled() {
 		defer cache.Close()
 		log.Info().Msg("Connected to Redis")
+	} else {
+		log.Info().Msg("Redis no configurado; cache en memoria")
 	}
 
 	services.Init(cfg)
@@ -362,6 +366,9 @@ func Main() {
 	r.Use(middleware.LoggerMiddleware())
 
 	r.GET("/health", func(c *gin.Context) {
+		if webui.Enabled() {
+			c.Header("X-RSS2-Desktop", "1")
+		}
 		c.JSON(200, gin.H{"status": "ok"})
 	})
 
@@ -577,9 +584,16 @@ func Main() {
 	auth.SetJWTSecret(cfg.SecretKey)
 
 	port := cfg.ServerPort
-	addr := fmt.Sprintf(":%s", port)
+	addr := fmt.Sprintf("%s:%s", cfg.ServerHost, port)
 
 	// Create HTTP server with proper timeouts for WebSocket connections
+	// En la instalacion Windows la SPA va dentro del binario (-tags webui).
+	// Con nginx (Docker) esto no hace nada.
+	webui.Register(r)
+	if webui.Enabled() {
+		log.Info().Msg("Frontend embebido: sirviendo la SPA desde el binario")
+	}
+
 	srv := &http.Server{
 		Addr:         addr,
 		Handler:      r,
@@ -599,6 +613,10 @@ func Main() {
 	handlers.StartAlertScanner()
 	handlers.StartStaleJobCleanup() // Cleanup stuck jobs from disconnected workers
 	handlers.StartEntityStatsRefresher()
+
+	// Adaptador Go del planificador SQL (ADR-003): ejecuta las funciones SQL
+	// cuya feature flag este encendida. Con todas las flags OFF no hace nada.
+	sqljobs.StartDefault(db.GetPool())
 
 	// Refresh entity stats on startup (in background to not block server start)
 	go func() {

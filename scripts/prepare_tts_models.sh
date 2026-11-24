@@ -26,11 +26,12 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODEL_DIR="${ROOT_DIR}/models/openvoice"
+MODELS_ROOT="${RSS2_TTS_MODELS_DIR:-${ROOT_DIR}/models}"
+MODEL_DIR="${MODELS_ROOT}/openvoice"
 CHECKPOINT_DIR="${MODEL_DIR}/checkpoints_v2"
 VOICES_DIR="${MODEL_DIR}/voices"
 BASE_SPEAKERS_DIR="${MODEL_DIR}/base_speakers"
-CHATTERBOX_DIR="${ROOT_DIR}/models/chatterbox"
+CHATTERBOX_DIR="${MODELS_ROOT}/chatterbox"
 HF_CACHE_DIR="${ROOT_DIR}/hf_cache"
 
 # El bucket S3 de MyShell (myshell-public-repo-host) ya no existe, asi que los
@@ -108,9 +109,17 @@ if [[ ${VERIFY_ONLY} -eq 1 ]]; then
 fi
 
 command -v curl >/dev/null 2>&1 || die "Se necesita curl."
-command -v docker >/dev/null 2>&1 || warn "Docker no disponible: la cache de HuggingFace no se podra preparar."
+USE_DOCKER=0
+if [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
+    if command -v docker >/dev/null 2>&1; then
+        USE_DOCKER=1
+    else
+        warn "Docker no disponible: la cache de HuggingFace no se podra preparar."
+    fi
+fi
 
-mkdir -p "${MODEL_DIR}" "${CHECKPOINT_DIR}" "${VOICES_DIR}" "${BASE_SPEAKERS_DIR}" "${CHATTERBOX_DIR}" "${HF_CACHE_DIR}"
+mkdir -p "${MODEL_DIR}" "${CHECKPOINT_DIR}" "${VOICES_DIR}" "${BASE_SPEAKERS_DIR}" "${CHATTERBOX_DIR}"
+if [[ ${USE_DOCKER} -eq 1 ]]; then mkdir -p "${HF_CACHE_DIR}"; fi
 
 # -----------------------------------------------------------------------------
 # 1. Checkpoints de OpenVoice V2 (converter de timbre)
@@ -192,7 +201,7 @@ log "Manifiesto de voces escrito en ${VOICES_DIR}/manifest.json"
 # -----------------------------------------------------------------------------
 # 4. Modelo de MeloTTS (cache de HuggingFace)
 # -----------------------------------------------------------------------------
-if command -v docker >/dev/null 2>&1; then
+if [[ ${USE_DOCKER} -eq 1 ]]; then
     log "Descargando el modelo de MeloTTS (ES) a la cache de HuggingFace..."
     docker run --rm \
         -v "${HF_CACHE_DIR}:/cache" \
@@ -201,7 +210,7 @@ if command -v docker >/dev/null 2>&1; then
         rss2-tts:latest \
         -c "from melo.api import TTS; TTS(language='ES', device='cpu'); print('modelo listo')" \
         || warn "No se pudo pre-descargar el modelo de MeloTTS. El servicio lo bajara en el primer uso."
-else
+elif [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
     warn "Sin Docker: el modelo de MeloTTS se descargara en el primer uso."
 fi
 
@@ -228,7 +237,7 @@ download "${CHATTERBOX_REPO}/${CHATTERBOX_T3_FILE}" "${CHATTERBOX_DIR}/${CHATTER
 # cache_dir=model_dir): necesita el layout de cache de HuggingFace, no un
 # fichero suelto. Se prepara aqui desde el contenedor para que en tiempo de
 # ejecucion no haya red.
-if command -v docker >/dev/null 2>&1; then
+if [[ ${USE_DOCKER} -eq 1 ]]; then
     log "Preparando el cache de HuggingFace de Chatterbox (Cangjie5_TC.json)..."
     docker run --rm \
         -v "${CHATTERBOX_DIR}:/models/chatterbox" \
@@ -238,9 +247,11 @@ if command -v docker >/dev/null 2>&1; then
 hf_hub_download(repo_id='ResembleAI/chatterbox', filename='Cangjie5_TC.json', cache_dir='/models/chatterbox'); \
 print('cache listo')" \
         || warn "No se pudo preparar el cache de Cangjie. Solo afecta al chino."
-else
+elif [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
     warn "Sin Docker: el cache de Cangjie se preparara en el primer uso (solo chino)."
 fi
 
 verify || die "La preparacion no ha completado."
-log "Listo. Arranca el servicio con: docker compose up -d tts"
+if [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
+    log "Listo. Arranca el servicio con: docker compose up -d tts"
+fi

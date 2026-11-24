@@ -4,7 +4,7 @@
 
 # RSS2 Workers Makefile
 
-.PHONY: all build clean deps ingestor scraper discovery topics related server test parity headers headers-check sanitize sanitize-dry-run sanitize-restore sanitize-local entities-scan entities-scan-apply entities-scan-local alerts-prune alerts-prune-apply alerts-prune-local dedupe-noticias event-clustering tts-models tts-test-db tts-test tts-test-local deploy seed-feeds verify check-schema
+.PHONY: all build clean deps ingestor scraper discovery topics related server test parity headers headers-check sanitize sanitize-dry-run sanitize-restore sanitize-local entities-scan entities-scan-apply entities-scan-local alerts-prune alerts-prune-apply alerts-prune-local dedupe-noticias event-clustering tts-models tts-test-db tts-test tts-test-local deploy seed-feeds verify check-schema migrate migrate-status migrate-baseline migrate-sql windows
 
 # Binary output directory
 BIN_DIR := bin
@@ -221,3 +221,48 @@ docker-build:
 	docker compose build translation-scheduler ner embeddings
 	# tts esta en el perfil opcional: se construye solo si se va a usar.
 	docker compose --profile tts build tts
+
+# ---------------------------------------------------------------------------
+# Migraciones de init-db/ sobre la base del compose
+# ---------------------------------------------------------------------------
+# init-db/ solo se aplica entero en la PRIMERA inicializacion: cualquier
+# migracion anadida despues se aplica con estos targets, que registran version
+# y checksum en app.schema_migrations. En la instalacion Windows nativa el
+# equivalente es windows\migrate.ps1.
+migrate-status:
+	bash scripts/migrations.sh status
+
+migrate:
+	bash scripts/migrations.sh apply
+
+# Marca como aplicado lo que ya esta en una base creada antes del registro
+# (p. ej. una copia importada de Linux). Solo se ejecuta una vez.
+migrate-baseline:
+	bash scripts/migrations.sh baseline
+
+# Aplica UN fichero suelto sin registrarlo (migraciones que documentan su uso
+# manual): make migrate-sql FILE=init-db/72-orchestration-jobs.sql
+migrate-sql:
+	@test -n "$(FILE)" || (echo "Uso: make migrate-sql FILE=init-db/72-orchestration-jobs.sql" >&2; exit 1)
+	docker compose exec -T db psql -X -v ON_ERROR_STOP=1 -U $${POSTGRES_USER:-rss} -d $${POSTGRES_DB:-rss} \
+		-f /docker-entrypoint-initdb.d/$(notdir $(FILE))
+
+# ---------------------------------------------------------------------------
+# Edicion Windows nativa (ver windows/README.md)
+# ---------------------------------------------------------------------------
+# Compila los binarios de Windows con la SPA embebida en bin/windows. No
+# necesita MSVC ni Inno Setup: esos solo hacen falta para windows\build.ps1
+# (instalador, PostgreSQL y pgvector). Requiere frontend/dist ya compilado.
+windows:
+	@test -f frontend/dist/index.html || (echo "Falta frontend/dist: cd frontend && npm run build" >&2; exit 1)
+	rm -rf backend/internal/webui/dist
+	cp -r frontend/dist backend/internal/webui/dist
+	mkdir -p $(BIN_DIR)/windows
+	cd backend && for cmd in server scraper discovery topics related event_clustering wiki_worker sanitize entityscan; do \
+		GOOS=windows GOARCH=amd64 go build -tags webui -trimpath -ldflags "-s -w" \
+			-o ../$(BIN_DIR)/windows/$$cmd.exe ./cmd/$$cmd || exit 1; \
+	done
+	cd rss-ingestor-go && GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" \
+		-o ../$(BIN_DIR)/windows/rss-ingestor.exe .
+	@echo "binarios en $(BIN_DIR)/windows (sin instalador: usa windows\\build.ps1)"
+

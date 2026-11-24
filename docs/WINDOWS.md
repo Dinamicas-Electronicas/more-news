@@ -1,0 +1,203 @@
+# RSS2 en Windows (edición nativa)
+
+**Estado**: integración en curso. El núcleo (API, SPA embebida, PostgreSQL,
+pgvector, ingesta y workers Go) está implementado y compila; la variante de
+escritorio con WebView2 y el AI pack requieren una ejecución real en una VM
+Windows 11 antes de declararse listos. La checklist de aceptación está en
+[`windows/VM-TEST.md`](../windows/VM-TEST.md) y el contrato en
+[`specs/11-windows-desktop/spec.md`](../specs/11-windows-desktop/spec.md).
+
+Esta edición no usa Docker, Redis ni nginx: todo corre como servicios de
+Windows sobre PostgreSQL portable. La edición servidor (Docker + nginx +
+Redis) sigue siendo la de producción multi-instancia; las dos comparten el
+mismo código Go y el mismo frontend.
+
+## Qué se instala
+
+| Ruta | Contenido |
+|---|---|
+| `C:\Program Files\RSS2\` | binarios (`bin\`), PostgreSQL portable (`pgsql\`), AI pack (`ai\`), runtime WebView2 privado (`webview2\`), `init-db\`, `feeds.csv`, scripts de mantenimiento |
+| `C:\ProgramData\RSS2\` | `pgdata\` (**no borrar**), `services\` (XML de WinSW), `logs\`, `rss2.env`, `wiki_images\`, `tts_audio\`, `tts_voices\`, `tts_tmp\`, `models\`, `install-ok.txt` |
+| `%LOCALAPPDATA%\RSS2\WebView2\` | perfil del navegador embebido (por usuario) |
+
+Servicios (`services.msc`): `RSS2Postgres`, `RSS2Server`, `RSS2Ingestor`,
+`RSS2Scraper`, `RSS2Discovery`, `RSS2Topics`, `RSS2Wiki`, `RSS2EventClustering`
+y, con AI pack, `RSS2Langdetect`, `RSS2NER`, `RSS2Embeddings`, `RSS2Translator`
+(más `RSS2TTS` si se construyó con `-WithTTS`). Los envoltorios son de WinSW:
+un `.exe` normal no implementa el protocolo del SCM y `New-Service` falla con el
+error 1053.
+
+`related` y `cooccurrences` **no** son servicios: son trabajos SQL
+(`analytics.refresh_related_noticias()`, `analytics.refresh_entity_cooccurrences()`)
+que ejecuta el backend (`internal/sqljobs`) cuando su feature flag está
+encendida.
+
+## Puertos
+
+| Puerto | Interfaz | Uso |
+|---|---|---|
+| 8080 | 127.0.0.1 | API + SPA |
+| 55432 | 127.0.0.1 | PostgreSQL |
+| 6000 | 127.0.0.1 | embeddings (interno) |
+| 7000 | 127.0.0.1 | TTS (interno) |
+| 18081–18085 | 127.0.0.1 | `/health` de los workers Go |
+
+No se abre ningún puerto en la LAN ni se crean reglas de firewall. El API
+escucha en loopback porque `rss2.env` fija `SERVER_HOST=127.0.0.1`; con la
+variable vacía (Docker) escucha en todas las interfaces.
+
+## Construcción
+
+Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
+(`nmake`) y [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+
+```powershell
+.\preparar-entorno.ps1              # comprueba el entorno de build
+.\preparar-entorno.ps1 -Instalar    # instala lo que falte con winget (admin)
+
+# Núcleo interno: SPA embebida + servicios, sin ventana propia
+.\windows\build.ps1 -CoreOnly -WithAI:$false
+
+# Edición de escritorio completa (necesita la CAB de WebView2 y su SHA-256)
+.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+```
+
+Salidas: `dist\windows\RSS2-Setup-<versión>.exe` (escritorio) y
+`dist\windows\RSS2-Setup-Core-<versión>.exe` (núcleo interno).
+
+Para compilar solo los binarios, sin MSVC ni Inno Setup:
+
+```bash
+cd frontend && npm run build && cd ..
+make windows        # bin/windows/*.exe con la SPA dentro (-tags webui)
+```
+
+Pruebas que no necesitan instalar nada:
+
+```powershell
+.\windows\tests\service-xml.tests.ps1   # XML de WinSW, filtrado de secretos
+cd backend; go test ./...               # incluye la SPA embebida (-tags webui en CI)
+```
+
+El workflow `.github/workflows/windows.yml` es manual: comprueba paridad de
+`textclean`, pruebas de los dos módulos Go, la SPA embebida, construye el
+instalador, lo instala en el runner, ejecuta `verify.ps1` y `RSS2.exe
+--smoke-test`, y publica el `.exe` con su SHA-256.
+
+## Instalación, actualización y desinstalación
+
+El `.exe` copia los ficheros, para los servicios anteriores y ejecuta
+`install.ps1`, que:
+
+1. crea `%ProgramData%\RSS2` con ACL restringida y genera contraseña de
+   PostgreSQL y `SECRET_KEY` (`rss2.env`);
+2. `initdb` con `scram-sha-256`, UTF-8, locale ICU `es` (con reintento en `C`),
+   `listen_addresses=127.0.0.1` y puerto 55432;
+3. registra `RSS2Postgres` y espera a que acepte conexiones;
+4. crea la base `rss` y aplica **solo las migraciones pendientes**
+   (`migrate.ps1`, registro con checksum en `app.schema_migrations`);
+5. siembra `feeds.csv` si la tabla `feeds` está vacía y aún no se sembró;
+6. activa las feature flags de los trabajos SQL disponibles;
+7. escribe `rss2.env` y registra cada servicio con WinSW;
+8. espera `http://127.0.0.1:8080/health` y **aborta con el código de error**
+   (la ruta del log aparece en el mensaje) si el API no responde.
+
+Reparar o actualizar sin instalador (como administrador):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" -AppDir "C:\Program Files\RSS2"
+```
+
+Conserva `pgdata`, `rss2.env`, la contraseña y `SECRET_KEY`; reaplica solo las
+migraciones nuevas y vuelve a registrar los servicios.
+
+Desinstalar conserva `%ProgramData%\RSS2` (base de datos, configuración y
+audios). Borrar esa carpeta equivale a empezar de cero.
+
+## Identidad de los servicios y secretos
+
+Los servicios de la aplicación se registran como `NT AUTHORITY\NetworkService`,
+no como `LocalSystem` (que es como los registraba la primera versión del
+instalador). `RSS2Postgres` se queda con la cuenta que le da `pg_ctl register`
+(LocalSystem): cambiarla exige desregistrar el servicio con la base en marcha y
+no aporta nada, porque el proceso solo lee y escribe en `pgdata`.
+
+Con esa cuenta:
+
+- lectura sobre `C:\Program Files\RSS2` y escritura solo en `ai\models`;
+- lectura/escritura sobre `%ProgramData%\RSS2` (base, logs, audios);
+- `SECRET_KEY` y `TTS_API_KEY` **solo** llegan a `RSS2Server` y `RSS2TTS`; el
+  resto de servicios no los ven en su entorno;
+- `RSS2_ENV_FILE` (ruta a `rss2.env`) solo la recibe `RSS2Server`, como vía de
+  reparación manual. Los workers reciben su configuración del XML de WinSW.
+
+Si un equipo concreto no puede arrancar los servicios con esa cuenta,
+`install.ps1 -ServiceAccount LocalSystem` los registra como antes y deja el
+aviso en `install.log`; `verify.ps1` muestra la cuenta efectiva de cada
+servicio. Es una degradación explícita, no el comportamiento por defecto.
+
+## Logs y diagnóstico en cuenta estándar
+
+`%ProgramData%\RSS2\logs` y `install-ok.txt` son legibles por cualquier usuario
+local; `rss2.env` y `pgdata` solo por SYSTEM, Administradores y NetworkService.
+
+```powershell
+powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RSS2"
+```
+
+Comprueba servicios (y su cuenta), `/health`, la SPA, `pg_dump` y `pg_isready`.
+Sin elevación no puede leer `rss2.env`, así que omite pgvector, feeds y
+migraciones con un aviso: ejecútalo como administrador para el diagnóstico
+completo.
+
+## Migraciones y bases importadas
+
+`init-db/*.sql` se aplica entero solo en el primer arranque. A partir de ahí:
+
+```powershell
+powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode status
+powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2"            # aplica
+```
+
+Una migración ya aplicada con otro checksum se rechaza. Si la base se creó
+antes de existir `app.schema_migrations` (o viene de la edición Docker, cuyo
+entrypoint aplica `init-db/` sin registrar nada), no se debe ejecutar `apply`
+encima: primero
+
+```powershell
+powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode baseline
+```
+
+que marca lo que ya está sin volver a aplicarlo. El equivalente en la edición
+Docker es `make migrate-baseline` (`scripts/migrations.sh`, misma lógica y
+mismo registro).
+
+**No se copia `PGDATA` de Linux.** Una base importada se restaura con
+`pg_dump`/`pg_restore` o con la copia lógica que ofrece la propia aplicación.
+
+## Funcionamiento sin red
+
+Tras la instalación, la búsqueda del corpus, la traducción, los embeddings, el
+NER y el audio funcionan sin Internet: los modelos van dentro del paquete y los
+workers usan `HF_HUB_OFFLINE=1`. La SPA no carga tipografías ni recursos
+remotos. Solo necesitan red la ingesta RSS, el scraping, Wikipedia y el
+descubrimiento de feeds.
+
+## Límites conocidos
+
+- **Escritorio**: requiere una CAB x64 de WebView2 *fixed version* y su
+  SHA-256; sin ellas solo se puede construir `-CoreOnly` (abre la SPA en el
+  navegador).
+- **Firma de código**: el `.exe` no está firmado; Windows puede mostrar avisos
+  de SmartScreen.
+- **TTS**: experimental en Windows (MeloTTS/Chatterbox/OpenVoice necesitan
+  toolchain C++ y alguna rueda no oficial). Si falla, el build continúa sin TTS.
+- **PDF**: `weasyprint` requiere GTK/Pango y queda fuera de la edición nativa.
+- **Traducción**: `NLLB-200 distilled 600M` está bajo CC BY-NC 4.0; una
+  distribución comercial necesita derechos compatibles o un modelo sustituto
+  (ver §redistribución de la spec).
+- **Sin MSI**: solo se genera un instalador `.exe` (Inno Setup). Para GPO/Intune
+  hace falta un wrapper MSI.
+- **Un solo equipo**: la caché es en memoria (`internal/cache/memory.go`), no
+  hay Redis ni varias réplicas. `remote-worker` y los perfiles de
+  monitorización/GPU son de la edición servidor.

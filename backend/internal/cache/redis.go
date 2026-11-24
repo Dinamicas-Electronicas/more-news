@@ -16,6 +16,14 @@ import (
 
 var Client *redis.Client
 
+// enabled indica si hay Redis. Sin Redis (REDIS_URL vacio o inalcanzable) se
+// usa el almacen en memoria de memory.go: la app funciona igual en una sola
+// instancia, solo pierde la cache compartida entre replicas.
+var enabled bool
+
+// Enabled informa de si Redis esta activo.
+func Enabled() bool { return enabled }
+
 // Cache TTL constants
 const (
 	TTLShort    = 5 * time.Minute // 5 min for frequently changing data
@@ -38,19 +46,30 @@ const (
 )
 
 func Connect(redisURL string) error {
+	if strings.TrimSpace(redisURL) == "" {
+		enabled = false
+		return nil
+	}
 	opt, err := redis.ParseURL(redisURL)
 	if err != nil {
 		return fmt.Errorf("failed to parse redis URL: %w", err)
 	}
 
-	Client = redis.NewClient(opt)
+	client := redis.NewClient(opt)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	if err = Client.Ping(ctx).Err(); err != nil {
+	if err = client.Ping(ctx).Err(); err != nil {
+		// Se descarta el cliente: los llamadores que miran Client != nil
+		// (wiki_worker) deben ver "no hay Redis", no un cliente roto.
+		_ = client.Close()
+		Client = nil
+		enabled = false
 		return fmt.Errorf("failed to ping redis: %w", err)
 	}
+	Client = client
+	enabled = true
 
 	return nil
 }
@@ -58,7 +77,9 @@ func Connect(redisURL string) error {
 func Close() {
 	if Client != nil {
 		Client.Close()
+		Client = nil
 	}
+	enabled = false
 }
 
 func GetClient() *redis.Client {
@@ -116,8 +137,9 @@ func EntityKey(entityType, query string, page, perPage int) string {
 // verdad en Postgres, asi que si Redis no esta disponible el worker la
 // recupera igualmente consultando la base de datos.
 func PushTTSJob(ctx context.Context, jobID int64) error {
-	if Client == nil {
-		return fmt.Errorf("redis no inicializado")
+	if !enabled || Client == nil {
+		// Sin Redis no hay canal de despacho; con TTS remoto se usa la API.
+		return fmt.Errorf("cola TTS requiere Redis")
 	}
 	return Client.LPush(ctx, KeyPrefixTTSQueue, jobID).Err()
 }
@@ -127,10 +149,21 @@ func Set(ctx context.Context, key string, value interface{}, expiration time.Dur
 	if err != nil {
 		return err
 	}
+	if !enabled {
+		memory.set(key, data, expiration)
+		return nil
+	}
 	return Client.Set(ctx, key, data, expiration).Err()
 }
 
 func Get(ctx context.Context, key string) (string, error) {
+	if !enabled {
+		data, ok := memory.get(key)
+		if !ok {
+			return "", fmt.Errorf("cache miss")
+		}
+		return string(data), nil
+	}
 	return Client.Get(ctx, key).Result()
 }
 
@@ -138,10 +171,18 @@ func Delete(ctx context.Context, keys ...string) error {
 	if len(keys) == 0 {
 		return nil
 	}
+	if !enabled {
+		memory.del(keys...)
+		return nil
+	}
 	return Client.Del(ctx, keys...).Err()
 }
 
 func DeletePattern(ctx context.Context, pattern string) error {
+	if !enabled {
+		memory.delPattern(pattern)
+		return nil
+	}
 	iter := Client.Scan(ctx, 0, pattern, 100).Iterator()
 	for iter.Next(ctx) {
 		if err := Client.Del(ctx, iter.Val()).Err(); err != nil {
@@ -199,6 +240,9 @@ func Marshal(v interface{}) ([]byte, error) {
 }
 
 func Exists(ctx context.Context, key string) (bool, error) {
+	if !enabled {
+		return memory.exists(key), nil
+	}
 	count, err := Client.Exists(ctx, key).Result()
 	return count > 0, err
 }

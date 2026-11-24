@@ -165,7 +165,7 @@ class TTSConfig:
             db_user=_env_str("DB_USER", "rss"),
             db_pass=os.environ.get("DB_PASS", ""),
             db_url=_env_str("DATABASE_URL", ""),
-            redis_url=_env_str("REDIS_URL", "redis://redis:6379"),
+            redis_url=os.environ.get("REDIS_URL", "redis://redis:6379").strip(),
             queue_key=_env_str("TTS_QUEUE_KEY", "tts:queue"),
             host=_env_str("TTS_HOST", "0.0.0.0"),
             port=_env_int("TTS_PORT", 7000),

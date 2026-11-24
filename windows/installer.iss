@@ -1,0 +1,141 @@
+; RSS2 — instalador Windows todo-en-uno (Inno Setup 6)
+; Generado por windows/build.ps1. Ver windows/README.md.
+
+#ifndef AppVersion
+  #define AppVersion "1.0.0"
+#endif
+
+#define AppName "RSS2"
+#define AppPublisher "Dinámicas Electrónicas"
+#define AppURL "https://github.com/Dinamicas-Electronicas/rss2"
+
+#ifdef CoreBuild
+  #define AppLauncher "RSS2.url"
+  #define SetupFilename "RSS2-Setup-Core-" + AppVersion
+#else
+  #define AppLauncher "RSS2.exe"
+  #define SetupFilename "RSS2-Setup-" + AppVersion
+#endif
+
+[Setup]
+AppId={{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher={#AppPublisher}
+AppPublisherURL={#AppURL}
+AppSupportURL={#AppURL}
+DefaultDirName={autopf}\RSS2
+DefaultGroupName={#AppName}
+DisableProgramGroupPage=yes
+OutputDir=..\dist\windows
+OutputBaseFilename={#SetupFilename}
+#ifdef FastBuild
+Compression=lzma2/fast
+#else
+Compression=lzma2/max
+#endif
+SolidCompression=yes
+WizardStyle=modern
+PrivilegesRequired=admin
+MinVersion=10.0.22000
+ArchitecturesAllowed=x64os
+ArchitecturesInstallIn64BitMode=x64os
+UninstallDisplayIcon={app}\bin\server.exe
+; PostgreSQL y los datos viven fuera de Archivos de programa.
+SetupLogging=yes
+
+[Languages]
+Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
+
+[Files]
+Source: "{#PayloadFolder}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"
+Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\{#AppLauncher}"; Description: "Abrir RSS2"; Flags: postinstall nowait shellexec skipifsilent runasoriginaluser; Check: InstallSucceeded
+
+[UninstallRun]
+Filename: "powershell.exe"; \
+  Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -AppDir ""{app}"""; \
+  Flags: runhidden waituntilterminated; \
+  RunOnceId: "RSS2StopServices"
+
+[UninstallDelete]
+; Solo binarios y ficheros instalados. %ProgramData%\RSS2 se conserva.
+Type: filesandordirs; Name: "{app}\bin"
+Type: filesandordirs; Name: "{app}\pgsql"
+Type: filesandordirs; Name: "{app}\ai"
+Type: filesandordirs; Name: "{app}\init-db"
+Type: filesandordirs; Name: "{app}\__pycache__"
+
+[Code]
+var
+  InstallOK: Boolean;
+
+function InstallSucceeded: Boolean;
+begin
+  Result := InstallOK;
+end;
+
+function GetCustomSetupExitCode: Integer;
+begin
+  if InstallOK then Result := 0 else Result := 9;
+end;
+
+// Antes de copiar los ficheros hay que parar los servicios: si no, Inno no
+// puede reemplazar binarios bloqueados (actualizacion sobre una instalacion
+// anterior). Se paran tambien las replicas antiguas registradas con sc.exe.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  WizardForm.StatusLabel.Caption := 'Deteniendo servicios de RSS2...';
+  Result := '';
+  if not Exec('powershell.exe',
+    '-NoProfile -Command "$names = ''RSS2TTS'', ''RSS2Translator'', ''RSS2Embeddings'', ''RSS2NER'', ''RSS2Langdetect'', ''RSS2EventClustering'', ''RSS2Wiki'', ''RSS2Topics'', ''RSS2Discovery'', ''RSS2Scraper'', ''RSS2Ingestor'', ''RSS2Server'', ''RSS2Postgres''; foreach ($name in $names) { $service = Get-Service -Name $name -ErrorAction SilentlyContinue; if ($service -and $service.Status -ne ''Stopped'') { try { Stop-Service -InputObject $service -ErrorAction Stop } catch { exit 1 } } }; exit 0"',
+    '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
+    Result := 'No se pudieron detener los servicios de RSS2. Revisa el Visor de eventos y vuelve a intentar la actualización.';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    WizardForm.StatusLabel.Caption := 'Configurando PostgreSQL y los servicios (puede tardar unos minutos)...';
+    if Exec('powershell.exe',
+      '-NoProfile -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
+      ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) and (ResultCode = 0) then
+    begin
+      InstallOK := True;
+    end
+    else
+    begin
+      InstallOK := False;
+      SuppressibleMsgBox('La configuracion de RSS2 fallo (codigo ' + IntToStr(ResultCode) + ').' + #13#10 + #13#10 +
+             'Revisa:' + #13#10 +
+             ExpandConstant('{commonappdata}') + '\RSS2\logs\install.log' + #13#10 + #13#10 +
+             'Despues puedes reintentar como administrador:' + #13#10 +
+             'powershell -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
+             mbError, MB_OK, IDOK);
+    end;
+  end;
+end;
+
+// Aviso: el desinstalador NO borra la base de datos.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    MsgBox('Los datos y la configuracion se conservan en C:\ProgramData\RSS2.' + #13#10 +
+           'Borra esa carpeta a mano si quieres eliminar la base de datos.',
+           mbInformation, MB_OK);
+end;

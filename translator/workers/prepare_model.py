@@ -18,7 +18,6 @@ la vez cuando el servicio de preparacion no esta en juego.
 
 from __future__ import annotations
 
-import fcntl
 import os
 import subprocess
 import sys
@@ -29,6 +28,40 @@ MODEL_NAME = os.environ.get("UNIVERSAL_MODEL", "facebook/nllb-200-distilled-600M
 QUANTIZATION = (os.environ.get("CT2_COMPUTE_TYPE") or "int8").strip() or "int8"
 LOCK_FILE = MODEL_DIR.parent / ".model-prepare.lock"
 
+try:
+    import fcntl  # type: ignore
+except ImportError:  # Windows: no hay flock, se usa msvcrt
+    fcntl = None
+    import msvcrt
+
+
+class _ModelLock:
+    """Bloqueo exclusivo entre procesos, portable Linux/Windows."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._fh = None
+
+    def __enter__(self):
+        self._fh = open(self.path, "w+", encoding="utf-8")
+        if fcntl is not None:
+            fcntl.flock(self._fh, fcntl.LOCK_EX)
+        else:
+            self._fh.write(" ")
+            self._fh.flush()
+            self._fh.seek(0)
+            msvcrt.locking(self._fh.fileno(), msvcrt.LK_LOCK, 1)
+        return self
+
+    def __exit__(self, *exc) -> bool:
+        if fcntl is not None:
+            fcntl.flock(self._fh, fcntl.LOCK_UN)
+        else:
+            self._fh.seek(0)
+            msvcrt.locking(self._fh.fileno(), msvcrt.LK_UNLCK, 1)
+        self._fh.close()
+        return False
+
 
 def model_ready() -> bool:
     """El conversor escribe model.bin al final: su presencia = modelo completo."""
@@ -38,9 +71,7 @@ def model_ready() -> bool:
 def main() -> int:
     MODEL_DIR.parent.mkdir(parents=True, exist_ok=True)
 
-    with open(LOCK_FILE, "w", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-
+    with _ModelLock(LOCK_FILE):
         if model_ready():
             print(f"[models] modelo listo en {MODEL_DIR}", flush=True)
             return 0

@@ -1,0 +1,30 @@
+# Dependencias Python del "AI pack" para Windows (instalacion todo-en-uno).
+#
+# Se instalan sobre un Python 3.11 embeddable. NO incluye:
+#   - gunicorn / gevent: no soportan Windows; los servicios usan app.run/Flask.
+#   - weasyprint: requiere GTK/Pango en Windows (informes PDF quedan fuera).
+#   - torch/torchaudio: se instalan aparte desde el indice CPU.
+#
+# TTS (MeloTTS/Chatterbox/OpenVoice) va en requirements-tts-win.txt porque
+# necesita toolchain extra y es opcional.
+
+psycopg2-binary==2.9.10
+langdetect==1.0.9
+
+# NER
+spacy==3.8.18
+preshed==3.0.13
+beautifulsoup4==4.15.0
+
+# Embeddings
+numpy==1.26.4
+sentence-transformers==6.3.0
+transformers==5.23.0
+sentencepiece==0.2.3
+
+# Traduccion (CTranslate2)
+ctranslate2==4.9.1
+
+# Servicios HTTP internos
+flask==3.1.3
+waitress==3.0.2

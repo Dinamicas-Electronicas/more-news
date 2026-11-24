@@ -125,6 +125,7 @@ monitoring/data/
 *.sql
 !init-db/*.sql
 !migrations/*.sql
+!windows/vendor/pgvector/sql/*.sql
 backup_*.sql
 *.rdb
 redis_backup_*.rdb
@@ -164,3 +165,16 @@ rss-ingestor-go/rss-ingestor
 # ==================================================================================
 node_modules/
 frontend/node_modules/
+backend/internal/webui/dist/
+
+# ==================================================================================
+# Windows: artefactos locales de la integracion nativa
+# ==================================================================================
+# Copia del repositorio que se uso como fuente de la linea base (spec 11).
+# Se registra su huella en specs/11-windows-desktop/spec.md, no el fichero.
+/rss2-src.zip
+
+
+# Binarios sueltos generados por 'go build ./cmd/x' en la raiz (los del
+# instalador viven en dist/windows/payload-*/bin).
+/*.exe

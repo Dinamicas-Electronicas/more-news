@@ -10,6 +10,38 @@
 - **nginx** — single public port `:8888` (gateway for backend + frontend)
 - **Optional**: `monitoring` profile (prometheus, grafana, cadvisor); `gpu` profile (translator-gpu)
 
+### Segunda edición: Windows nativo (sin Docker)
+
+`windows/` + `docs/WINDOWS.md` (contrato en `specs/11-windows-desktop/spec.md`)
+empaqueta el mismo código como servicios de Windows con PostgreSQL portable:
+no hay Docker, Redis ni nginx. Las diferencias que afectan al código son:
+
+- **SPA embebida**: con `-tags webui` el paquete `backend/internal/webui` mete
+  `internal/webui/dist` en `server.exe` y sirve la SPA; sin el tag no hace nada
+  y la sirve nginx. `dist/` está en `.gitignore`: hay que compilar el frontend
+  antes (`make windows` o `windows\build.ps1`). El workflow de Windows compila y
+  **prueba** esa ruta (`webui_embed_test.go`, build tag `webui`); `go test` sin
+  el tag no la ejerce.
+- **Sin Redis**: `internal/cache/memory.go` implementa la misma API. `REDIS_URL=""`
+  (explícito) desactiva Redis; `cache.Enabled()` es la fuente de verdad, no
+  `cache.Client != nil`.
+- **Solo loopback**: `SERVER_HOST=127.0.0.1` en `rss2.env`; vacío (Docker) escucha
+  en todas. `WORKER_HEALTH_PORT` da a cada worker su puerto de `/health`
+  (`workers.StartHealthServer`), porque comparten host.
+- **Trabajos SQL** (`internal/sqljobs`, migraciones 72-77, ver
+  `specs/12-commercial-platform/spec.md`): sustituyen a los workers
+  `translation-scheduler`, `related` y `cooccurrences` y solo corren con su
+  feature flag encendida.
+- **Servicios**: se registran con WinSW desde `windows/install.ps1`; el XML lo
+  genera `windows/service-xml.ps1` (probado sin instalar nada con
+  `windows\tests\service-xml.tests.ps1`). `SECRET_KEY` y `TTS_API_KEY` solo se
+  pasan a `RSS2Server`/`RSS2TTS`; el resto corre como `NetworkService`.
+- **Migraciones**: `windows\migrate.ps1` (registro `app.schema_migrations`) es el
+  equivalente de `scripts/migrations.sh` (`make migrate`, `make migrate-status`,
+  `make migrate-baseline`). `init-db/` solo se aplica entero en la primera
+  inicialización.
+
+
 ## Developer Commands
 
 ### Go (backend + rss-ingestor-go)
@@ -56,6 +88,21 @@ cd frontend
 npm test                     # vitest
 npm run build                # tsc && vite build
 ```
+
+### Windows (instalador nativo, ver `docs/WINDOWS.md`)
+```powershell
+.\preparar-entorno.ps1                                 # comprueba el toolchain
+.\preparar-entorno.ps1 -Instalar                       # lo instala con winget
+.\windows\tests\service-xml.tests.ps1                  # XML de WinSW (sin admin)
+.\windows\build.ps1 -CoreOnly -WithAI:$false           # núcleo + instalador
+.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+```
+```bash
+make windows          # solo binarios con la SPA embebida -> bin/windows/*.exe
+```
+La aceptación completa (VM limpia, reinicio, upgrade, restore) está en
+`windows/VM-TEST.md`; el workflow `.github/workflows/windows.yml` es manual.
+
 
 ### Docker startup
 ```bash
@@ -175,6 +222,7 @@ When docs conflict with code or config, trust in this order:
 | `translator/` | Python | ctranslator worker (NLLB via CTranslate2) |
 | `frontend/` | TypeScript/React | SPA (Vite) |
 | `init-db/` | SQL | Postgres schema + migrations (numbered) |
+| `windows/` | PowerShell/C++/Python | Instalador y servicios de la edición Windows nativa |
 | `specs/` | Markdown | Architecture docs, specs, constitution |
 
 ## Testing

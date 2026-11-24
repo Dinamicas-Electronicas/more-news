@@ -10,7 +10,10 @@
 
 /* RSS2 Intelligence Center - Global Styles */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+/* Sin tipografias remotas: la edicion Windows funciona con Internet
+ * desconectado y no debe llamar a fonts.googleapis.com en cada arranque. Si
+ * algun dia se quieren Inter/JetBrains Mono, se empaquetan como woff2 en
+ * frontend/src/assets/fonts y se declaran con @font-face. */
 
 :root {
   /* Color Tokens */
@@ -26,8 +29,8 @@
   --rss-amber: #FFC66D;
   --rss-red: #FF5F64;
   --rss-blue: #78B9FF;
-  
-  font-family: 'Inter', system-ui, Avenir, Helvetica, Arial, sans-serif;
+
+  font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, Avenir, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
   font-weight: 400;

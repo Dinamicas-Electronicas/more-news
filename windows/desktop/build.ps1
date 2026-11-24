@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: MIT
+param(
+    [Parameter(Mandatory)][string]$Payload,
+    [Parameter(Mandatory)][string]$Work,
+    [Parameter(Mandatory)][string]$RuntimeCab,
+    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RuntimeSha256
+)
+
+$ErrorActionPreference = 'Stop'
+$sdkVersion = '1.0.4370.26'
+$sdkUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$sdkVersion/microsoft.web.webview2.$sdkVersion.nupkg"
+$sdkArchive = Join-Path $Work "webview2-sdk-$sdkVersion.zip"
+if (-not (Test-Path -LiteralPath $sdkArchive)) {
+    Invoke-WebRequest -Uri $sdkUrl -OutFile $sdkArchive -UseBasicParsing
+}
+
+if ($RuntimeCab -match '^https://') {
+    $runtimeArchive = Join-Path $Work "webview2-$($RuntimeSha256.ToLowerInvariant()).cab"
+    if (-not (Test-Path -LiteralPath $runtimeArchive)) {
+        Invoke-WebRequest -Uri $RuntimeCab -OutFile $runtimeArchive -UseBasicParsing
+    }
+} else {
+    $runtimeArchive = (Resolve-Path -LiteralPath $RuntimeCab).Path
+}
+# Get-FileHash devuelve mayusculas y los ficheros SHA256SUMS suelen venir en
+# minusculas: comparar sin normalizar rechazaria un hash correcto.
+$actualSha256 = (Get-FileHash -LiteralPath $runtimeArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($actualSha256 -ne $RuntimeSha256.ToLowerInvariant()) {
+    throw "El SHA-256 de la CAB de WebView2 no coincide (esperado $($RuntimeSha256.ToLowerInvariant()), obtenido $actualSha256)."
+}
+
+$stage = Join-Path $Work ('desktop-' + [Guid]::NewGuid().ToString('N'))
+$sdk = Join-Path $stage 'sdk'
+$runtimeStage = Join-Path $stage 'runtime'
+New-Item -ItemType Directory -Path $stage, $runtimeStage | Out-Null
+try {
+    Expand-Archive -LiteralPath $sdkArchive -DestinationPath $sdk
+    & "$env:SystemRoot\System32\expand.exe" $runtimeArchive '-F:*' $runtimeStage | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo expandir la CAB de WebView2.' }
+
+    $runtime = @(Get-ChildItem -LiteralPath $runtimeStage -Recurse -Filter 'msedgewebview2.exe')
+    if ($runtime.Count -ne 1) { throw 'La CAB debe contener un único runtime WebView2 fijo.' }
+    $signature = Get-AuthenticodeSignature -LiteralPath $runtime[0].FullName
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(?:^|, )O=Microsoft Corporation(?:,|$)') {
+        throw 'No se pudo verificar la firma Microsoft del runtime WebView2.'
+    }
+    $stream = [IO.File]::OpenRead($runtime[0].FullName)
+    try {
+        $header = [IO.BinaryReader]::new($stream)
+        $stream.Position = 0x3c
+        $stream.Position = $header.ReadUInt32() + 4
+        if ($header.ReadUInt16() -ne 0x8664) { throw 'La CAB de WebView2 debe ser x64.' }
+    } finally {
+        $stream.Dispose()
+    }
+
+    $include = Join-Path $sdk 'build\native\include'
+    $loader = Join-Path $sdk 'build\native\x64\WebView2LoaderStatic.lib'
+    $exe = Join-Path $Payload 'RSS2.exe'
+    Push-Location $stage
+    try {
+        & cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /DUNICODE /D_UNICODE "/I$include" `
+            (Join-Path $PSScriptRoot 'main.cpp') $loader /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
+            user32.lib ole32.lib shell32.lib advapi32.lib version.lib shlwapi.lib winhttp.lib uuid.lib
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar RSS2.exe.' }
+    } finally {
+        Pop-Location
+    }
+
+    $runtimeDestination = Join-Path $Payload 'webview2'
+    if (Test-Path -LiteralPath $runtimeDestination) {
+        $resolvedPayload = (Resolve-Path -LiteralPath $Payload).Path
+        $resolvedRuntime = (Resolve-Path -LiteralPath $runtimeDestination).Path
+        if ($resolvedRuntime -ne (Join-Path $resolvedPayload 'webview2') -or
+            (Get-Item -LiteralPath $runtimeDestination).Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+            throw 'La ruta de WebView2 en el payload no es segura para reemplazar.'
+        }
+        Remove-Item -LiteralPath $resolvedRuntime -Recurse -Force
+    }
+    Copy-Item -LiteralPath $runtime[0].DirectoryName -Destination $runtimeDestination -Recurse
+} finally {
+    $resolvedWork = (Resolve-Path -LiteralPath $Work).Path
+    $resolvedStage = (Resolve-Path -LiteralPath $stage).Path
+    if ((Split-Path -Parent $resolvedStage) -eq $resolvedWork) {
+        Remove-Item -LiteralPath $resolvedStage -Recurse -Force
+    }
+}

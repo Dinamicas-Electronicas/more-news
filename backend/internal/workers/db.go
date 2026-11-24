@@ -95,3 +95,23 @@ func getEnvInt(key string, defaultValue int) int {
 	}
 	return defaultValue
 }
+
+// HealthAddr es la direccion del servidor de salud del worker.
+//
+// En Docker cada worker vive en su propio contenedor y puede usar :8080. En la
+// instalacion Windows varios workers comparten host, asi que el instalador les
+// asigna un WORKER_HEALTH_PORT distinto. "0" desactiva el servidor.
+func HealthAddr() string {
+	port := os.Getenv("WORKER_HEALTH_PORT")
+	if port == "" {
+		port = "8080"
+	}
+	// En Windows varios workers comparten host y SERVER_HOST=127.0.0.1 evita
+	// publicar los puertos de salud en la LAN. En Docker queda vacio (":8080").
+	return os.Getenv("SERVER_HOST") + ":" + port
+}
+
+// HealthEnabled indica si el worker debe abrir el servidor de salud.
+func HealthEnabled() bool {
+	return os.Getenv("WORKER_HEALTH_PORT") != "0"
+}

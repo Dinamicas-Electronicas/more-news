@@ -27,7 +27,7 @@ var (
 	pool          *pgxpool.Pool
 	sleepInterval = 30
 	batchSize     = 40
-	imagesDir     = "/app/data/wiki_images"
+	imagesDir     = envOr("WIKI_IMAGES_PATH", "/app/data/wiki_images")
 	maxImageBytes = int64(2 << 20)
 )
 
@@ -408,34 +408,24 @@ func Main() {
 		redisPort = "6379"
 	}
 	redisPass := os.Getenv("REDIS_PASSWORD")
-	var redisURL string
-	if redisPass != "" {
-		redisURL = fmt.Sprintf("redis://:%s@%s:%s", redisPass, redisHost, redisPort)
-	} else {
-		redisURL = fmt.Sprintf("redis://%s:%s", redisHost, redisPort)
+	redisURL, configured := os.LookupEnv("REDIS_URL")
+	if !configured {
+		if redisPass != "" {
+			redisURL = fmt.Sprintf("redis://:%s@%s:%s", redisPass, redisHost, redisPort)
+		} else {
+			redisURL = fmt.Sprintf("redis://%s:%s", redisHost, redisPort)
+		}
 	}
 	if err := cache.Connect(redisURL); err != nil {
 		logger.Warn().Err(err).Msg("Failed to connect to Redis, caching disabled")
-	} else {
+	} else if cache.Enabled() {
 		logger.Info().Msg("Connected to Redis for caching")
 		defer cache.Close()
 	}
 
-	// Start health check HTTP server
-	go func() {
-		http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-			if err := workers.HealthCheck(r.Context()); err != nil {
-				http.Error(w, "unhealthy", http.StatusServiceUnavailable)
-				return
-			}
-			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("ok"))
-		})
-		logger.Info().Msg("Health check server listening on :8080")
-		if err := http.ListenAndServe(":8080", nil); err != nil {
-			logger.Error().Err(err).Msg("Health check server error")
-		}
-	}()
+	// Start health check HTTP server. En Windows varios workers comparten host:
+	// WORKER_HEALTH_PORT fija el puerto de cada uno y "0" lo desactiva.
+	workers.StartHealthServer()
 
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -526,4 +516,13 @@ func Main() {
 
 func main() {
 	Main()
+}
+
+// envOr lee una variable de entorno o devuelve el valor por defecto. La usa
+// imagesDir: la ruta /app/... no existe en Windows.
+func envOr(key, def string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return def
 }

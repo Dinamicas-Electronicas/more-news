@@ -11,6 +11,7 @@ interface WorkerStatus {
   workers: number
   status: string
   running: number
+  mode?: 'docker' | 'native'
 }
 
 interface TranslationStats {
@@ -201,6 +202,13 @@ export function AdminWorkers() {
             Configuration
           </h2>
 
+          {status?.mode === 'native' && (
+            <div className="mb-4 rounded-lg border border-primary-500/20 bg-primary-900/10 p-3 text-xs text-gray-300">
+              Instalación nativa: los workers se gestionan como servicios de Windows
+              (<span className="font-mono">services.msc</span>), no desde esta pantalla.
+            </div>
+          )}
+
           <div className="space-y-4">
             <div>
               <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Processing Type</label>
@@ -256,8 +264,8 @@ export function AdminWorkers() {
 
             <button
               onClick={handleConfig}
-              disabled={actionLoading === 'config'}
-              className="btn-primary w-full flex items-center justify-center gap-2"
+              disabled={actionLoading === 'config' || status?.mode === 'native'}
+              className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {actionLoading === 'config' ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -334,7 +342,12 @@ export function AdminWorkers() {
             </div>
 
             <div className="flex gap-3 pt-2">
-              {status?.status === 'running' ? (
+              {status?.mode === 'native' ? (
+                <p className="text-xs text-gray-500">
+                  El estado de los servicios se consulta en el Administrador de tareas →
+                  Servicios. Inicia o detén <span className="font-mono">RSS2Translator</span> allí.
+                </p>
+              ) : status?.status === 'running' ? (
                 <button
                   onClick={handleStop}
                   disabled={actionLoading === 'stop'}

@@ -1,0 +1,278 @@
+# RSS2 — construye el instalador Windows todo-en-uno.
+#
+#   powershell -ExecutionPolicy Bypass -File windows\build.ps1
+#   powershell ... -File windows\build.ps1 -PgVersion 16.6 -SkipInstaller
+#
+# Requisitos: Go 1.26+, Node 24+, Visual Studio Build Tools (nmake) e Inno Setup 6.
+# Ver windows\README.md.
+
+param(
+    [string]$Version     = "1.0.0",
+    [string]$PgVersion   = "16.6",
+    [string]$PgSha256    = "",
+    [string]$WinSWVersion = "2.12.0",
+    [string]$WinSWSha256 = "b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f",
+    [string]$WebViewCab = $env:RSS2_WEBVIEW2_CAB,
+    [string]$WebViewSha256 = $env:RSS2_WEBVIEW2_SHA256,
+    [string]$TranslationPayload,
+    [bool]$WithAI        = $true,
+    [switch]$WithTTS,
+    [switch]$CoreOnly,
+    [switch]$SkipInstaller
+)
+
+$ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
+
+$Root     = Resolve-Path (Join-Path $PSScriptRoot "..")
+$PayloadName = if ($CoreOnly) { 'payload-core' } else { 'payload-desktop' }
+if ($TranslationPayload) { $PayloadName += '-translation' }
+$Payload  = Join-Path $Root "dist\windows\$PayloadName"
+$PgDir    = Join-Path $Payload "pgsql"
+$BinDir   = Join-Path $Payload "bin"
+$Work     = Join-Path $Root "dist\windows\work"
+
+function Step([string]$m) { Write-Host "`n== $m" -ForegroundColor Cyan }
+
+function Assert-FileHash([string]$Path, [string]$Sha256) {
+    if (-not $Sha256) { return }
+    $h = (Get-FileHash -Algorithm SHA256 -Path $Path).Hash.ToLowerInvariant()
+    if ($h -ne $Sha256.ToLowerInvariant()) {
+        throw "Checksum incorrecto para $Path`n  esperado: $Sha256`n  obtenido: $h"
+    }
+}
+
+function Expand-PostgreSQL([string]$Archive, [string]$Destination) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $target = [IO.Path]::GetFullPath($Destination).TrimEnd('\') + '\'
+    $inputZip = [IO.Compression.ZipFile]::OpenRead($Archive)
+    try {
+        foreach ($entry in $inputZip.Entries) {
+            if ($entry.FullName -notmatch '^pgsql/(?<path>(?:bin|lib|share|include|doc)/.+)$' -or -not $entry.Name) { continue }
+            $path = [IO.Path]::GetFullPath((Join-Path $target $Matches['path']))
+            if (-not $path.StartsWith($target, [StringComparison]::OrdinalIgnoreCase)) {
+                throw "Ruta no válida en el paquete PostgreSQL: $($entry.FullName)"
+            }
+            [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path)) | Out-Null
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $path, $false)
+        }
+    } finally {
+        $inputZip.Dispose()
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $target 'bin/postgres.exe'))) {
+        throw 'El archivo no contiene los binarios esperados de PostgreSQL.'
+    }
+}
+
+if ($WithTTS -and -not $WithAI) { throw "WithTTS requiere WithAI." }
+if ($TranslationPayload -and $WithTTS) { throw 'TranslationPayload es una variante sin motores de voz.' }
+if ($TranslationPayload -and -not (Test-Path -LiteralPath (Join-Path $TranslationPayload 'TRANSLATION_ONLY'))) {
+    throw 'TranslationPayload debe generarse con windows/build-translation.ps1.'
+}
+if (-not $CoreOnly -and (-not $WebViewCab -or $WebViewSha256 -notmatch '^[a-fA-F0-9]{64}$')) {
+    throw 'Para construir RSS2 Desktop indica -WebViewCab y -WebViewSha256. Usa -CoreOnly solo para validar el núcleo.'
+}
+$npm = (Get-Command npm.cmd -CommandType Application).Source
+$go = (Get-Command go.exe -CommandType Application).Source
+
+New-Item -ItemType Directory -Force -Path $Payload, $BinDir, $Work | Out-Null
+
+# Payload reutilizado entre builds: no dejar un AI pack viejo si ahora se pide
+# el nucleo, ni un marcador de TTS que registraria el servicio sin paquetes.
+if (-not $WithAI) {
+    $staleAi = Join-Path $Payload "ai"
+    if (Test-Path $staleAi) { Remove-Item $staleAi -Recurse -Force }
+} elseif (-not $WithTTS) {
+    Remove-Item (Join-Path $Payload "ai\TTS_INSTALLED") -Force -ErrorAction SilentlyContinue
+}
+
+# --- 1) frontend embebido ----------------------------------------------------
+Step "Compilando el frontend"
+Push-Location (Join-Path $Root "frontend")
+try {
+    & $npm ci
+    if ($LASTEXITCODE -ne 0) { throw "npm install/ci fallo" }
+    & $npm run build
+    if ($LASTEXITCODE -ne 0) { throw "npm run build fallo" }
+} finally { Pop-Location }
+
+$WebDist = Join-Path $Root "backend\internal\webui\dist"
+if (-not (Test-Path (Join-Path $Root "frontend\dist\index.html"))) {
+    throw "El frontend no genero dist\index.html"
+}
+if (Test-Path $WebDist) { Remove-Item $WebDist -Recurse -Force }
+Copy-Item (Join-Path $Root "frontend\dist") $WebDist -Recurse
+
+# --- 2) binarios Go (con la SPA dentro) -------------------------------------
+Step "Compilando binarios Go para Windows"
+Push-Location (Join-Path $Root "backend")
+try {
+    foreach ($cmd in @("server", "scraper", "discovery", "topics", "related", "event_clustering", "wiki_worker", "sanitize", "entityscan")) {
+        $out = Join-Path $BinDir "$cmd.exe"
+        Write-Host "   $cmd.exe"
+        & $go build -tags webui -trimpath -ldflags "-s -w" -o $out "./cmd/$cmd"
+        if ($LASTEXITCODE -ne 0) { throw "go build $cmd fallo" }
+    }
+} finally { Pop-Location }
+
+Push-Location (Join-Path $Root "rss-ingestor-go")
+try {
+    & $go build -trimpath -ldflags "-s -w" -o (Join-Path $BinDir "rss-ingestor.exe") .
+    if ($LASTEXITCODE -ne 0) { throw "go build rss-ingestor fallo" }
+} finally { Pop-Location }
+
+# --- 2b) WinSW: wrapper de servicios ----------------------------------------
+# Un .exe normal no se puede registrar con New-Service (error 1053: no
+# implementa el protocolo del SCM). WinSW lo envuelve, reinicia al fallar y
+# rota los logs. Se empaqueta en el payload para que el instalador sea offline.
+Step "Preparando WinSW $WinSWVersion"
+$WinSWPath = Join-Path $BinDir "winsw.exe"
+$VendorWinSW = Join-Path $PSScriptRoot "vendor\winsw.exe"
+if ((Test-Path $VendorWinSW) -and -not (Test-Path $WinSWPath)) {
+    Write-Host "   usando WinSW vendorizado (windows\vendor\winsw.exe)"
+    Copy-Item $VendorWinSW $WinSWPath -Force
+}
+if (-not (Test-Path $WinSWPath)) {
+    $winswUrl = "https://github.com/winsw/winsw/releases/download/v$WinSWVersion/WinSW.NET461.exe"
+    Write-Host "   Descargando $winswUrl"
+    Invoke-WebRequest -Uri $winswUrl -OutFile $WinSWPath -UseBasicParsing
+}
+Assert-FileHash $WinSWPath $WinSWSha256
+
+# --- 3) PostgreSQL portable --------------------------------------------------
+Step "Preparando PostgreSQL $PgVersion"
+if (-not (Test-Path (Join-Path $PgDir "bin\postgres.exe"))) {
+    $zip = Join-Path $Work "pgsql.zip"
+    if (-not (Test-Path $zip)) {
+        $url = "https://get.enterprisedb.com/postgresql/postgresql-$PgVersion-1-windows-x64-binaries.zip"
+        Write-Host "   Descargando $url"
+        Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
+    }
+    Assert-FileHash $zip $PgSha256
+    if (Test-Path -LiteralPath $PgDir) { throw "Ya existe un paquete incompleto en $PgDir." }
+    $pgStage = Join-Path $Work ('pgsql-' + [Guid]::NewGuid().ToString('N'))
+    Expand-PostgreSQL $zip $pgStage
+    Move-Item -LiteralPath $pgStage -Destination $PgDir
+}
+
+# --- 4) pgvector compilado con MSVC -----------------------------------------
+Step "Compilando pgvector"
+$vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+if (-not (Test-Path $vswhere)) { throw "No se encontro vswhere (instala Visual Studio Build Tools)" }
+$vsPath = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+if (-not $vsPath) { throw "No hay toolchain C++ instalado" }
+Import-Module (Join-Path $vsPath "Common7\Tools\Microsoft.VisualStudio.DevShell.dll")
+Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=x64" | Out-Null
+
+$PgVectorDir = Join-Path $Work "pgvector"
+$VendorPgVector = Join-Path $PSScriptRoot "vendor\pgvector"
+if (Test-Path $VendorPgVector) {
+    if (-not (Test-Path $PgVectorDir)) {
+        Write-Host "   usando pgvector vendorizado (windows\vendor\pgvector)"
+        Copy-Item $VendorPgVector $PgVectorDir -Recurse
+    }
+} elseif (-not (Test-Path $PgVectorDir)) {
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        throw "Falta git (necesario para clonar pgvector)"
+    }
+    git clone --branch v0.8.7 --depth 1 https://github.com/pgvector/pgvector.git $PgVectorDir
+}
+$env:PGROOT = $PgDir
+Push-Location $PgVectorDir
+try {
+    nmake /F Makefile.win
+    if ($LASTEXITCODE -ne 0) { throw "nmake pgvector fallo" }
+    nmake /F Makefile.win install
+    if ($LASTEXITCODE -ne 0) { throw "nmake install pgvector fallo" }
+} finally { Pop-Location }
+
+# Sin vector.control/vector.dll la migracion 00 (CREATE EXTENSION vector)
+# aborta y el instalador se queda a medias. Mejor fallar en el build.
+if (-not (Test-Path (Join-Path $PgDir "share\extension\vector.control"))) {
+    throw "pgvector no copio vector.control a $PgDir\share\extension"
+}
+if (-not (Test-Path (Join-Path $PgDir "lib\vector.dll"))) {
+    throw "pgvector no copio vector.dll a $PgDir\lib"
+}
+
+if (-not $CoreOnly) {
+    Step "Compilando la ventana RSS2 y preparando WebView2"
+    & (Join-Path $PSScriptRoot 'desktop\build.ps1') -Payload $Payload -Work $Work `
+        -RuntimeCab $WebViewCab -RuntimeSha256 $WebViewSha256
+}
+
+# --- 4b) AI pack (Python embeddable + modelos) -------------------------------
+if ($TranslationPayload) {
+    Step 'Incluyendo el paquete local de traducción'
+    $translationTarget = Join-Path $Payload 'ai'
+    New-Item -ItemType Directory -Path $translationTarget -Force | Out-Null
+    Get-ChildItem -LiteralPath $TranslationPayload -Force |
+        Copy-Item -Destination $translationTarget -Recurse -Force
+} elseif ($WithAI) {
+    Step "Construyendo AI pack (langdetect, NER, embeddings, traductor)"
+    & (Join-Path $PSScriptRoot "build-ai.ps1") -Payload $Payload -WithTTS:$WithTTS
+    if ($LASTEXITCODE -ne 0) { throw "AI pack fallo" }
+} else {
+    Step "AI pack omitido (-WithAI:`$false)"
+}
+
+# El equipo de destino no necesita tener instalado Visual Studio ni su runtime.
+Step 'Incluyendo las DLL redistribuibles de MSVC'
+if (-not $env:VCToolsRedistDir) { throw 'Visual Studio no proporcionó VCToolsRedistDir.' }
+$redistX64 = Join-Path $env:VCToolsRedistDir 'x64'
+$crtFolders = @(Get-ChildItem -LiteralPath $redistX64 -Directory | Where-Object Name -Match '^Microsoft\.VC\d+\.(CRT|OpenMP)$')
+if (-not ($crtFolders.Name -match '\.CRT$')) { throw 'Faltan las DLL redistribuibles x64 de MSVC.' }
+$runtimeTargets = @(Join-Path $PgDir 'bin')
+if ($WithAI -or $TranslationPayload) { $runtimeTargets += (Join-Path $Payload 'ai') }
+foreach ($target in $runtimeTargets) {
+    foreach ($folder in $crtFolders) {
+        foreach ($dll in Get-ChildItem -LiteralPath $folder.FullName -File -Filter '*.dll') {
+            $targetDll = Join-Path $target $dll.Name
+            $current = Get-Item -LiteralPath $targetDll -ErrorAction SilentlyContinue
+            if (-not $current -or $current.VersionInfo.FileVersionRaw -lt $dll.VersionInfo.FileVersionRaw) {
+                Copy-Item -LiteralPath $dll.FullName -Destination $targetDll -Force
+            }
+        }
+    }
+}
+
+# --- 5) ficheros del instalador ---------------------------------------------
+Step "Copiando migraciones y scripts"
+$InitDst = Join-Path $Payload "init-db"
+if (Test-Path $InitDst) { Remove-Item $InitDst -Recurse -Force }
+Copy-Item (Join-Path $Root "init-db") $InitDst -Recurse
+
+foreach ($script in @("install.ps1", "uninstall.ps1", "migrate.ps1", "seed-feeds.ps1", "verify.ps1", "service-xml.ps1")) {
+    Copy-Item (Join-Path $PSScriptRoot $script) $Payload
+}
+Copy-Item (Join-Path $Root "feeds.csv")        $Payload
+Copy-Item (Join-Path $Root "entity_config.json") $Payload
+Copy-Item (Join-Path $Root "LICENSE")          $Payload
+Copy-Item (Join-Path $Root "NOTICE")           $Payload
+
+if ($CoreOnly) {
+    @"
+[InternetShortcut]
+URL=http://127.0.0.1:8080
+"@ | Set-Content -Path (Join-Path $Payload "RSS2.url") -Encoding ascii
+}
+
+# --- 6) instalador ------------------------------------------------------------
+if ($SkipInstaller) {
+    Step "Payload listo en $Payload (sin Inno Setup)"
+    exit 0
+}
+
+Step "Compilando el instalador con Inno Setup"
+$iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+if (-not (Test-Path $iscc)) {
+    $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+}
+if (-not $iscc) { throw "No se encontro ISCC.exe (instala Inno Setup 6)" }
+
+$defines = @("/DAppVersion=$Version", "/DPayloadFolder=$Payload")
+if ($CoreOnly) { $defines += '/DCoreBuild' }
+& $iscc @defines (Join-Path $PSScriptRoot "installer.iss")
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallo" }
+
+Write-Host "`nInstalador generado en $Root\dist\windows" -ForegroundColor Green

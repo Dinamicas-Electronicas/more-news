@@ -421,7 +421,7 @@ func CreateTTSScript(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	language := strings.TrimSpace(req.Language)
 	if language == "" {
 		language = cfg.DefaultLang
@@ -511,7 +511,7 @@ func createTTSScript(
 	translationID *int64,
 	sourceTitle, sourceURL, sourceName *string,
 ) (*models.TTSScript, error) {
-	cfg := config.Load()
+	cfg := config.Get()
 
 	if len(content) > cfg.TTSMaxScriptChars {
 		return nil, &ttsScriptError{
@@ -650,7 +650,7 @@ func PrepareTTSScripts(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	language := strings.TrimSpace(req.Language)
 	if language == "" {
 		language = cfg.DefaultLang
@@ -750,7 +750,7 @@ func UpdateTTSScript(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	if len(content) > cfg.TTSMaxScriptChars {
 		c.JSON(http.StatusRequestEntityTooLarge, models.ErrorResponse{
 			Error:   "Script too long",
@@ -1046,7 +1046,7 @@ func CreateTTSJob(c *gin.Context) {
 // recalculaba siempre: un cliente que reintentase con su propia clave NO
 // tenia idempotencia real.
 func enqueueTTSJob(c *gin.Context, scriptID int64, voiceSlug, engine string, speed float64, idemKey string) (int64, bool, error) {
-	cfg := config.Load()
+	cfg := config.Get()
 
 	if voiceSlug == "" {
 		voiceSlug = "es-base"
@@ -1286,7 +1286,7 @@ func GetTTSAudioFile(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	fullPath, err := resolveTTSAudioPath(cfg.TTSAudioPath, storagePath)
 	if err != nil {
 		log.Printf("GetTTSAudioFile: ruta invalida para el audio %d: %v", audioID, err)
@@ -1442,7 +1442,7 @@ func CreateTTSBulletin(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	language := strings.TrimSpace(req.Language)
 	if language == "" {
 		language = cfg.DefaultLang
@@ -1833,7 +1833,7 @@ func GetTTSBulletinFile(c *gin.Context) {
 		return
 	}
 
-	cfg := config.Load()
+	cfg := config.Get()
 	fullPath, err := resolveTTSAudioPath(cfg.TTSAudioPath, *storagePath)
 	if err != nil {
 		log.Printf("GetTTSBulletinFile: ruta invalida para el noticiario %d: %v", bulletinID, err)
@@ -2124,8 +2124,8 @@ func resolveTTSAudioPath(baseDir, storagePath string) (string, error) {
 	if storagePath == "" {
 		return "", fmt.Errorf("ruta de audio vacia")
 	}
-	if filepath.IsAbs(storagePath) {
-		return "", fmt.Errorf("la ruta debe ser relativa")
+	if !filepath.IsLocal(storagePath) {
+		return "", fmt.Errorf("la ruta debe ser relativa al directorio de audios")
 	}
 
 	base, err := filepath.Abs(baseDir)
@@ -2157,7 +2157,7 @@ func resolveTTSEngine(ctx context.Context, requested string, voiceID *int64) str
 			return engine
 		}
 	}
-	return config.Load().TTSEngine
+	return config.Get().TTSEngine
 }
 
 // ttsIdempotencyKey calcula la clave por defecto de una narracion.

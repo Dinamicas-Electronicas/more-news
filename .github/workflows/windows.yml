@@ -1,0 +1,168 @@
+# RSS2 — instalador Windows todo-en-uno.
+#
+# Construye binarios Go nativos (con la SPA embebida), PostgreSQL portable,
+# pgvector compilado con MSVC e Inno Setup. Sube el .exe como artefacto.
+#
+# Nota: no se ejecuta en cada push (descarga PostgreSQL y compila pgvector).
+# Se lanza a mano para validar el instalador en un runner desechable.
+
+name: Windows Installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      with_desktop:
+        description: "Compilar la ventana con la CAB WebView2 configurada en el repositorio"
+        type: boolean
+        default: false
+      with_ai:
+        description: "Incluir AI pack (Python + modelos, varios GB)"
+        type: boolean
+        default: false
+      with_tts:
+        description: "Incluir TTS (experimental)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    name: Instalador Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 120
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache-dependency-path: |
+            backend/go.sum
+            rss-ingestor-go/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Version desde el tag
+        id: ver
+        shell: pwsh
+        env:
+          RSS2_BUILD_REF: ${{ github.ref_name }}
+        run: |
+          $v = if ($env:RSS2_BUILD_REF -match '^v(\d+\.\d+\.\d+)$') { $Matches[1] } else { '1.0.0' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Paridad de textclean
+        shell: pwsh
+        run: |
+          # make parity no existe en Windows y los dos copias del paquete no
+          # pueden divergir (se compilan en contextos Docker distintos).
+          $left = @(Get-ChildItem backend/internal/textclean -File -Filter *.go |
+            ForEach-Object { (Get-FileHash -Algorithm SHA256 $_.FullName).Hash } | Sort-Object)
+          $right = @(Get-ChildItem rss-ingestor-go/textclean -File -Filter *.go |
+            ForEach-Object { (Get-FileHash -Algorithm SHA256 $_.FullName).Hash } | Sort-Object)
+          $diff = Compare-Object $left $right
+          if ($diff) { throw 'textclean diverge entre backend/ y rss-ingestor-go/ (make parity).' }
+
+      - name: Probar XML de los servicios
+        shell: pwsh
+        run: .\windows\tests\service-xml.tests.ps1
+
+      - name: Probar backend
+        working-directory: backend
+        run: go test ./...
+
+      - name: Probar ingestor
+        working-directory: rss-ingestor-go
+        run: go test ./...
+
+      - name: Comprobar la SPA embebida
+        shell: pwsh
+        run: |
+          # El job del instalador compila con -tags webui, pero eso solo se
+          # ejercita alli: aqui se compila y se prueba antes de empaquetar.
+          Push-Location frontend
+          try {
+            & npm.cmd ci
+            if ($LASTEXITCODE -ne 0) { throw 'npm ci fallo' }
+            & npm.cmd test
+            if ($LASTEXITCODE -ne 0) { throw 'npm test fallo' }
+            & npm.cmd run build
+            if ($LASTEXITCODE -ne 0) { throw 'npm run build fallo' }
+          } finally { Pop-Location }
+          $dist = 'backend/internal/webui/dist'
+          if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
+          Copy-Item frontend/dist $dist -Recurse
+          Push-Location backend
+          try {
+            & go build -tags webui -o (Join-Path $env:RUNNER_TEMP 'server-webui.exe') ./cmd/server
+            if ($LASTEXITCODE -ne 0) { throw 'go build -tags webui fallo' }
+            & go test -tags webui ./internal/webui
+            if ($LASTEXITCODE -ne 0) { throw 'go test -tags webui fallo' }
+          } finally { Pop-Location }
+
+      - name: Construir instalador
+        shell: pwsh
+        env:
+          RSS2_BUILD_VERSION: ${{ steps.ver.outputs.version }}
+          RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
+          RSS2_BUILD_AI: ${{ inputs.with_ai }}
+          RSS2_BUILD_TTS: ${{ inputs.with_tts }}
+          RSS2_WEBVIEW2_CAB: ${{ vars.RSS2_WEBVIEW2_CAB }}
+          RSS2_WEBVIEW2_SHA256: ${{ vars.RSS2_WEBVIEW2_SHA256 }}
+        run: |
+          $desktop = $env:RSS2_BUILD_DESKTOP -eq 'true'
+          $tts = $env:RSS2_BUILD_TTS -eq 'true'
+          $ai = $tts -or ($env:RSS2_BUILD_AI -eq 'true')
+          .\windows\build.ps1 -Version $env:RSS2_BUILD_VERSION -WithAI:$ai -WithTTS:$tts -CoreOnly:(-not $desktop)
+
+      - name: Instalar y verificar en el runner
+        shell: pwsh
+        env:
+          RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
+        run: |
+          $setup = Get-ChildItem dist/windows -Filter 'RSS2-Setup-*.exe' | Select-Object -First 1
+          $appDir = Join-Path $env:ProgramFiles 'RSS2'
+          $logPath = Join-Path $env:RUNNER_TEMP 'rss2-setup.log'
+          $process = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logPath`"" -Wait -PassThru -WindowStyle Hidden
+          if ($process.ExitCode -ne 0) { throw "Setup terminó con código $($process.ExitCode)." }
+          & (Join-Path $appDir 'verify.ps1') -AppDir $appDir -RequireDesktop:($env:RSS2_BUILD_DESKTOP -eq 'true')
+          if ($LASTEXITCODE -ne 0) { throw 'La comprobación de RSS2 ha fallado.' }
+          if ($env:RSS2_BUILD_DESKTOP -eq 'true') {
+            $desktop = Start-Process -FilePath (Join-Path $appDir 'RSS2.exe') -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
+            if (-not $desktop.WaitForExit(75000)) {
+              Stop-Process -InputObject $desktop -Force
+              throw 'RSS2 Desktop superó el tiempo de espera.'
+            }
+            if ($desktop.ExitCode -ne 0) { throw "RSS2 Desktop terminó con código $($desktop.ExitCode)." }
+          }
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSS2-Windows-Setup-Internal
+          path: dist/windows/RSS2-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Checksum
+        shell: pwsh
+        run: |
+          Get-ChildItem dist/windows/RSS2-Setup-*.exe | ForEach-Object {
+            $h = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
+            "$h  $($_.Name)" | Tee-Object -FilePath dist/windows/SHA256SUMS.txt
+          }
+
+      - name: Subir checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSS2-Windows-SHA256
+          path: dist/windows/SHA256SUMS.txt

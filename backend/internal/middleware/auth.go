@@ -70,7 +70,7 @@ func AdminRequired() gin.HandlerFunc {
 }
 
 func CORSMiddleware() gin.HandlerFunc {
-	cfg := config.Load()
+	cfg := config.Get()
 	allowedOrigins := strings.Split(cfg.AllowedOrigins, ",")
 
 	return func(c *gin.Context) {

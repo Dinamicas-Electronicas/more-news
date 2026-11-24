@@ -58,6 +58,12 @@ EMB_LANGS = [
 DEVICE_ENV = os.environ.get("DEVICE", "auto").lower()
 EMB_LIMIT = int(os.environ.get("EMB_LIMIT", "1000"))
 
+# Interfaz del servicio HTTP interno. En Docker escucha en todas (solo es
+# alcanzable en la red del compose); en la instalacion Windows se fija a
+# 127.0.0.1 para no publicar el puerto en la LAN del usuario.
+EMB_HOST = os.environ.get("EMB_HOST", "0.0.0.0")
+EMB_PORT = int(os.environ.get("EMB_PORT", "6000"))
+
 
 # ================================================================
 # Conexión
@@ -356,13 +362,13 @@ def load_model() -> SentenceTransformer:
     log.info(f"Cargando modelo {EMB_MODEL} en device={device} …")
 
     try:
-        return SentenceTransformer(EMB_MODEL, device=device)
+        return SentenceTransformer(os.environ.get("EMB_MODEL_PATH") or EMB_MODEL, device=device)
     except Exception as e:
         log.error(f"Fallo cargando modelo en {device}: {e}")
 
         if device == "cuda":
             log.warning("→ Reintentando en CPU…")
-            return SentenceTransformer(EMB_MODEL, device="cpu")
+            return SentenceTransformer(os.environ.get("EMB_MODEL_PATH") or EMB_MODEL, device="cpu")
 
         raise
 
@@ -506,8 +512,8 @@ def main():
     worker_thread.start()
     
     # Start Flask server
-    log.info("Iniciando API server en :6000")
-    app.run(host='0.0.0.0', port=6000, debug=False)
+    log.info("Iniciando API server en %s:%s", EMB_HOST, EMB_PORT)
+    app.run(host=EMB_HOST, port=EMB_PORT, debug=False)
 
 
 if __name__ == "__main__":

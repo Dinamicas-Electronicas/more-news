@@ -93,7 +93,10 @@ def get_redis():
     global _redis_client
     if _redis_client is not None:
         return _redis_client if _redis_client is not False else None
-    url = os.environ.get("REDIS_URL", "redis://localhost:6379")
+    url = os.environ.get("REDIS_URL", "redis://localhost:6379").strip()
+    if not url:
+        _redis_client = False
+        return None
     try:
         import redis
         client = redis.Redis.from_url(
@@ -246,7 +249,7 @@ def ensure_model():
         CT2_MODEL_PATH, device=CT2_DEVICE, compute_type=CT2_COMPUTE_TYPE,
         inter_threads=CT2_INTER_THREADS, intra_threads=CT2_INTRA_THREADS,
     )
-    _tokenizer = AutoTokenizer.from_pretrained(UNIVERSAL_MODEL)
+    _tokenizer = AutoTokenizer.from_pretrained(os.environ.get("CT2_TOKENIZER_PATH") or UNIVERSAL_MODEL)
     LOG.info("CTranslate2 model loaded successfully")
 
 

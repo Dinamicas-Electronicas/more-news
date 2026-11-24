@@ -20,6 +20,7 @@
 
 - [Qué es RSS2](#-qué-es-rss2)
 - [Inicio rápido](#-inicio-rápido)
+- [Instalación en Windows](#-instalación-en-windows-edición-nativa)
 - [Arquitectura](#️-arquitectura)
 - [Pipeline de datos](#-pipeline-de-datos)
 - [Endpoints principales](#-endpoints-principales)
@@ -128,6 +129,33 @@ de Docker Hub.
 > Usa siempre `--pull` al reconstruir: sin él Docker reutiliza la etiqueta local
 > de `python:3.11-slim-bookworm`, `node:24-alpine`, `golang:1.27-alpine`, etc.,
 > y el redespliegue no aplica los parches de seguridad de la imagen base.
+
+---
+
+## 🪟 Instalación en Windows (edición nativa)
+
+RSS2 también se empaqueta como instalador `RSS2-Setup-<versión>.exe` para
+Windows 11 x64: sin Docker, sin Redis y sin nginx. El Setup instala PostgreSQL
+16 portable con pgvector compilado, registra cada componente como servicio de
+Windows (WinSW), embebe la SPA dentro de `server.exe` y, en la variante de
+escritorio, abre la aplicación en una ventana propia con WebView2 privado.
+
+```powershell
+.\preparar-entorno.ps1        # comprueba Go, Node, MSVC e Inno Setup
+.\preparar-entorno.ps1 -Instalar
+
+.\windows\build.ps1 -CoreOnly -WithAI:$false                    # núcleo (interno)
+.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256     # escritorio
+```
+
+- Qué instala, servicios, puertos, cuentas y límites:
+  [`docs/WINDOWS.md`](docs/WINDOWS.md)
+- Contrato de aceptación: [`specs/11-windows-desktop/spec.md`](specs/11-windows-desktop/spec.md)
+- Checklist en VM limpia: [`windows/VM-TEST.md`](windows/VM-TEST.md)
+
+Solo los binarios, sin MSVC ni Inno Setup: `make windows` (deja `bin/windows/*.exe`
+con la SPA dentro). Las migraciones de la base nativa se aplican con
+`migrate.ps1`; en la edición Docker, con `make migrate` / `make migrate-status`.
 
 ---
 

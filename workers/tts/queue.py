@@ -29,6 +29,8 @@ class TaskQueue:
 
     # -- conexion ----------------------------------------------------------
     def connect(self) -> bool:
+        if not self.cfg.redis_url:
+            return False
         try:
             import redis
         except ImportError:

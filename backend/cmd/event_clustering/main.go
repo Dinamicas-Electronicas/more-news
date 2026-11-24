@@ -10,7 +10,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
-	"net/http"
 	"os"
 	"os/signal"
 	"sort"
@@ -593,21 +592,9 @@ func Main() {
 	dbPool = workers.GetPool()
 	defer workers.Close()
 
-	// Start health check HTTP server
-	go func() {
-		http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-			if err := workers.HealthCheck(r.Context()); err != nil {
-				http.Error(w, "unhealthy", http.StatusServiceUnavailable)
-				return
-			}
-			w.WriteHeader(http.StatusOK)
-			w.Write([]byte("ok"))
-		})
-		logger.Info().Msg("Health check server listening on :8080")
-		if err := http.ListenAndServe(":8080", nil); err != nil {
-			logger.Error().Err(err).Msg("Health check server error")
-		}
-	}()
+	// Start health check HTTP server. En Windows varios workers comparten host:
+	// WORKER_HEALTH_PORT fija el puerto de cada uno y "0" lo desactiva.
+	workers.StartHealthServer()
 
 	ctx, cancel := context.WithCancel(context.Background())
 

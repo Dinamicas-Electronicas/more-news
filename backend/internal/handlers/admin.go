@@ -22,6 +22,8 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -488,6 +490,8 @@ type WorkerConfig struct {
 }
 
 func GetWorkerStatus(c *gin.Context) {
+	cfg := config.Get()
+
 	var translatorType, translatorWorkers, translatorStatus string
 
 	err := db.GetPool().QueryRow(c.Request.Context(), "SELECT value FROM config WHERE key = 'translator_type'").Scan(&translatorType)
@@ -507,13 +511,27 @@ func GetWorkerStatus(c *gin.Context) {
 
 	workers, _ := strconv.Atoi(translatorWorkers)
 
-	// Verificar si los contenedores están corriendo
+	mode := "docker"
 	runningCount := 0
-	if translatorStatus == "running" {
-		cmd := exec.Command("docker", "compose", "ps", "-q", "translator")
-		output, _ := cmd.Output()
-		if len(output) > 0 {
+	if cfg.DockerControl {
+		// Verificar si los contenedores están corriendo
+		if translatorStatus == "running" {
+			cmd := exec.Command("docker", "compose", "ps", "-q", "translator")
+			output, _ := cmd.Output()
+			if len(output) > 0 {
+				runningCount = workers
+			}
+		}
+	} else {
+		// Instalacion nativa (Windows): el traductor es un servicio, no un
+		// contenedor. No hay start/stop por API en este modo; la UI solo
+		// muestra el estado real del servicio.
+		mode = "native"
+		if runtime.GOOS == "windows" && windowsServiceRunning("RSS2Translator") {
 			runningCount = workers
+			translatorStatus = "running"
+		} else {
+			translatorStatus = "stopped"
 		}
 	}
 
@@ -522,7 +540,18 @@ func GetWorkerStatus(c *gin.Context) {
 		"workers": workers,
 		"status":  translatorStatus,
 		"running": runningCount,
+		"mode":    mode,
 	})
+}
+
+// windowsServiceRunning consulta el SCM. Solo se invoca en Windows; en el
+// resto de plataformas devuelve false sin ejecutar nada.
+func windowsServiceRunning(name string) bool {
+	out, err := exec.Command("sc.exe", "query", name).Output()
+	if err != nil {
+		return false
+	}
+	return strings.Contains(strings.ToUpper(string(out)), "RUNNING")
 }
 
 // GetTranslationStats returns real translation throughput and live worker count.
@@ -610,6 +639,13 @@ func SetWorkerConfig(c *gin.Context) {
 }
 
 func StartWorkers(c *gin.Context) {
+	if !config.Get().DockerControl {
+		c.JSON(http.StatusNotImplemented, gin.H{
+			"error":   "docker_control_disabled",
+			"message": "El control de contenedores no esta disponible en esta instalacion (DOCKER_CONTROL_ENABLED=false)",
+		})
+		return
+	}
 	var req WorkerConfig
 	c.ShouldBindJSON(&req)
 
@@ -648,7 +684,7 @@ func StartWorkers(c *gin.Context) {
 	}
 
 	// Detener cualquier translator existente
-	composeDir := config.Load().DockerComposeDir
+	composeDir := config.Get().DockerComposeDir
 	stopCmd := exec.Command("docker", "compose", "stop", "translator", "translator-gpu")
 	stopCmd.Dir = composeDir
 	stopCmd.Run()
@@ -686,8 +722,15 @@ func StartWorkers(c *gin.Context) {
 }
 
 func StopWorkers(c *gin.Context) {
+	if !config.Get().DockerControl {
+		c.JSON(http.StatusNotImplemented, gin.H{
+			"error":   "docker_control_disabled",
+			"message": "El control de contenedores no esta disponible en esta instalacion (DOCKER_CONTROL_ENABLED=false)",
+		})
+		return
+	}
 	// Detener traductores
-	composeDir := config.Load().DockerComposeDir
+	composeDir := config.Get().DockerComposeDir
 	cmd := exec.Command("docker", "compose", "stop", "translator", "translator-gpu")
 	cmd.Dir = composeDir
 	output, err := cmd.CombinedOutput()
@@ -877,6 +920,41 @@ func resolvePgConnInfo() pgConnInfo {
 	return info
 }
 
+// pgBinary resuelve un binario cliente de PostgreSQL. En la instalacion
+// Windows los ejecutables viven en <app>\pgsql\bin y no estan en PATH, asi que
+// se miran PG_BIN_DIR (lo fija rss2.env) y la carpeta empaquetada antes de
+// recurrir a PATH.
+func pgBinary(name string) string {
+	exe := name
+	if runtime.GOOS == "windows" {
+		exe = name + ".exe"
+	}
+
+	var candidates []string
+	if dir := config.Get().PGBinDir; dir != "" {
+		candidates = append(candidates, filepath.Join(dir, name), filepath.Join(dir, exe))
+	}
+	if self, err := os.Executable(); err == nil {
+		dir := filepath.Dir(self)
+		for _, base := range []string{dir, filepath.Join(dir, "..")} {
+			candidates = append(candidates,
+				filepath.Join(base, "pgsql", "bin", name),
+				filepath.Join(base, "pgsql", "bin", exe),
+			)
+		}
+	}
+
+	for _, c := range candidates {
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			return c
+		}
+	}
+	if p, err := exec.LookPath(name); err == nil {
+		return p
+	}
+	return name
+}
+
 // flushWriter flushes the underlying response writer after every write so that
 // large backups stream to the client instead of being buffered in RAM.
 type flushWriter struct {
@@ -897,7 +975,7 @@ func (fw flushWriter) Write(p []byte) (int, error) {
 func BackupDatabase(c *gin.Context) {
 	info := resolvePgConnInfo()
 
-	cmd := exec.Command("pg_dump",
+	cmd := exec.Command(pgBinary("pg_dump"),
 		"-h", info.host,
 		"-p", info.port,
 		"-U", info.user,
@@ -965,7 +1043,7 @@ func BackupNewsZipped(c *gin.Context) {
 		args = append(args, "-t", table)
 	}
 
-	cmd := exec.Command("pg_dump", args...)
+	cmd := exec.Command(pgBinary("pg_dump"), args...)
 	cmd.Env = append(os.Environ(), fmt.Sprintf("PGPASSWORD=%s", info.pass))
 
 	pr, pw := io.Pipe()
@@ -1090,7 +1168,7 @@ func RestoreDatabase(c *gin.Context) {
 
 	info := resolvePgConnInfo()
 
-	cmd := exec.Command("psql",
+	cmd := exec.Command(pgBinary("psql"),
 		"-h", info.host,
 		"-p", info.port,
 		"-U", info.user,
