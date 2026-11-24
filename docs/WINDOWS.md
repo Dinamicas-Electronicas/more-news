@@ -49,7 +49,7 @@ variable vacía (Docker) escucha en todas las interfaces.
 ## Construcción
 
 Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
-(`nmake`) y [Inno Setup 6](https://jrsoftware.org/isinfo.php).
+(`nmake`) y [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php).
 
 ```powershell
 .\preparar-entorno.ps1              # comprueba el entorno de build

@@ -96,7 +96,7 @@ Requisitos en el equipo Windows de build:
 
 - Go 1.26+ y Node 24+
 - Visual Studio Build Tools (para compilar pgvector con `nmake`)
-- [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`iscc`)
+- [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php) (`iscc`; probado con 7.1.1)
 - Conexion a Internet (PostgreSQL, WinSW y modelos se descargan en el build)
 
 ```powershell

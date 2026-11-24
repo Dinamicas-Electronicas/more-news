@@ -1,4 +1,4 @@
-; RSS2 — instalador Windows todo-en-uno (Inno Setup 6)
+; RSS2 — instalador Windows todo-en-uno (Inno Setup 6/7; probado con 7.1.1)
 ; Generado por windows/build.ps1. Ver windows/README.md.
 
 #ifndef AppVersion

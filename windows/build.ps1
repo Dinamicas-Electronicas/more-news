@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File windows\build.ps1
 #   powershell ... -File windows\build.ps1 -PgVersion 16.6 -SkipInstaller
 #
-# Requisitos: Go 1.26+, Node 24+, Visual Studio Build Tools (nmake) e Inno Setup 6.
+# Requisitos: Go 1.26+, Node 24+, Visual Studio Build Tools (nmake) e Inno Setup 6 o 7.
 # Ver windows\README.md.
 
 param(
@@ -264,11 +264,20 @@ if ($SkipInstaller) {
 }
 
 Step "Compilando el instalador con Inno Setup"
-$iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
-if (-not (Test-Path $iscc)) {
+# Inno Setup 7 es la version recomendada y es compatible con los scripts de la
+# version 6; se acepta cualquiera de las dos (64 o 32 bits).
+$isccCandidates = @(
+    (Join-Path $env:ProgramFiles "Inno Setup 7\ISCC.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 7\ISCC.exe"),
+    (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
+    (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
+)
+$iscc = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+if (-not $iscc) {
     $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
 }
-if (-not $iscc) { throw "No se encontro ISCC.exe (instala Inno Setup 6)" }
+if (-not $iscc) { throw "No se encontro ISCC.exe (instala Inno Setup 7 o 6)" }
+Write-Host "   ISCC: $iscc"
 
 $defines = @("/DAppVersion=$Version", "/DPayloadFolder=$Payload")
 if ($CoreOnly) { $defines += '/DCoreBuild' }

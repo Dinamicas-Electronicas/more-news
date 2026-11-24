@@ -48,6 +48,8 @@ function Get-InnoPath {
     $cmd = Get-Command iscc.exe -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     $candidates = @(
+        (Join-Path $env:ProgramFiles "Inno Setup 7\ISCC.exe"),
+        (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 7\ISCC.exe"),
         (Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"),
         (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe")
     )
@@ -99,7 +101,7 @@ if (Get-Command npm -ErrorAction SilentlyContinue) { Write-OK "npm" } else { Wri
 if (Get-Command git -ErrorAction SilentlyContinue) { Write-OK "git" } else { Write-Bad "git" }
 
 $inno = Get-InnoPath
-if ($inno) { Write-OK "Inno Setup: $inno" } else { Write-Bad "Inno Setup 6 (iscc.exe)" }
+if ($inno) { Write-OK "Inno Setup: $inno" } else { Write-Bad "Inno Setup 7 o 6 (iscc.exe)" }
 
 $vs = Get-VsPath
 if ($vs) { Write-OK "Visual Studio Build Tools (VCTools): $vs" } else { Write-Bad "Visual Studio Build Tools con workload VCTools" }
@@ -124,7 +126,7 @@ if ($Instalar) {
     }
     if (-not $winget) {
         Write-Host ""
-        Write-Host "No hay winget: instala Go, Node, Git, Inno Setup 6 y VS Build Tools (VCTools) manualmente." -ForegroundColor Yellow
+        Write-Host "No hay winget: instala Go, Node, Git, Inno Setup 7 (o 6) y VS Build Tools (VCTools) manualmente." -ForegroundColor Yellow
         exit 1
     }
 
@@ -143,7 +145,7 @@ if ($Instalar) {
     if (-not ($go -and $go -ge [version]"1.26")) { Install-Winget "GoLang.Go" }
     if (-not ($node -and $node -ge [version]"24.0")) { Install-Winget "OpenJS.NodeJS.LTS" }
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { Install-Winget "Git.Git" }
-    if (-not (Get-InnoPath)) { Install-Winget "JRSoftware.InnoSetup" }
+    if (-not (Get-InnoPath)) { Install-Winget "JRSoftware.InnoSetup.7" }
     if (-not (Get-VsPath)) {
         Install-Winget "Microsoft.VisualStudio.2022.BuildTools" `
             @("--override", "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended")
