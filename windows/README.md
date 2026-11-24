@@ -90,6 +90,26 @@ inventario de este README en el mismo cambio.
 
 ---
 
+## Variantes del paquete
+
+| Variante | Comando | Tamaño orientativo |
+|---|---|---|
+| Núcleo sin IA | `build.ps1 -CoreOnly -WithAI:$false` | ~65 MB |
+| Núcleo + IA | `build.ps1 -CoreOnly` | ~2,2 GB |
+| Escritorio + IA | `build.ps1 -WebViewCab ... -WebViewSha256 ...` | ~2,6 GB |
+| Escritorio + IA + TTS | añade `-WithTTS` | ~5,5-7 GB |
+
+El pack de IA (langdetect, NER, embeddings y traductor NLLB) entra por defecto;
+`-WithAI:$false` lo omite. TTS es opcional y experimental. La variante
+escritorio + IA se instaló y verificó el 2026-11-24 (12 servicios,
+`verify.ps1` correcto y `RSS2.exe --smoke-test` = 0).
+
+El plan para que el instalador descargue todos los componentes con manifiesto
+y SHA-256 (y el modo `-Offline`) está en
+[`docs/INSTALACION-COMPLETA.md`](../docs/INSTALACION-COMPLETA.md).
+
+---
+
 ## Construir
 
 Requisitos en el equipo Windows de build:

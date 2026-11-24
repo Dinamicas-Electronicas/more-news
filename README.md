@@ -21,6 +21,7 @@
 - [Qué es RSS2](#-qué-es-rss2)
 - [Inicio rápido](#-inicio-rápido)
 - [Instalación en Windows](#-instalación-en-windows-edición-nativa)
+- [Plan de instalación completa](#plan-de-instalación-completa)
 - [Arquitectura](#️-arquitectura)
 - [Pipeline de datos](#-pipeline-de-datos)
 - [Endpoints principales](#-endpoints-principales)
@@ -134,24 +135,60 @@ de Docker Hub.
 
 ## 🪟 Instalación en Windows (edición nativa)
 
-RSS2 también se empaqueta como instalador `RSS2-Setup-<versión>.exe` para
-Windows 11 x64: sin Docker, sin Redis y sin nginx. El Setup instala PostgreSQL
-16 portable con pgvector compilado, registra cada componente como servicio de
-Windows (WinSW), embebe la SPA dentro de `server.exe` y, en la variante de
-escritorio, abre la aplicación en una ventana propia con WebView2 privado.
+RSS2 se empaqueta como instalador `RSS2-Setup-<versión>.exe` para Windows 11
+x64: sin Docker, sin Redis y sin nginx. El Setup instala PostgreSQL 16
+portable con pgvector, registra cada componente como servicio de Windows
+(WinSW), embebe la SPA dentro de `server.exe` y, en la variante de escritorio,
+abre la aplicación en una ventana propia con WebView2 privado.
+
+| Variante | Contenido | Tamaño orientativo |
+|---|---|---|
+| **Core** | API + SPA + PostgreSQL + workers Go | ~65 MB |
+| **Core + IA** | añade langdetect, NER, embeddings y traductor NLLB | ~2,2 GB |
+| **Escritorio completo** | añade `RSS2.exe` + WebView2 privado | **~2,6 GB** (medido) |
+| **Escritorio + TTS** | añade el noticiario por voz (experimental) | ~5,5-7 GB |
+
+La variante de escritorio con IA es la que se ha instalado y verificado:
+12 servicios `Running`, `verify.ps1` → “Todo correcto”, `RSS2.exe --smoke-test`
+= 0, migraciones 74 y 1.655 feeds.
+
+### Instalar
+
+1. Ejecuta `RSS2-Setup-<versión>.exe` y acepta el UAC. El instalador es
+   **sin firma**: SmartScreen puede pedir confirmación.
+2. El Setup copia los ficheros, crea `%ProgramData%\RSS2`, inicializa la base
+   en el puerto **55432**, aplica las migraciones, siembra `feeds.csv` y
+   registra/arranca los servicios. Si el API no responde en `/health`, aborta
+   con código 9 y deja la ruta de `install.log`.
+3. Abre **RSS2** desde el menú Inicio o el acceso directo. El primer usuario
+   que se registre será administrador.
+4. Diagnóstico: `powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RSS2"`.
+5. Desinstalar conserva `%ProgramData%\RSS2` (base y configuración).
+
+### Construir
 
 ```powershell
-.\preparar-entorno.ps1        # comprueba Go, Node, MSVC e Inno Setup
+.\preparar-entorno.ps1        # comprueba Go, Node, MSVC e Inno Setup (6 o 7)
 .\preparar-entorno.ps1 -Instalar
 
-.\windows\build.ps1 -CoreOnly -WithAI:$false                    # núcleo (interno)
-.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256     # escritorio
+.\windows\build.ps1 -CoreOnly -WithAI:$false                    # núcleo sin IA
+.\windows\build.ps1 -CoreOnly                                   # núcleo + IA
+.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256     # escritorio + IA
+.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS  # + voz
 ```
 
 - Qué instala, servicios, puertos, cuentas y límites:
   [`docs/WINDOWS.md`](docs/WINDOWS.md)
 - Contrato de aceptación: [`specs/11-windows-desktop/spec.md`](specs/11-windows-desktop/spec.md)
 - Checklist en VM limpia: [`windows/VM-TEST.md`](windows/VM-TEST.md)
+
+### Plan de instalación completa
+
+El siguiente paso es que el instalador pueda **descargar todos los componentes**
+(core, PostgreSQL, WebView2, IA base, traductor y TTS) con manifiesto y
+verificación SHA-256, además de un modo `-Offline` desde carpeta local. Plan
+detallado, tamaños, fases y criterios de aceptación:
+[`docs/INSTALACION-COMPLETA.md`](docs/INSTALACION-COMPLETA.md).
 
 Solo los binarios, sin MSVC ni Inno Setup: `make windows` (deja `bin/windows/*.exe`
 con la SPA dentro). Las migraciones de la base nativa se aplican con
