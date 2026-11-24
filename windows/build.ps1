@@ -14,6 +14,7 @@ param(
     [string]$WinSWSha256 = "b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f",
     [string]$WebViewCab = $env:RSS2_WEBVIEW2_CAB,
     [string]$WebViewSha256 = $env:RSS2_WEBVIEW2_SHA256,
+    [string]$WebViewDir = $env:RSS2_WEBVIEW2_DIR,
     [string]$TranslationPayload,
     [bool]$WithAI        = $true,
     [switch]$WithTTS,
@@ -69,8 +70,13 @@ if ($TranslationPayload -and $WithTTS) { throw 'TranslationPayload es una varian
 if ($TranslationPayload -and -not (Test-Path -LiteralPath (Join-Path $TranslationPayload 'TRANSLATION_ONLY'))) {
     throw 'TranslationPayload debe generarse con windows/build-translation.ps1.'
 }
-if (-not $CoreOnly -and (-not $WebViewCab -or $WebViewSha256 -notmatch '^[a-fA-F0-9]{64}$')) {
-    throw 'Para construir RSS2 Desktop indica -WebViewCab y -WebViewSha256. Usa -CoreOnly solo para validar el núcleo.'
+$hasWebViewDir = -not [string]::IsNullOrWhiteSpace($WebViewDir)
+$hasWebViewCab = -not [string]::IsNullOrWhiteSpace($WebViewCab)
+if ($hasWebViewDir -and $hasWebViewCab) {
+    throw 'Indica -WebViewCab/-WebViewSha256 o -WebViewDir, no ambos.'
+}
+if (-not $CoreOnly -and -not ($hasWebViewDir -or ($hasWebViewCab -and $WebViewSha256 -match '^[a-fA-F0-9]{64}$'))) {
+    throw 'Para construir RSS2 Desktop indica -WebViewCab y -WebViewSha256 (runtime fijo) o -WebViewDir (runtime instalado). Usa -CoreOnly solo para validar el núcleo.'
 }
 $npm = (Get-Command npm.cmd -CommandType Application).Source
 $go = (Get-Command go.exe -CommandType Application).Source
@@ -197,8 +203,10 @@ if (-not (Test-Path (Join-Path $PgDir "lib\vector.dll"))) {
 
 if (-not $CoreOnly) {
     Step "Compilando la ventana RSS2 y preparando WebView2"
-    & (Join-Path $PSScriptRoot 'desktop\build.ps1') -Payload $Payload -Work $Work `
-        -RuntimeCab $WebViewCab -RuntimeSha256 $WebViewSha256
+    $desktopArgs = @{ Payload = $Payload; Work = $Work }
+    if ($hasWebViewDir) { $desktopArgs.RuntimeDir = $WebViewDir }
+    else { $desktopArgs.RuntimeCab = $WebViewCab; $desktopArgs.RuntimeSha256 = $WebViewSha256 }
+    & (Join-Path $PSScriptRoot 'desktop\build.ps1') @desktopArgs
 }
 
 # --- 4b) AI pack (Python embeddable + modelos) -------------------------------

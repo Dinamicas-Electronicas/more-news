@@ -2,11 +2,28 @@
 param(
     [Parameter(Mandatory)][string]$Payload,
     [Parameter(Mandatory)][string]$Work,
-    [Parameter(Mandatory)][string]$RuntimeCab,
-    [Parameter(Mandatory)][ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RuntimeSha256
+    # CAB de WebView2 *fixed version* (Microsoft) y su SHA-256.
+    [string]$RuntimeCab,
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$RuntimeSha256,
+    # Alternativa a la CAB: carpeta de un runtime WebView2 ya instalado
+    # (p. ej. C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.33).
+    # Se verifica igualmente la firma Microsoft y la arquitectura x64.
+    [string]$RuntimeDir
 )
 
 $ErrorActionPreference = 'Stop'
+
+$hasCab = -not [string]::IsNullOrWhiteSpace($RuntimeCab)
+$hasDir = -not [string]::IsNullOrWhiteSpace($RuntimeDir)
+if ($hasCab -eq $hasDir) {
+    throw 'Indica -RuntimeCab y -RuntimeSha256, o bien -RuntimeDir (exactamente una opción).'
+}
+if ($hasCab -and -not $RuntimeSha256) {
+    throw '-RuntimeCab requiere -RuntimeSha256.'
+}
+if ($hasDir -and -not (Test-Path -LiteralPath $RuntimeDir)) {
+    throw "No existe el runtime WebView2: $RuntimeDir"
+}
 $sdkVersion = '1.0.4370.26'
 $sdkUrl = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$sdkVersion/microsoft.web.webview2.$sdkVersion.nupkg"
 $sdkArchive = Join-Path $Work "webview2-sdk-$sdkVersion.zip"
@@ -14,19 +31,22 @@ if (-not (Test-Path -LiteralPath $sdkArchive)) {
     Invoke-WebRequest -Uri $sdkUrl -OutFile $sdkArchive -UseBasicParsing
 }
 
-if ($RuntimeCab -match '^https://') {
-    $runtimeArchive = Join-Path $Work "webview2-$($RuntimeSha256.ToLowerInvariant()).cab"
-    if (-not (Test-Path -LiteralPath $runtimeArchive)) {
-        Invoke-WebRequest -Uri $RuntimeCab -OutFile $runtimeArchive -UseBasicParsing
+$runtimeArchive = $null
+if ($hasCab) {
+    if ($RuntimeCab -match '^https://') {
+        $runtimeArchive = Join-Path $Work "webview2-$($RuntimeSha256.ToLowerInvariant()).cab"
+        if (-not (Test-Path -LiteralPath $runtimeArchive)) {
+            Invoke-WebRequest -Uri $RuntimeCab -OutFile $runtimeArchive -UseBasicParsing
+        }
+    } else {
+        $runtimeArchive = (Resolve-Path -LiteralPath $RuntimeCab).Path
     }
-} else {
-    $runtimeArchive = (Resolve-Path -LiteralPath $RuntimeCab).Path
-}
-# Get-FileHash devuelve mayusculas y los ficheros SHA256SUMS suelen venir en
-# minusculas: comparar sin normalizar rechazaria un hash correcto.
-$actualSha256 = (Get-FileHash -LiteralPath $runtimeArchive -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualSha256 -ne $RuntimeSha256.ToLowerInvariant()) {
-    throw "El SHA-256 de la CAB de WebView2 no coincide (esperado $($RuntimeSha256.ToLowerInvariant()), obtenido $actualSha256)."
+    # Get-FileHash devuelve mayusculas y los ficheros SHA256SUMS suelen venir en
+    # minusculas: comparar sin normalizar rechazaria un hash correcto.
+    $actualSha256 = (Get-FileHash -LiteralPath $runtimeArchive -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualSha256 -ne $RuntimeSha256.ToLowerInvariant()) {
+        throw "El SHA-256 de la CAB de WebView2 no coincide (esperado $($RuntimeSha256.ToLowerInvariant()), obtenido $actualSha256)."
+    }
 }
 
 $stage = Join-Path $Work ('desktop-' + [Guid]::NewGuid().ToString('N'))
@@ -35,10 +55,15 @@ $runtimeStage = Join-Path $stage 'runtime'
 New-Item -ItemType Directory -Path $stage, $runtimeStage | Out-Null
 try {
     Expand-Archive -LiteralPath $sdkArchive -DestinationPath $sdk
-    & "$env:SystemRoot\System32\expand.exe" $runtimeArchive '-F:*' $runtimeStage | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo expandir la CAB de WebView2.' }
+    if ($hasCab) {
+        & "$env:SystemRoot\System32\expand.exe" $runtimeArchive '-F:*' $runtimeStage | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo expandir la CAB de WebView2.' }
+        $runtimeRoot = $runtimeStage
+    } else {
+        $runtimeRoot = (Resolve-Path -LiteralPath $RuntimeDir).Path
+    }
 
-    $runtime = @(Get-ChildItem -LiteralPath $runtimeStage -Recurse -Filter 'msedgewebview2.exe')
+    $runtime = @(Get-ChildItem -LiteralPath $runtimeRoot -Recurse -Filter 'msedgewebview2.exe')
     if ($runtime.Count -ne 1) { throw 'La CAB debe contener un único runtime WebView2 fijo.' }
     $signature = Get-AuthenticodeSignature -LiteralPath $runtime[0].FullName
     if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(?:^|, )O=Microsoft Corporation(?:,|$)') {

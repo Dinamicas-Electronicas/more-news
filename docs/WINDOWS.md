@@ -58,12 +58,19 @@ Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
 # Núcleo interno: SPA embebida + servicios, sin ventana propia
 .\windows\build.ps1 -CoreOnly -WithAI:$false
 
-# Edición de escritorio completa (necesita la CAB de WebView2 y su SHA-256)
+# Edición de escritorio completa (CAB de WebView2 y su SHA-256)
 .\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+
+# Alternativa sin CAB: runtime WebView2 ya instalado en el equipo
+.\windows\build.ps1 -WebViewDir "C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.33"
+
+# Instalador online (~2 MB) con componentes descargables y manifiesto
+.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
 ```
 
-Salidas: `dist\windows\RSS2-Setup-<versión>.exe` (escritorio) y
-`dist\windows\RSS2-Setup-Core-<versión>.exe` (núcleo interno).
+Salidas: `dist\windows\RSS2-Setup-<versión>.exe` (escritorio),
+`dist\windows\RSS2-Setup-Core-<versión>.exe` (núcleo interno) y
+`dist\windows\RSS2-Setup-Online-<versión>.exe` + `components\*.zip`.
 
 Para compilar solo los binarios, sin MSVC ni Inno Setup:
 
@@ -185,9 +192,10 @@ descubrimiento de feeds.
 
 ## Límites conocidos
 
-- **Escritorio**: requiere una CAB x64 de WebView2 *fixed version* y su
-  SHA-256; sin ellas solo se puede construir `-CoreOnly` (abre la SPA en el
-  navegador).
+- **Escritorio**: requiere un runtime WebView2 x64: o una CAB *fixed version* y
+  su SHA-256 (`-WebViewCab`/`-WebViewSha256`), o la carpeta de un runtime
+  instalado (`-WebViewDir`). Sin ninguno solo se puede construir `-CoreOnly`
+  (abre la SPA en el navegador).
 - **Firma de código**: el `.exe` no está firmado; Windows puede mostrar avisos
   de SmartScreen.
 - **TTS**: experimental en Windows (MeloTTS/Chatterbox/OpenVoice necesitan

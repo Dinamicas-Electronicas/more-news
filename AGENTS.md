@@ -40,6 +40,13 @@ no hay Docker, Redis ni nginx. Las diferencias que afectan al código son:
   equivalente de `scripts/migrations.sh` (`make migrate`, `make migrate-status`,
   `make migrate-baseline`). `init-db/` solo se aplica entero en la primera
   inicialización.
+- **Instalador online**: `windows\build-online.ps1` trocea
+  `dist\windows\payload-desktop` en ZIP por componente, calcula SHA-256 y
+  escribe `payload-manifest.json`; `windows\installer-online.iss` compila un
+  Setup de ~2 MB que llama a `windows\bootstrap.ps1` (descarga con caché y
+  reanudación, verifica hash, extrae con `tar.exe`) y luego a `install.ps1`.
+  `bootstrap.ps1` admite `-Offline -LocalDir`. Ver
+  `docs/INSTALACION-COMPLETA.md`.
 
 
 ## Developer Commands
@@ -96,6 +103,8 @@ npm run build                # tsc && vite build
 .\windows\tests\service-xml.tests.ps1                  # XML de WinSW (sin admin)
 .\windows\build.ps1 -CoreOnly -WithAI:$false           # núcleo + instalador
 .\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+.\windows\build.ps1 -WebViewDir $runtimeDir            # escritorio sin CAB
+.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl $url # Setup online + componentes
 ```
 ```bash
 make windows          # solo binarios con la SPA embebida -> bin/windows/*.exe

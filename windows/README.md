@@ -97,6 +97,7 @@ inventario de este README en el mismo cambio.
 | Núcleo sin IA | `build.ps1 -CoreOnly -WithAI:$false` | ~65 MB |
 | Núcleo + IA | `build.ps1 -CoreOnly` | ~2,2 GB |
 | Escritorio + IA | `build.ps1 -WebViewCab ... -WebViewSha256 ...` | ~2,6 GB |
+| Escritorio + IA (runtime instalado) | `build.ps1 -WebViewDir $runtimeDir` | ~2,6 GB |
 | Escritorio + IA + TTS | añade `-WithTTS` | ~5,5-7 GB |
 
 El pack de IA (langdetect, NER, embeddings y traductor NLLB) entra por defecto;
@@ -104,8 +105,20 @@ El pack de IA (langdetect, NER, embeddings y traductor NLLB) entra por defecto;
 escritorio + IA se instaló y verificó el 2026-11-24 (12 servicios,
 `verify.ps1` correcto y `RSS2.exe --smoke-test` = 0).
 
-El plan para que el instalador descargue todos los componentes con manifiesto
-y SHA-256 (y el modo `-Offline`) está en
+## Instalador online
+
+`build-online.ps1` trocea el payload en ZIP por componente, escribe
+`payload-manifest.json` con SHA-256 y compila un Setup de ~2 MB que descarga,
+verifica y extrae en tiempo de instalación:
+
+```powershell
+.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
+```
+
+Genera `dist\windows\components\rss2-<v>-<id>.zip` + `payload-manifest.json`,
+`dist\windows\stub\` y `dist\windows\RSS2-Setup-Online-<v>.exe`. El bootstrap
+(`bootstrap.ps1`) admite `-Offline -LocalDir` y cachea en `%TEMP%\rss2-cache`.
+Detalles y resultados de la prueba en
 [`docs/INSTALACION-COMPLETA.md`](../docs/INSTALACION-COMPLETA.md).
 
 ---
