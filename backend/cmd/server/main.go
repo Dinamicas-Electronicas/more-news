@@ -502,6 +502,10 @@ func Main() {
 			admin.POST("/workers/config", handlers.SetWorkerConfig)
 			admin.POST("/workers/start", handlers.StartWorkers)
 			admin.POST("/workers/stop", handlers.StopWorkers)
+			admin.GET("/system", handlers.GetSystemInfo)
+			admin.POST("/system/service", handlers.PostSystemService)
+			admin.POST("/system/workers", handlers.PostSystemWorkers)
+			admin.POST("/system/gpu/prepare", handlers.PrepareGPUPack)
 
 			admin.GET("/workers/remote", handlers.ListRemoteWorkers)
 			admin.POST("/workers/remote", handlers.CreateRemoteWorker)

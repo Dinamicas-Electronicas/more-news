@@ -1,0 +1,15 @@
+RSS2 esta instalado
+===================
+
+1. Abre RSS2 desde el menu Inicio o el acceso directo del escritorio.
+2. En el asistente, crea el primer usuario. Sera el administrador.
+3. Elige CPU o GPU y el numero de workers. Si no hay GPU NVIDIA, usa CPU.
+4. Abre System para ver las traducciones pendientes, el estado de los
+   servicios y la GPU. Desde ahi puedes parar, iniciar o reiniciar los
+   servicios y cambiar la configuracion del traductor.
+5. Los datos estan en C:\ProgramData\RSS2. El API escucha en
+   http://127.0.0.1:8080 y PostgreSQL en el puerto 55432.
+
+Si algo falla, ejecuta como administrador:
+  powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RSS2"
+y revisa C:\ProgramData\RSS2\logs\install.log.

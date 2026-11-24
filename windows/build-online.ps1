@@ -24,6 +24,12 @@ $ComponentsDir = Join-Path $OutDir "components"
 $StubDir       = Join-Path $OutDir "stub"
 $BuildDir      = Join-Path $OutDir "build"
 New-Item -ItemType Directory -Force -Path $ComponentsDir, $StubDir, $BuildDir | Out-Null
+# Recursos del instalador (icono, cabeceras y texto explicativo).
+$assetsSrc = Join-Path $PSScriptRoot "assets"
+if (Test-Path $assetsSrc) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $BuildDir 'assets') | Out-Null
+    Copy-Item (Join-Path $assetsSrc '*') (Join-Path $BuildDir 'assets') -Recurse -Force
+}
 
 $tar = Join-Path $env:SystemRoot "System32\tar.exe"
 if (-not (Test-Path $tar)) { throw "Falta $tar" }
@@ -101,11 +107,12 @@ foreach ($f in @("install.ps1", "migrate.ps1", "seed-feeds.ps1", "uninstall.ps1"
     $src = Join-Path $PSScriptRoot $f
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $Payload -Force }
 }
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\rss2.ico') -Destination $Payload -Force
 $components = @()
 $components += Add-Component -Id "core" -Title "Nucleo: binarios, SPA, scripts y feeds" -Order 1 -Required $true `
     -Paths @("RSS2.exe", "bin", "init-db", "install.ps1", "migrate.ps1", "seed-feeds.ps1",
               "uninstall.ps1", "verify.ps1", "service-xml.ps1", "run-install.ps1",
-              "feeds.csv", "entity_config.json", "LICENSE", "NOTICE")
+              "feeds.csv", "entity_config.json", "rss2.ico", "LICENSE", "NOTICE")
 $components += Add-Component -Id "pgsql" -Title "PostgreSQL 16 portable + pgvector" -Order 2 -Required $true `
     -Paths @("pgsql")
 $components += Add-Component -Id "webview2" -Title "Runtime WebView2 privado (ventana de escritorio)" -Order 3 -Required $true `

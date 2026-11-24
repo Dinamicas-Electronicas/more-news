@@ -20,15 +20,24 @@
 [Setup]
 AppId={{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}
 AppName={#AppName}
+AppVerName={#AppName} {#AppVersion}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
+AppComments=Agregador multilingue de noticias RSS con traduccion local
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
 DefaultDirName={autopf}\RSS2
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 OutputDir={#OutDir}
 OutputBaseFilename=RSS2-Setup-Online-{#AppVersion}
+SetupIconFile=assets\rss2.ico
+WizardImageFile=assets\wizard-large.bmp
+WizardSmallImageFile=assets\wizard-small.bmp
+WizardImageStretch=yes
+InfoBeforeFile=assets\INSTALL-INFO.txt
+InfoAfterFile=assets\INSTALL-AFTER.txt
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
@@ -36,7 +45,7 @@ PrivilegesRequired=admin
 MinVersion=10.0.22000
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-UninstallDisplayIcon={app}\RSS2.exe
+UninstallDisplayIcon={app}\rss2.ico
 SetupLogging=yes
 ArchiveExtraction=auto
 ExtraDiskSpaceRequired={#ExtraDiskSpace}
@@ -58,9 +67,9 @@ Source: "{#StubFolder}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubd
 #include "components-files.iss"
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"
+Name: "{group}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"
 Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\RSS2.exe"; Description: "Abrir RSS2"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: InstallSucceeded

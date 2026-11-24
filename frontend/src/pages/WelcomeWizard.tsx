@@ -27,15 +27,43 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
   const [startingWorkers, setStartingWorkers] = useState(false)
   const totalSteps = 3
 
+  const friendlyError = (err: any): string => {
+    const data = err?.response?.data
+    const message: string = data?.message || ''
+    if (message.includes('Username') && message.includes("'min'")) {
+      return 'El nombre de usuario debe tener al menos 3 caracteres.'
+    }
+    if (message.includes('Username') && message.includes("'max'")) {
+      return 'El nombre de usuario no puede superar los 50 caracteres.'
+    }
+    if (message.includes('Email')) {
+      return 'El correo electrónico no es válido.'
+    }
+    if (message.includes('Password')) {
+      return 'La contraseña debe tener al menos 6 caracteres.'
+    }
+    return message || data?.error || 'Error al crear la cuenta'
+  }
+
   const handleNext = () => {
     setError('')
-    
+
     if (step === 1) {
-      if (!form.username.trim() || !form.email.trim()) {
+      const username = form.username.trim()
+      const email = form.email.trim()
+      if (!username || !email) {
         setError('Por favor completa todos los campos')
         return
       }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      if (username.length < 3) {
+        setError('El nombre de usuario debe tener al menos 3 caracteres')
+        return
+      }
+      if (username.length > 50) {
+        setError('El nombre de usuario no puede superar los 50 caracteres')
+        return
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         setError('Por favor ingresa un correo válido')
         return
       }
@@ -70,18 +98,25 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
     setStartingWorkers(true)
     
     try {
+      const email = form.email.trim()
+      const username = form.username.trim()
       // 1. Registrar usuario
-      const result = await apiService.register(form.email, form.username, form.password)
+      const result = await apiService.register(email, username, form.password)
       localStorage.setItem('token', result.token)
       localStorage.setItem('user', JSON.stringify(result.user))
-      
-      // 2. Configurar workers
-      await api.post('/admin/workers/config', {
-        type: form.preferCpu ? 'cpu' : 'gpu',
-        workers: form.workerCount
-      })
-      
-      // 3. Iniciar workers automáticamente
+
+      // 2. Configurar workers (no debe impedir terminar el alta)
+      try {
+        await api.post('/admin/workers/config', {
+          type: form.preferCpu ? 'cpu' : 'gpu',
+          workers: form.workerCount
+        })
+      } catch (configErr) {
+        console.warn('No se pudo guardar la configuración de workers:', configErr)
+      }
+
+      // 3. Iniciar workers automáticamente (en Windows nativo no hay Docker:
+      //    el backend responde 501 y el alta debe continuar igualmente).
       try {
         await api.post('/admin/workers/start', {
           type: form.preferCpu ? 'cpu' : 'gpu',
@@ -90,10 +125,10 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
       } catch (workerErr) {
         console.warn('No se pudieron iniciar los workers:', workerErr)
       }
-      
+
       onComplete()
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Error al crear la cuenta')
+      setError(friendlyError(err))
       setLoading(false)
       setStartingWorkers(false)
     }

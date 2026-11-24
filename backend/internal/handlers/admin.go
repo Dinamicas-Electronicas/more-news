@@ -530,7 +530,7 @@ func GetWorkerStatus(c *gin.Context) {
 		// contenedor. No hay start/stop por API en este modo; la UI solo
 		// muestra el estado real del servicio.
 		mode = "native"
-		if runtime.GOOS == "windows" && windowsServiceRunning("RSS2Translator") {
+		if runtime.GOOS == "windows" && queryServiceState("RSS2Translator") == "running" {
 			runningCount = workers
 			translatorStatus = "running"
 		} else {

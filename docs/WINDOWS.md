@@ -182,6 +182,49 @@ mismo registro).
 **No se copia `PGDATA` de Linux.** Una base importada se restaura con
 `pg_dump`/`pg_restore` o con la copia lógica que ofrece la propia aplicación.
 
+## Panel de Sistema (administración)
+
+La entrada **System** (`/admin/workers`) muestra en tiempo real:
+
+- traducciones pendientes, hechas y con error, y el ritmo de los últimos 5 min;
+- núcleos de CPU, RAM libre/total y disco libre;
+- tabla de los 12 servicios `RSS2*` con su estado y botones **parar / iniciar /
+  reiniciar**;
+- configuración del traductor (CPU/GPU y número de workers);
+- detección de GPU y preparación del pack CUDA.
+
+`install.ps1` concede al servicio del API (`NetworkService`) los permisos
+`RP`/`WP` sobre los servicios `RSS2*` para que el panel pueda arrancarlos y
+pararlos sin elevar cada acción. `RSS2Postgres` y `RSS2Server` aparecen como
+**protegidos**: pararlos desde el propio panel dejaría la base o la interfaz sin
+servicio.
+
+Al guardar la configuración, el backend escribe `CT2_DEVICE`,
+`CT2_COMPUTE_TYPE` y `CT2_INTER_THREADS` en el XML de WinSW del traductor y
+reinicia `RSS2Translator`.
+
+## GPU
+
+El panel detecta NVIDIA con `nvidia-smi` (nombre, controlador y VRAM). Se
+considera compatible con CTranslate2 CUDA si el controlador es 535 o superior y
+hay al menos 4 GB de VRAM. Si no hay GPU, el traductor sigue en CPU.
+
+Para preparar la traducción por GPU:
+
+1. Publica un ZIP con las DLL de CUDA/cuBLAS/cuDNN y el runtime compatible en
+   una URL accesible.
+2. Define en el entorno del servicio `RSS2Server`:
+   `RSS2_GPU_PACK_URL=https://.../rss2-gpu-pack.zip` y, opcionalmente,
+   `RSS2_GPU_PACK_SHA256=<sha256>`.
+3. En **System → GPU**, pulsa **Preparar GPU**. El backend descarga el ZIP,
+   verifica el hash, lo extrae en `%ProgramData%\RSS2\gpu\cuda`, escribe el
+   marcador `pack.json` y configura el traductor con `CT2_DEVICE=cuda` y
+   `CT2_COMPUTE_TYPE=int8_float16`.
+
+En esta máquina de prueba (VirtualBox, sin NVIDIA) el panel muestra “No se
+detecta NVIDIA” y el botón queda deshabilitado; el mecanismo está listo para
+un equipo con GPU.
+
 ## Funcionamiento sin red
 
 Tras la instalación, la búsqueda del corpus, la traducción, los embeddings, el

@@ -166,6 +166,12 @@ La variante de escritorio con IA está instalada y verificada: 12 servicios
 74 migraciones y búsqueda semántica 200. El **Setup online** se probó con un
 servidor HTTP local (2 MB + 4,6 GB de componentes) y dio el mismo resultado.
 
+El panel **System** (`/admin/workers`) muestra las traducciones pendientes y su
+ritmo, CPU/RAM/disco, el estado de los 12 servicios con botones para parar,
+iniciar o reiniciar (excepto PostgreSQL y el API, protegidos), la configuración
+de workers CPU/GPU y la detección de GPU. Si hay una NVIDIA compatible, permite
+descargar el pack CUDA/cuDNN y cambiar el traductor a GPU; sin GPU sigue en CPU.
+
 ### Instalar
 
 1. Ejecuta `RSS2-Setup-<versión>.exe` (offline) o `RSS2-Setup-Online-<versión>.exe`

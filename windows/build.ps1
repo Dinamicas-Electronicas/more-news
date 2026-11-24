@@ -82,6 +82,9 @@ $npm = (Get-Command npm.cmd -CommandType Application).Source
 $go = (Get-Command go.exe -CommandType Application).Source
 
 New-Item -ItemType Directory -Force -Path $Payload, $BinDir, $Work | Out-Null
+# Icono de la aplicacion (accesos directos y desinstalador).
+$iconSrc = Join-Path $PSScriptRoot 'assets\rss2.ico'
+if (Test-Path -LiteralPath $iconSrc) { Copy-Item -LiteralPath $iconSrc -Destination $Payload -Force }
 
 # Payload reutilizado entre builds: no dejar un AI pack viejo si ahora se pide
 # el nucleo, ni un marcador de TTS que registraria el servicio sin paquetes.

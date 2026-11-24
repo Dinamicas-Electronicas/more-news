@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from 'react'
 import { api } from '../services/api'
-import { Cpu, Play, Square, Settings, RefreshCw, Loader2, Server, Wifi, Plus, Trash2, Key, TrendingUp } from 'lucide-react'
+import { Cpu, Play, Square, Settings, RefreshCw, Loader2, Server, Wifi, Plus, Trash2, Key, TrendingUp, Activity, HardDrive, Power, RotateCw, Download, Gauge, AlertTriangle, CheckCircle2 } from 'lucide-react'
 
 interface WorkerStatus {
   type: string
@@ -23,6 +23,49 @@ interface TranslationStats {
   remote_workers_online: number
 }
 
+interface SystemService {
+  name: string
+  label: string
+  status: string
+  controllable: boolean
+}
+
+interface SystemGPU {
+  detected: boolean
+  name: string
+  driver: string
+  memory_mb: number
+  compatible: boolean
+  reason: string
+  pack_installed: boolean
+  pack_version: string
+  pack_configured: boolean
+  pack_status: string
+  pack_progress: number
+  pack_error: string
+}
+
+interface SystemInfo {
+  translations: {
+    pending: number
+    done: number
+    error: number
+    last_5min: number
+    rate_per_min: number
+  }
+  news: { total: number; feeds: number }
+  workers: { type: string; workers: number; status: string; mode: string }
+  system: {
+    cpu_cores: number
+    ram_total_mb: number
+    ram_free_mb: number
+    disk_total_mb: number
+    disk_free_mb: number
+  }
+  services: SystemService[]
+  gpu: SystemGPU
+}
+
 interface RemoteWorker {
   id: number
   name: string
@@ -36,6 +79,7 @@ interface RemoteWorker {
 export function AdminWorkers() {
   const [status, setStatus] = useState<WorkerStatus | null>(null)
   const [tStats, setTStats] = useState<TranslationStats | null>(null)
+  const [sys, setSys] = useState<SystemInfo | null>(null)
   const [loading, setLoading] = useState(true)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [configType, setConfigType] = useState<'cpu' | 'gpu'>('cpu')
@@ -47,6 +91,15 @@ export function AdminWorkers() {
   const [newWorkerCapabilities, setNewWorkerCapabilities] = useState('cpu')
   const [newWorkerKey, setNewWorkerKey] = useState<string | null>(null)
 
+  const fetchSystem = async () => {
+    try {
+      const res = await api.get('/admin/system')
+      setSys(res.data)
+    } catch (err: any) {
+      console.error('Error fetching system info:', err)
+    }
+  }
+
   const fetchStatus = async () => {
     setLoading(true)
     try {
@@ -57,6 +110,7 @@ export function AdminWorkers() {
 
       const statsRes = await api.get('/admin/workers/stats')
       setTStats(statsRes.data)
+      await fetchSystem()
     } catch (err: any) {
       console.error('Error fetching status:', err)
     } finally {
@@ -76,6 +130,8 @@ export function AdminWorkers() {
   useEffect(() => {
     fetchStatus()
     fetchRemoteWorkers()
+    const timer = setInterval(fetchSystem, 5000)
+    return () => clearInterval(timer)
   }, [])
 
   const handleStart = async () => {
@@ -108,13 +164,38 @@ export function AdminWorkers() {
   const handleConfig = async () => {
     setActionLoading('config')
     try {
-      await api.post('/admin/workers/config', {
+      const res = await api.post('/admin/system/workers', {
         type: configType,
         workers: configWorkers
       })
+      if (res.data?.warning) alert(res.data.warning)
       await fetchStatus()
     } catch (err: any) {
-      alert(err.response?.data?.error || 'Error saving configuration')
+      alert(err.response?.data?.message || err.response?.data?.error || 'Error saving configuration')
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const handleService = async (name: string, action: 'start' | 'stop' | 'restart') => {
+    setActionLoading(`service:${name}:${action}`)
+    try {
+      await api.post('/admin/system/service', { name, action })
+      await fetchSystem()
+    } catch (err: any) {
+      alert(err.response?.data?.message || err.response?.data?.error || `Error al ${action} ${name}`)
+    } finally {
+      setActionLoading(null)
+    }
+  }
+
+  const handlePrepareGPU = async () => {
+    setActionLoading('gpu')
+    try {
+      await api.post('/admin/system/gpu/prepare')
+      await fetchSystem()
+    } catch (err: any) {
+      alert(err.response?.data?.message || err.response?.data?.error || 'No se pudo preparar la GPU')
     } finally {
       setActionLoading(null)
     }
@@ -183,15 +264,62 @@ export function AdminWorkers() {
             <Server className="h-6 w-6 text-primary-50" />
             System Status
           </h1>
-          <p className="text-sm text-gray-400 mt-1">Translation workers and remote worker management</p>
+          <p className="text-sm text-gray-400 mt-1">Monitorización, traducciones, workers, servicios y GPU</p>
         </div>
         <button
-          onClick={fetchStatus}
+          onClick={() => { fetchStatus(); fetchSystem() }}
           className="btn-secondary flex items-center gap-2"
         >
           <RefreshCw className="h-4 w-4" />
           Refresh
         </button>
+      </div>
+
+      {/* Live system metrics */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="panel">
+          <div className="flex items-center gap-2 text-xs uppercase font-mono text-gray-400">
+            <TrendingUp className="h-4 w-4" /> Traducciones
+          </div>
+          <div className="mt-3 text-3xl font-bold text-gray-50">{sys?.translations.pending ?? '—'}</div>
+          <div className="text-xs text-gray-500">pendientes</div>
+          <div className="mt-3 flex gap-4 text-xs text-gray-400">
+            <span><span className="text-primary-50 font-semibold">{sys?.translations.done ?? 0}</span> hechas</span>
+            <span><span className="text-rss-red font-semibold">{sys?.translations.error ?? 0}</span> errores</span>
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="flex items-center gap-2 text-xs uppercase font-mono text-gray-400">
+            <Activity className="h-4 w-4" /> Ritmo
+          </div>
+          <div className="mt-3 text-3xl font-bold text-gray-50">{sys?.translations.rate_per_min ?? 0}</div>
+          <div className="text-xs text-gray-500">noticias/minuto</div>
+          <div className="mt-3 text-xs text-gray-400">{sys?.translations.last_5min ?? 0} en los últimos 5 min</div>
+        </div>
+
+        <div className="panel">
+          <div className="flex items-center gap-2 text-xs uppercase font-mono text-gray-400">
+            <Cpu className="h-4 w-4" /> Equipo
+          </div>
+          <div className="mt-3 text-3xl font-bold text-gray-50">{sys?.system.cpu_cores ?? '—'}</div>
+          <div className="text-xs text-gray-500">núcleos de CPU</div>
+          <div className="mt-3 text-xs text-gray-400">
+            RAM libre {sys ? (sys.system.ram_free_mb / 1024).toFixed(1) : '—'} / {sys ? (sys.system.ram_total_mb / 1024).toFixed(1) : '—'} GB
+          </div>
+        </div>
+
+        <div className="panel">
+          <div className="flex items-center gap-2 text-xs uppercase font-mono text-gray-400">
+            <HardDrive className="h-4 w-4" /> Disco
+          </div>
+          <div className="mt-3 text-3xl font-bold text-gray-50">
+            {sys ? (sys.system.disk_free_mb / 1024).toFixed(1) : '—'} <span className="text-base font-normal text-gray-400">GB libres</span>
+          </div>
+          <div className="mt-3 text-xs text-gray-400">
+            de {sys ? (sys.system.disk_total_mb / 1024).toFixed(1) : '—'} GB · {sys?.news.total ?? 0} noticias · {sys?.news.feeds ?? 0} feeds
+          </div>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -204,8 +332,8 @@ export function AdminWorkers() {
 
           {status?.mode === 'native' && (
             <div className="mb-4 rounded-lg border border-primary-500/20 bg-primary-900/10 p-3 text-xs text-gray-300">
-              Instalación nativa: los workers se gestionan como servicios de Windows
-              (<span className="font-mono">services.msc</span>), no desde esta pantalla.
+              Al guardar, el tipo (CPU/GPU) y los workers se aplican al servicio
+              <span className="font-mono"> RSS2Translator</span> y se reinicia. Los servicios se controlan en la tabla inferior.
             </div>
           )}
 
@@ -264,7 +392,7 @@ export function AdminWorkers() {
 
             <button
               onClick={handleConfig}
-              disabled={actionLoading === 'config' || status?.mode === 'native'}
+              disabled={actionLoading === 'config'}
               className="btn-primary w-full flex items-center justify-center gap-2 disabled:opacity-50"
             >
               {actionLoading === 'config' ? (
@@ -314,7 +442,7 @@ export function AdminWorkers() {
 
             <div className="flex items-center justify-between p-4 bg-gray-800 rounded-lg">
               <span className="font-medium text-gray-300">Active Workers</span>
-              <span className="text-lg font-bold text-primary-50">{tStats?.active_workers ?? status?.running ?? 0}</span>
+              <span className="text-lg font-bold text-primary-50">{Math.max(tStats?.active_workers ?? 0, status?.running ?? 0)}</span>
             </div>
 
             <div className="rounded-lg border border-primary-500/20 p-4">
@@ -344,8 +472,8 @@ export function AdminWorkers() {
             <div className="flex gap-3 pt-2">
               {status?.mode === 'native' ? (
                 <p className="text-xs text-gray-500">
-                  El estado de los servicios se consulta en el Administrador de tareas →
-                  Servicios. Inicia o detén <span className="font-mono">RSS2Translator</span> allí.
+                  Inicia, para o reinicia <span className="font-mono">RSS2Translator</span> en la
+                  tabla de servicios de abajo. La configuración se aplica al guardar.
                 </p>
               ) : status?.status === 'running' ? (
                 <button
@@ -377,6 +505,149 @@ export function AdminWorkers() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Windows services */}
+      <div className="panel">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2">
+            <Power className="h-5 w-5" />
+            Servicios de Windows
+          </h2>
+          <span className="text-xs text-gray-500">RSS2Postgres y RSS2Server no se pueden parar desde aquí</span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs uppercase font-mono text-gray-500 border-b border-gray-800">
+                <th className="py-2 pr-4">Servicio</th>
+                <th className="py-2 pr-4">Estado</th>
+                <th className="py-2 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sys?.services.map((svc) => (
+                <tr key={svc.name} className="border-b border-gray-800/60">
+                  <td className="py-2 pr-4">
+                    <div className="text-gray-200">{svc.label}</div>
+                    <div className="text-[11px] font-mono text-gray-500">{svc.name}</div>
+                  </td>
+                  <td className="py-2 pr-4">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium border ${
+                      svc.status === 'running'
+                        ? 'bg-primary-900/30 text-primary-50 border-primary-500/30'
+                        : svc.status === 'starting' || svc.status === 'stopping'
+                        ? 'bg-yellow-900/20 text-yellow-400 border-yellow-500/30'
+                        : 'bg-gray-800 text-gray-400 border-gray-700'
+                    }`}>
+                      {svc.status === 'running' ? 'En ejecución'
+                        : svc.status === 'starting' ? 'Arrancando'
+                        : svc.status === 'stopping' ? 'Parando'
+                        : svc.status === 'not_installed' ? 'No instalado'
+                        : 'Parado'}
+                    </span>
+                  </td>
+                  <td className="py-2 text-right whitespace-nowrap">
+                    {svc.controllable ? (
+                      <>
+                        <button
+                          onClick={() => handleService(svc.name, svc.status === 'running' ? 'stop' : 'start')}
+                          disabled={actionLoading === `service:${svc.name}:stop` || actionLoading === `service:${svc.name}:start`}
+                          className="btn-secondary px-2 py-1 text-xs mr-2"
+                          title={svc.status === 'running' ? 'Parar' : 'Iniciar'}
+                        >
+                          {actionLoading === `service:${svc.name}:${svc.status === 'running' ? 'stop' : 'start'}`
+                            ? <Loader2 className="h-3 w-3 animate-spin" />
+                            : svc.status === 'running' ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                        </button>
+                        <button
+                          onClick={() => handleService(svc.name, 'restart')}
+                          disabled={actionLoading === `service:${svc.name}:restart`}
+                          className="btn-secondary px-2 py-1 text-xs"
+                          title="Reiniciar"
+                        >
+                          {actionLoading === `service:${svc.name}:restart`
+                            ? <Loader2 className="h-3 w-3 animate-spin" />
+                            : <RotateCw className="h-3 w-3" />}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-xs text-gray-600">protegido</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* GPU */}
+      <div className="panel">
+        <h2 className="text-lg font-semibold text-gray-50 mb-4 flex items-center gap-2">
+          <Gauge className="h-5 w-5" />
+          GPU y traducción acelerada
+        </h2>
+        {!sys?.gpu.detected ? (
+          <div className="rounded-lg border border-gray-700 bg-gray-800/60 p-4">
+            <div className="flex items-center gap-2 text-yellow-400 font-medium">
+              <AlertTriangle className="h-4 w-4" />
+              Sin GPU NVIDIA detectada
+            </div>
+            <p className="text-sm text-gray-400 mt-2">{sys?.gpu.reason || 'La traducción seguirá funcionando por CPU.'}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div className="p-3 bg-gray-800 rounded-lg">
+                <div className="text-xs text-gray-500">Tarjeta</div>
+                <div className="text-gray-200">{sys.gpu.name}</div>
+              </div>
+              <div className="p-3 bg-gray-800 rounded-lg">
+                <div className="text-xs text-gray-500">Controlador</div>
+                <div className="text-gray-200">{sys.gpu.driver}</div>
+              </div>
+              <div className="p-3 bg-gray-800 rounded-lg">
+                <div className="text-xs text-gray-500">VRAM</div>
+                <div className="text-gray-200">{sys.gpu.memory_mb} MB</div>
+              </div>
+              <div className="p-3 bg-gray-800 rounded-lg">
+                <div className="text-xs text-gray-500">Compatibilidad</div>
+                <div className={sys.gpu.compatible ? 'text-primary-50' : 'text-yellow-400'}>
+                  {sys.gpu.compatible ? 'Compatible con CTranslate2 CUDA' : 'No compatible'}
+                </div>
+              </div>
+            </div>
+            {sys.gpu.reason && <p className="text-xs text-yellow-400">{sys.gpu.reason}</p>}
+            <div className="flex items-center justify-between rounded-lg border border-gray-700 p-3">
+              <div className="text-sm">
+                <div className="text-gray-200">
+                  {sys.gpu.pack_installed ? `Pack GPU instalado (${sys.gpu.pack_version})` : 'Pack CUDA/cuDNN no instalado'}
+                </div>
+                <div className="text-xs text-gray-500">
+                  {sys.gpu.pack_status === 'downloading' ? `Descargando… ${sys.gpu.pack_progress}%`
+                    : sys.gpu.pack_status === 'installing' ? 'Instalando…'
+                    : sys.gpu.pack_configured ? 'Listo para descargar' : 'Falta configurar RSS2_GPU_PACK_URL'}
+                </div>
+              </div>
+              {sys.gpu.pack_installed ? (
+                <CheckCircle2 className="h-6 w-6 text-primary-50" />
+              ) : (
+                <button
+                  onClick={handlePrepareGPU}
+                  disabled={!sys.gpu.compatible || !sys.gpu.pack_configured || actionLoading === 'gpu' || sys.gpu.pack_status === 'downloading' || sys.gpu.pack_status === 'installing'}
+                  className="btn-primary flex items-center gap-2 disabled:opacity-50"
+                >
+                  {actionLoading === 'gpu' || sys.gpu.pack_status === 'downloading' || sys.gpu.pack_status === 'installing'
+                    ? <Loader2 className="h-4 w-4 animate-spin" />
+                    : <Download className="h-4 w-4" />}
+                  Preparar GPU
+                </button>
+              )}
+            </div>
+            {sys.gpu.pack_error && <p className="text-xs text-rss-red">{sys.gpu.pack_error}</p>}
+          </div>
+        )}
       </div>
 
       {/* Remote Workers */}

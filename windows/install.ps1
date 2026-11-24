@@ -570,6 +570,9 @@ if (Test-Path $AiPython) {
         -Description 'RSS2 traductor NLLB' -ExtraEnv @{
             HF_HUB_OFFLINE = '1'
             CT2_TOKENIZER_PATH = (Join-Path $AiModels 'nllb-tokenizer')
+            CT2_DEVICE = 'cpu'
+            CT2_COMPUTE_TYPE = 'int8'
+            CT2_INTER_THREADS = '2'
             REDIS_URL = ' '
         }
 
@@ -588,6 +591,23 @@ if (Test-Path $AiPython) {
 }
 
 # --- 6) comprobacion --------------------------------------------------------
+# El API corre como NetworkService y necesita arrancar/parar los servicios
+# desde el panel de Sistema. Se concede solo START/STOP (RP/WP).
+function Grant-RSS2ServiceControl {
+    param([string]$Name)
+    if (-not (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { return }
+    $sd = (& sc.exe sdshow $Name) -join ''
+    if (-not $sd) { return }
+    if ($sd -match 'RPWP;;;S-1-5-20') { return }
+    $new = $sd -replace '^D:', 'D:(A;;RPWP;;;S-1-5-20)'
+    & sc.exe sdset $Name $new | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "No se pudieron conceder permisos de control sobre $Name"
+    }
+}
+Report 82 "Concediendo control de servicios al panel"
+foreach ($svcName in @($PgService) + $AppServices) { Grant-RSS2ServiceControl $svcName }
+
 Report 85 "Servicios registrados; comprobando el API"
 Write-Step "Comprobando la API en http://127.0.0.1:$AppPort/health"
 $ok = $false

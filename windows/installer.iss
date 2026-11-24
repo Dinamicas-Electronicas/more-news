@@ -20,15 +20,24 @@
 [Setup]
 AppId={{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}
 AppName={#AppName}
+AppVerName={#AppName} {#AppVersion}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
+AppComments=Agregador multilingue de noticias RSS con traduccion local
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
 DefaultDirName={autopf}\RSS2
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
+DisableWelcomePage=no
 OutputDir=..\dist\windows
 OutputBaseFilename={#SetupFilename}
+SetupIconFile=assets\rss2.ico
+WizardImageFile=assets\wizard-large.bmp
+WizardSmallImageFile=assets\wizard-small.bmp
+WizardImageStretch=yes
+InfoBeforeFile=assets\INSTALL-INFO.txt
+InfoAfterFile=assets\INSTALL-AFTER.txt
 #ifdef FastBuild
 Compression=lzma2/fast
 #else
@@ -40,7 +49,7 @@ PrivilegesRequired=admin
 MinVersion=10.0.22000
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-UninstallDisplayIcon={app}\bin\server.exe
+UninstallDisplayIcon={app}\rss2.ico
 ; PostgreSQL y los datos viven fuera de Archivos de programa.
 SetupLogging=yes
 
@@ -55,9 +64,9 @@ Name: "desktopicon"; Description: "Crear un acceso directo en el escritorio"; Gr
 Source: "{#PayloadFolder}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"
+Name: "{group}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"
 Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppLauncher}"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppLauncher}"; Description: "Abrir RSS2"; Flags: postinstall nowait shellexec skipifsilent runasoriginaluser; Check: InstallSucceeded

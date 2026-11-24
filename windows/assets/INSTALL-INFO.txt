@@ -1,0 +1,69 @@
+RSS2 - Agregador multilingue de noticias RSS
+=============================================
+
+QUE HACE
+--------
+RSS2 recoge noticias de miles de fuentes RSS, las limpia y clasifica, detecta
+el idioma y las entidades, las traduce al espanol y las hace buscables. Incluye
+un mapa global, estadisticas, alertas por entidad, un noticiario por voz
+opcional y una ventana de escritorio propia.
+
+COMO FUNCIONA
+-------------
+1. Ingesta: descarga los feeds y guarda cada noticia una sola vez.
+2. Limpieza y analisis: extrae el contenido, detecta el idioma y las entidades
+   (personas, paises, organizaciones) y calcula embeddings para busqueda
+   semantica.
+3. Traduccion: un traductor NLLB-200 local (CTranslate2) pasa las noticias al
+   espanol. Funciona en CPU; si hay una GPU NVIDIA compatible puede usar CUDA.
+4. Organizacion: clasifica por temas, agrupa eventos y calcula noticias
+   relacionadas y coocurrencias.
+5. Consulta: API y SPA en el puerto 8080, busqueda por texto y semantica,
+   estadisticas y alertas.
+
+QUE INSTALA
+-----------
+- 12 servicios de Windows (PostgreSQL, API, ingestor, scraper, discovery,
+  topics, Wikipedia, clustering, langdetect, NER, embeddings y traductor).
+- PostgreSQL 16 portable con pgvector en el puerto 55432.
+- Python embebido y modelos de IA en local (deteccion de idioma, NER,
+  embeddings y traduccion). No hace falta instalar Go, Node ni Python.
+- La ventana RSS2 con un runtime WebView2 privado.
+
+REQUISITOS
+----------
+- Windows 11 x64 y permisos de administrador.
+- 6 GB de RAM recomendados (8 GB o mas para IA y traduccion).
+- 16 GB libres en disco (la aplicacion ocupa unos 4,6 GB y la base crece).
+- Red durante la instalacion si se usa el instalador online; despues solo se
+  necesita Internet para los feeds, el scraping y Wikipedia.
+
+PASOS
+-----
+1. Acepta el aviso de Control de cuentas de usuario.
+2. Elige los componentes de IA que quieras instalar (vienen marcados).
+3. Revisa el resumen: tamano de descarga, espacio instalado y carpeta destino.
+4. El instalador descarga, verifica el SHA-256 y extrae los componentes.
+5. Se inicializa PostgreSQL, se aplican las migraciones, se cargan los feeds y
+   se registran y arrancan los servicios. Al final comprueba /health.
+6. Abre RSS2 desde el menu Inicio. El primer usuario que se registre sera
+   administrador.
+
+PRIMER ARRANQUE
+---------------
+En el asistente crea tu cuenta, elige CPU o GPU y el numero de workers. La
+aplicacion empieza a ingerir noticias y a traducirlas; el panel System muestra
+el estado, las traducciones pendientes, los servicios y la GPU.
+
+DATOS Y DESINSTALACION
+----------------------
+Los datos y la configuracion estan en C:\ProgramData\RSS2. Al desinstalar se
+eliminan los binarios y los servicios, pero esa carpeta se conserva. Cada
+version se instala de cero: desinstala, borra C:\ProgramData\RSS2 e instala la
+nueva version.
+
+NOTAS
+-----
+- El instalador no esta firmado: SmartScreen puede pedir confirmacion.
+- La GPU es opcional. Sin una NVIDIA compatible el traductor funciona en CPU.
+- El pack CUDA/cuDNN se descarga desde la URL configurada en System > GPU.

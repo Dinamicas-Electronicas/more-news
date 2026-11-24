@@ -82,10 +82,26 @@ try {
     $include = Join-Path $sdk 'build\native\include'
     $loader = Join-Path $sdk 'build\native\x64\WebView2LoaderStatic.lib'
     $exe = Join-Path $Payload 'RSS2.exe'
+
+    # Icono de la aplicacion (barra de tareas, escritorio y Alt+Tab).
+    $icon = Join-Path $PSScriptRoot '..\assets\rss2.ico'
+    if (-not (Test-Path -LiteralPath $icon)) { throw "Falta el icono $icon" }
+    $rc = (Get-Command rc.exe -ErrorAction SilentlyContinue).Source
+    if (-not $rc) {
+        $rc = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Recurse -Filter rc.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1 -ExpandProperty FullName
+    }
+    if (-not $rc) { throw 'No se encontro rc.exe (Windows SDK)' }
+    $rcFile = Join-Path $stage 'rss2.rc'
+    $res = Join-Path $stage 'rss2.res'
+    Set-Content -LiteralPath $rcFile -Encoding ASCII -Value ('IDI_APPICON ICON "{0}"' -f (Resolve-Path -LiteralPath $icon).Path.Replace('\', '\\'))
+    & $rc /nologo /fo $res $rcFile
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el icono de RSS2.' }
+
     Push-Location $stage
     try {
         & cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /DUNICODE /D_UNICODE "/I$include" `
-            (Join-Path $PSScriptRoot 'main.cpp') $loader /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
+            (Join-Path $PSScriptRoot 'main.cpp') $res $loader /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
             user32.lib ole32.lib shell32.lib advapi32.lib version.lib shlwapi.lib winhttp.lib uuid.lib
         if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar RSS2.exe.' }
     } finally {
