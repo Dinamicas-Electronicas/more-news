@@ -11,7 +11,10 @@ param(
     [string]$BaseUrl = "",
     [string]$LocalDir = "",
     [string]$CacheDir = "",
-    [switch]$Offline
+    [switch]$Offline,
+    # El instalador interactivo ya copió los scripts desde el stub; en modo
+    # silencioso bootstrap no debe pisarlos con los del ZIP.
+    [switch]$SkipScriptFiles
 )
 
 $ErrorActionPreference = 'Stop'
@@ -103,7 +106,14 @@ foreach ($c in $selected) {
         }
 
         Write-Host "    extrayendo en $Dest"
-        & $tar -xf $zip -C $Dest
+        $tarArgs = @('-xf', $zip, '-C', $Dest)
+        if ($SkipScriptFiles) {
+            foreach ($name in @('install.ps1', 'migrate.ps1', 'seed-feeds.ps1', 'uninstall.ps1',
+                                'verify.ps1', 'service-xml.ps1', 'run-install.ps1')) {
+                $tarArgs += @('--exclude', $name)
+            }
+        }
+        & $tar @tarArgs
         if ($LASTEXITCODE -ne 0) { throw "No se pudo extraer $file" }
     } catch {
         if ($c.required -eq $true) { throw }

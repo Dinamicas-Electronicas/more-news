@@ -115,10 +115,14 @@ verifica y extrae en tiempo de instalación:
 .\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
 ```
 
-Genera `dist\windows\components\rss2-<v>-<id>.zip` + `payload-manifest.json`,
-`dist\windows\stub\` y `dist\windows\RSS2-Setup-Online-<v>.exe`. El bootstrap
-(`bootstrap.ps1`) admite `-Offline -LocalDir` y cachea en `%TEMP%\rss2-cache`.
-Detalles y resultados de la prueba en
+Genera `dist\windows\components\rss2-<v>-<id>.zip` + `payload-manifest.json` +
+`payload-files.csv` (inventario con el tamaño de cada uno de los ~31.500
+ficheros), `dist\windows\stub\` y `dist\windows\RSS2-Setup-Online-<v>.exe`.
+
+El Setup usa la página de descarga nativa de Inno (archivo, tamaño, velocidad,
+porcentaje y SHA-256) y una página de progreso para PostgreSQL, migraciones y
+servicios. El bootstrap (`bootstrap.ps1`) queda para modo silencioso y para
+`-Offline -LocalDir`. Detalles y resultados de la prueba en
 [`docs/INSTALACION-COMPLETA.md`](../docs/INSTALACION-COMPLETA.md).
 
 ---

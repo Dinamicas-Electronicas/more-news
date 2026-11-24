@@ -132,18 +132,27 @@ bootstrap.ps1 -Manifest payload-manifest.json -Dest "C:\Program Files\RSS2" `
 
 Implementado en `windows/installer-online.iss`:
 
-- `[Files]` solo copia el stub: `bootstrap.ps1`, `install.ps1`, `uninstall.ps1`,
-  `verify.ps1`, `migrate.ps1`, `seed-feeds.ps1`, `service-xml.ps1`,
-  `payload-manifest.json` y licencias (~2 MB de Setup).
+- `[Files]` solo copia el stub: `bootstrap.ps1`, `run-install.ps1`,
+  `install.ps1`, `uninstall.ps1`, `verify.ps1`, `migrate.ps1`,
+  `seed-feeds.ps1`, `service-xml.ps1`, `payload-manifest.json` y licencias
+  (~2 MB de Setup).
 - `[Components]` ofrece IA base y traductor (TTS cuando exista el artefacto).
-- En `ssPostInstall` llama a `bootstrap.ps1 -Components ...` y después a
-  `install.ps1`; el progreso se muestra en la etiqueta de estado del Setup.
+  Las descripciones llevan el tamaño de descarga y el instalado.
+- **Página de descarga nativa** (`TDownloadWizardPage`): lista cada ZIP con su
+  nombre, tamaño, bytes descargados, velocidad y porcentaje, y **verifica el
+  SHA-256** de cada archivo. La pantalla *Ready* muestra la lista de
+  componentes y el total a descargar.
+- La extracción la hace Inno (`extractarchive`) durante la instalación normal,
+  con su barra de progreso; el bootstrap solo se usa en modo silencioso.
+- `run-install.ps1` + `install.ps1 -ProgressFile` alimentan una segunda página
+  de progreso con las fases: PostgreSQL, configuración, migraciones, feeds,
+  servicios y health check.
 - Si falla, `GetCustomSetupExitCode` devuelve **9** y un mensaje con la ruta de
   `install.log`; los servicios se detienen antes de copiar nada.
 - El Setup sigue siendo **sin firma** hasta que haya certificado; documentar
   SmartScreen.
-- Pendiente: barra de progreso propia con cancelación y rollback del staging
-  (hoy un fallo deja ficheros extraídos y el desinstalador los limpia).
+- Pendiente: rollback del staging (un fallo deja ficheros extraídos y el
+  desinstalador los limpia).
 
 ### 3.5 Publicación
 
@@ -228,15 +237,19 @@ Un artefacto opcional que falla se omite con aviso; uno requerido aborta.
 
 Servidos en la prueba desde `dist\windows\components`:
 
-| Componente | MB | SHA-256 |
-|---|---|---|
-| `core` | 130,7 | `E8F2B1A7125AE8D074C5DAFA0687E24147AF4CCAA00CB07C7FC8BD474AF568EC` |
-| `pgsql` | 156,0 | `F7174D181F342455615535A7347A532F091CC154D3076278290D8BDE01849D97` |
-| `webview2` | 1.150,8 | `D30DA7B6ECC18E71F55C0D129D596323EA8CB3EADF8A81814F2FBCA83CE2F8D4` |
-| `ai-base` | 2.522,0 | `F0CC8DB7A6717F396F90A3EA9E575509CEA0900598811DF4E63126AF9FE1F7F3` |
-| `translator` | 630,4 | `CFFD6453519EA317C08F56A40600FF920AC9BDA97D415FE97CF36721D61A055A` |
-| **Total descarga** | **4.590 MB** | — |
-| `RSS2-Setup-Online-1.0.0.exe` | 2,0 | `B80317B590FBFF32918C4B3E5A9B5DD5A6661F8E49F4F588D6C1E6DDF44A4303` |
+| Componente | ZIP (descarga) | Instalado | Ficheros | SHA-256 |
+|---|---:|---:|---:|---|
+| `core` | 130,7 MB | 130,6 MB | 98 | `679092d666ce9b51ec370daff3759c3fa11cba34cd8d21ab0114d4847ca6d7e3` |
+| `pgsql` | 156,0 MB | 155,0 MB | 4.175 | `20738f0f65897dfcb8ed87af5dda10cdb5b084fec6ce25dec5513ddf947a6278` |
+| `webview2` | 1.150,8 MB | 1.150,5 MB | 919 | `8e49e544a23f80badac169fe74b8caf322c211510a8d3e7e4ed4e565edaa5564` |
+| `ai-base` | 2.522,0 MB | 2.514,5 MB | 26.388 | `5e848440da27636f468d17f640e15d2fe9f0fdb4d7cf803001ec86739272b295` |
+| `translator` | 630,4 MB | 630,4 MB | 7 | `9070b554b0633daccf5759a50316f82295570b79697f1038bf949ffede111d9e` |
+| **Total** | **4.590,0 MB** | **4.581,0 MB** | **31.587** | — |
+| `RSS2-Setup-Online-1.0.0.exe` | 2,0 MB | — | — | ver §8.4 |
+
+Los SHA-256 cambian al reempaquetar; el manifiesto es la fuente de verdad.
+`payload-files.csv` (en `components\`) lista los 31.587 ficheros con su tamaño
+instalado, para auditar qué ocupa cada cosa.
 
 El pack de IA se reparte en `ai-base` (Python, torch, spaCy, NER, embeddings) y
 `translator` (NLLB-200 CTranslate2 int8 + tokenizer); `ai-base` excluye
@@ -256,7 +269,11 @@ El instalador pasa a `bootstrap.ps1` los componentes elegidos:
 
 ### 8.4 Resultado de las pruebas (2026-11-24)
 
-Instalación limpia con `/COMPONENTS=ai,translator` desde `http://127.0.0.1:8899`:
+Artefacto final: `RSS2-Setup-Online-1.0.0.exe`, **2,48 MB**, SHA-256
+`D217DD5A2BC0E26C6662A3E8DD329BAA5DEADC59F3227D41DFB752170BEDC8F4`.
+
+Instalación en silencio con `/COMPONENTS=ai,translator` desde
+`http://127.0.0.1:8899`:
 
 - `EXITCODE=0` y `C:\ProgramData\RSS2\install-ok.txt` con
   `service_account=NT AUTHORITY\NetworkService`.
@@ -269,6 +286,11 @@ Instalación limpia con `/COMPONENTS=ai,translator` desde `http://127.0.0.1:8899
   embeddings carga el modelo, ~3 min; no es un fallo de la instalación).
 - `verify.ps1` (variante offline del mismo payload) = “Todo correcto”, 74
   migraciones y pgvector.
+- Interfaz verificada con capturas: la página **Componentes** muestra
+  “deteccion”, “instalados” y el aviso **4581 MB de app + ~1,5 GB de base**;
+  la página **Destino** exige **5,88 GB** libres; **Ready** resume 4589 MB de
+  descarga y 4581 MB instalados. Todos los textos del instalador van en ASCII
+  (sin acentos) para evitar el mojibake que producía leer los `.iss` como ANSI.
 
 Modo **offline** (`-Offline -LocalDir`): los 5 componentes se copian de la
 carpeta local, se verifican y extraen (`EXIT=0`, `ai\python.exe`,

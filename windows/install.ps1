@@ -17,7 +17,9 @@ param(
     # servicio sin privilegios de administrador; PostgreSQL ya corre asi. Con
     # "LocalSystem" se vuelve al comportamiento anterior (migracion de
     # emergencia en una VM donde la cuenta no arranque).
-    [string]$ServiceAccount = "NT AUTHORITY\NetworkService"
+    [string]$ServiceAccount = "NT AUTHORITY\NetworkService",
+    # El instalador lo usa para mostrar el avance (porcentaje|texto).
+    [string]$ProgressFile = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -39,6 +41,18 @@ $AppServices = @("RSS2TTS", "RSS2Translator", "RSS2Embeddings", "RSS2NER", "RSS2
 
 function Write-Step([string]$msg) { Write-Host "== $msg" -ForegroundColor Cyan }
 function Fail([string]$msg) { throw $msg }
+
+# Estado para la pagina de progreso del instalador. Se escribe de forma atomica
+# (temporal + Move) para que Inno nunca lea un fichero a medias.
+function Report([int]$Percent, [string]$Text) {
+    Write-Host ("   [{0,3}%] {1}" -f $Percent, $Text)
+    if (-not $ProgressFile) { return }
+    try {
+        $tmp = "$ProgressFile.tmp"
+        [System.IO.File]::WriteAllText($tmp, "$Percent|$Text", (New-Object System.Text.UTF8Encoding($false)))
+        Move-Item -LiteralPath $tmp -Destination $ProgressFile -Force
+    } catch { }
+}
 
 # La generacion del XML de WinSW vive en service-xml.ps1 para poder probarla
 # sin registrar servicios (windows\tests\service-xml.tests.ps1).
@@ -148,6 +162,7 @@ function Wait-TcpPort([string]$HostName, [int]$Port, [int]$TimeoutSec) {
 }
 
 # --- 0) parar servicios previos y comprobar el puerto -----------------------
+Report 2 "Comprobando requisitos"
 Write-Step "Parando servicios anteriores"
 Remove-AppServices
 
@@ -160,6 +175,7 @@ try {
 }
 
 # --- 1) PostgreSQL ----------------------------------------------------------
+Report 10 "Inicializando PostgreSQL"
 $newCluster = $false
 if (-not (Test-Path (Join-Path $PgData "PG_VERSION"))) {
     $newCluster = $true
@@ -222,6 +238,7 @@ if (-not (Test-Path $PgData)) { Fail "No existe $PgData" }
 & icacls.exe $PgData /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-20:(OI)(CI)F" | Out-Null
 
 # --- 2) configuracion (rss2.env) -------------------------------------------
+Report 22 "Generando la configuracion"
 $envMap = Read-EnvFile $EnvFile
 if ($envMap.Count -eq 0) {
     if (-not $pw) {
@@ -328,6 +345,7 @@ $dbPass = Get-DbPassword $dbUrl
 if (-not $dbPass) { Fail "No se pudo leer la contrasena de DATABASE_URL" }
 
 # --- 3) servicio de PostgreSQL ---------------------------------------------
+Report 32 "Registrando el servicio de PostgreSQL"
 if (-not (Get-Service -Name $PgService -ErrorAction SilentlyContinue)) {
     Write-Step "Registrando servicio $PgService"
     & "$PgBin\pg_ctl.exe" register -N $PgService -D $PgData -S auto -w | Out-Null
@@ -342,6 +360,7 @@ Write-Step "Esperando a PostgreSQL en 127.0.0.1:$PgPort"
 if (-not (Wait-TcpPort "127.0.0.1" $PgPort 90)) {
     Fail "PostgreSQL no acepta conexiones en 127.0.0.1:$PgPort"
 }
+Report 40 "PostgreSQL en marcha"
 
 $env:PGPASSWORD = $dbPass
 $env:PGCLIENTENCODING = "UTF8"
@@ -356,8 +375,10 @@ if (($exists | Out-String).Trim() -ne "1") {
 }
 
 Write-Step "Aplicando migraciones pendientes"
+Report 45 "Aplicando las migraciones de la base"
 & (Join-Path $AppDir "migrate.ps1") -AppDir $AppDir -PgBin $PgBin -DbPort $PgPort -DbPass $dbPass
 if ($LASTEXITCODE -ne 0) { Fail "Las migraciones fallaron (ver $LogsDir\install.log)" }
+Report 60 "Migraciones aplicadas"
 
 $seedMarker = Join-Path $DataDir "feeds-initialized"
 if (-not $SkipSeed -and -not (Test-Path -LiteralPath $seedMarker)) {
@@ -372,6 +393,7 @@ if (-not $SkipSeed -and -not (Test-Path -LiteralPath $seedMarker)) {
     }
     Set-Content -LiteralPath $seedMarker -Value "1" -Encoding ascii
 }
+Report 65 "Feeds preparados"
 
 # El scheduler SQL solo tiene sentido si el traductor esta instalado; related y
 # coocurrencias son SQL puro y siempre se pueden activar.
@@ -489,6 +511,7 @@ function Install-WinSWService {
 }
 
 Write-Step "Registrando servicios de la aplicacion"
+Report 70 "Registrando los 12 servicios"
 
 Install-WinSWService -Id "RSS2Server" -Exe (Join-Path $BinDir "server.exe") -Arguments "" `
     -WorkDir $BinDir -Description "RSS2 API + SPA + scheduler SQL" -AllowSecrets
@@ -565,6 +588,7 @@ if (Test-Path $AiPython) {
 }
 
 # --- 6) comprobacion --------------------------------------------------------
+Report 85 "Servicios registrados; comprobando el API"
 Write-Step "Comprobando la API en http://127.0.0.1:$AppPort/health"
 $ok = $false
 for ($i = 0; $i -lt 120; $i++) {
@@ -590,4 +614,5 @@ Set-Content -Path (Join-Path $DataDir "install-ok.txt") -Encoding ascii `
 
 Write-Host ""
 Write-Host "RSS2 listo: http://127.0.0.1:$AppPort" -ForegroundColor Green
+Report 100 "Instalacion completada"
 try { Stop-Transcript | Out-Null } catch { }

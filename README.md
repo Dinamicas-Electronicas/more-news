@@ -148,6 +148,12 @@ Hay dos formatos de entrega:
 | **Offline** | un único `.exe` con todo dentro | 2,6 GB (escritorio + IA) |
 | **Online** | Setup + componentes descargados con manifiesto y SHA-256 | Setup 2 MB + 4,6 GB |
 
+El Setup online muestra la **página de descarga nativa**: cada archivo, su
+tamaño, lo descargado, la velocidad y el porcentaje, verificando el SHA-256.
+Antes de instalar resume los componentes y el total; después muestra el avance
+de PostgreSQL, migraciones, feeds y servicios. El inventario completo de los
+31.587 ficheros instalados queda en `components\payload-files.csv`.
+
 | Variante | Contenido |
 |---|---|
 | **Core** | API + SPA + PostgreSQL + workers Go (~65 MB) |
