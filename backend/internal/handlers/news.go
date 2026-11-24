@@ -946,7 +946,9 @@ func GetEntities(c *gin.Context) {
 	case "recent":
 		orderBy = "MAX(n.fecha) DESC NULLS LAST"
 	case "last_mentioned":
-		orderBy = "t.last_mentioned_at DESC NULLS LAST"
+		// La consulta lenta agrupa por entidad: la columna tiene que ir dentro
+		// de un agregado o Postgres responde 42803.
+		orderBy = "MAX(t.last_mentioned_at) DESC NULLS LAST"
 	}
 
 	// Skip slow COUNT DISTINCT for entities. Frontend shows "Page X" without "of Y".

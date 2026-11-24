@@ -66,6 +66,19 @@ def strip_comments(txt):
     return txt
 
 
+def qual(name):
+    """Nombre cualificado: sin esquema -> public.<nombre>.
+
+    A partir de la migracion 72 hay objetos en app/orchestration/analytics; el
+    script antiguo les quitaba el esquema y los buscaba en public (21 falsos
+    positivos)."""
+    name = name.strip().strip('"')
+    parts = [p.strip('"') for p in name.split(".")]
+    if len(parts) == 1:
+        parts = ["public", parts[0]]
+    return ".".join(parts)
+
+
 def declared():
     """Objetos declarados en los scripts de init-db."""
     tables, columns, indexes, triggers, functions = set(), set(), set(), set(), set()
@@ -74,27 +87,27 @@ def declared():
         for m in re.finditer(
             r"CREATE\s+(?:TABLE|UNIQUE\s+TABLE|UNLOGGED\s+TABLE)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
             txt, re.I):
-            tables.add(m.group(1).split(".")[-1].strip('"'))
+            tables.add(qual(m.group(1)))
         for m in re.finditer(
             r"CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:CONCURRENTLY\s+)?(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)",
             txt, re.I):
-            indexes.add(m.group(1).split(".")[-1].strip('"'))
+            indexes.add(qual(m.group(1)))
         for m in re.finditer(
             r"CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+([A-Za-z_][\w.]*)", txt, re.I):
-            functions.add(m.group(1).split(".")[-1].strip('"'))
+            functions.add(qual(m.group(1)))
         # ALTER TABLE <t> ADD COLUMN [IF NOT EXISTS] <c>
         for m in re.finditer(
             r"ALTER\s+TABLE\s+([A-Za-z_][\w.]*)\s+ADD\s+COLUMN\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w]*)",
             txt, re.I):
-            tbl = m.group(1).split(".")[-1].strip('"')
-            col = m.group(2).strip('"')
+            tbl = qual(m.group(1))
+            col = m.group(2).strip().strip('"')
             columns.add((tbl, col))
             tables.add(tbl)
         # CREATE [CONSTRAINT] TRIGGER <n> ... ON <t>
         for m in re.finditer(
             r"CREATE\s+(?:CONSTRAINT\s+)?TRIGGER\s+([A-Za-z_][\w]*)\s+[\s\S]{0,120}?\sON\s+([A-Za-z_][\w.]*)",
             txt, re.I):
-            triggers.add((m.group(2).split(".")[-1].strip('"'), m.group(1)))
+            triggers.add((qual(m.group(2)), m.group(1)))
     return tables, columns, indexes, triggers, functions
 
 
@@ -103,33 +116,34 @@ def main():
     problems = []
 
     have_tables = {r[0] for r in q(
-        "SELECT tablename FROM pg_tables WHERE schemaname='public'")}
+        "SELECT schemaname || '.' || tablename FROM pg_tables")}
     for t in sorted(tables):
         if t not in have_tables:
             problems.append(f"tabla ausente: {t}")
 
     have_cols = {(r[0], r[1]) for r in q(
-        "SELECT table_name, column_name FROM information_schema.columns WHERE table_schema='public'")}
+        "SELECT table_schema || '.' || table_name, column_name FROM information_schema.columns")}
     for tbl, col in sorted(columns):
         if (tbl, col) not in have_cols:
             problems.append(f"columna ausente: {tbl}.{col}")
 
-    have_idx = {r[0] for r in q(
-        "SELECT indexname FROM pg_indexes WHERE schemaname='public'")}
+    # Los indices se comparan por nombre: el esquema del indice es el de la
+    # tabla, que el parser no siempre conoce.
+    have_idx = {r[0] for r in q("SELECT indexname FROM pg_indexes")}
     for i in sorted(indexes):
-        if i not in have_idx:
+        if i.split(".")[-1] not in have_idx:
             problems.append(f"indice ausente: {i}")
 
     have_trg = {(r[0], r[1]) for r in q(
         "SELECT c.relname, t.tgname FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid "
-        "WHERE NOT t.tgisinternal AND c.relnamespace='public'::regnamespace")}
+        "WHERE NOT t.tgisinternal")}
     for tbl, trg in sorted(triggers):
-        if (tbl, trg) not in have_trg:
+        if (tbl.split(".")[-1], trg) not in have_trg:
             problems.append(f"trigger ausente: {trg} ON {tbl}")
 
     have_fn = {r[0] for r in q(
-        "SELECT p.proname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace "
-        "WHERE n.nspname='public'")}
+        "SELECT n.nspname || '.' || p.proname FROM pg_proc p "
+        "JOIN pg_namespace n ON n.oid=p.pronamespace")}
     for f in sorted(functions):
         if f not in have_fn:
             problems.append(f"funcion ausente: {f}")

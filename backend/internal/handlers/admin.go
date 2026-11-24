@@ -360,8 +360,10 @@ func GetAdminStats(c *gin.Context) {
 
 func GetUsers(c *gin.Context) {
 	rows, err := db.GetPool().Query(c.Request.Context(), `
-		SELECT id, email, username, is_admin, created_at, updated_at 
-		FROM users ORDER BY created_at DESC`)
+		SELECT id, email, username, is_admin,
+		       to_char(created_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS created_at,
+		       to_char(updated_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS updated_at
+		FROM users ORDER BY users.created_at DESC`)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to get users", "message": err.Error()})
 		return
@@ -381,6 +383,7 @@ func GetUsers(c *gin.Context) {
 	for rows.Next() {
 		var u UserRow
 		if err := rows.Scan(&u.ID, &u.Email, &u.Username, &u.IsAdmin, &u.CreatedAt, &u.UpdatedAt); err != nil {
+			log.Printf("GetUsers: no se pudo leer una fila: %v", err)
 			continue
 		}
 		users = append(users, u)
