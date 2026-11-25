@@ -1,8 +1,8 @@
 # Instalador nativo (F3)
 
-`rss2-setup.exe` es la ventana de instalación: logo centrado, explicación de
-RSS2, lista de los 8 pasos y barra de progreso. No usa PowerShell; ejecuta
-`rss2ctl.exe install --progress-json`.
+`rss2-setup.exe` es la ventana de instalación: logo centrado, fondo en capas
+azul/verde pastel, bienvenida, lista de los 8 pasos y barra de progreso. No usa
+PowerShell: ejecuta `rss2ctl.exe install --progress-json` en un proceso hijo.
 
 ## Compilar
 
@@ -18,21 +18,44 @@ Genera en `dist\windows\setup\`:
 - `rss2-logo.png`
 - `rss2.ico`
 
+## Distribución
+
+El ejecutable busca el payload en `payload\` junto a él:
+
+```
+rss2-setup.exe
+rss2ctl.exe
+rss2-logo.png
+rss2.ico
+payload\        (bin, pgsql, ai, database, webview2, RSS2.exe…)
+```
+
+`payload` puede ser una carpeta real o un junction (`mklink /J`).
+
 ## Ejecutar
 
 ```powershell
-.\rss2-setup.exe --payload .\dist\windows\payload-desktop
-.\rss2-setup.exe --payload ... --auto   # arranca la instalación sin pulsar
+.\rss2-setup.exe              # ventana normal
+.\rss2-setup.exe --auto       # arranca la instalación sin pulsar Instalar
 ```
 
-- `--payload` apunta a la carpeta con `bin/`, `pgsql/`, `ai/`, `database/`,
-  `webview2/`, `RSS2.exe`, etc.
-- Al terminar crea accesos directos (menú Inicio y escritorio) y el registro de
-  desinstalación en `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`.
-- El motor instala en `C:\Program Files\RSS2\versions\<versión>` y activa el
-  junction `current`.
+Parámetros opcionales: `--payload DIR`, `--app-dir DIR`, `--data-dir DIR`.
+La instalación es siempre **desde cero**: el motor detiene y elimina los
+servicios, borra `C:\Program Files\RSS2`, `C:\ProgramData\RSS2`, accesos y
+registro, y vuelve a crear todo en `versions\<versión>` con el junction
+`current`.
 
-## Pendiente
+Al terminar crea accesos directos (menú Inicio y escritorio) y la entrada de
+desinstalación `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`.
 
-La prueba de instalación completa desde la ventana requiere aceptar el UAC
-(la UI y `rss2ctl` se ejecutan elevados).
+## Desinstalar
+
+`rss2ctl.exe uninstall --app-dir "C:\Program Files\RSS2"` elimina servicios,
+aplicación, datos, accesos directos y registro. Si se ejecuta desde la propia
+instalación, se copia a `%TEMP%` para poder borrarse a sí mismo.
+
+## Registro de la UI
+
+Los eventos del motor y los errores se guardan en `setup.log`, junto al
+instalador. Si falla, la ventana muestra la última línea de error y la ruta del
+registro.

@@ -9,6 +9,7 @@
 #include <shlwapi.h>
 #include <gdiplus.h>
 #include <atomic>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -55,9 +56,29 @@ std::wstring g_dataDir = L"C:\\ProgramData\\RSS2";
 std::atomic<bool> g_running{false};
 std::atomic<int> g_current{0};
 std::atomic<int> g_percent{0};
+std::atomic<HANDLE> g_child{nullptr};
 bool g_done[kSteps]{};
 bool g_success = false;
 bool g_auto = false;
+std::wstring g_lastError;
+
+std::wstring Widen(const std::string& text) {
+    if (text.empty()) return {};
+    int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+    std::wstring out(size, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), out.data(), size);
+    return out;
+}
+
+std::string Narrow(const std::wstring& text) {
+    if (text.empty()) return {};
+    int size = WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+        nullptr, 0, nullptr, nullptr);
+    std::string out(size, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, text.c_str(), (int)text.size(),
+        out.data(), size, nullptr, nullptr);
+    return out;
+}
 
 std::wstring ExeDirectory() {
     wchar_t path[MAX_PATH]{};
@@ -146,6 +167,8 @@ int ParseIntAfter(const std::string& line, const char* key, int fallback) {
 }
 
 void InstallThread(HWND window) {
+    std::ofstream log(g_exeDir + L"\\setup.log", std::ios::app);
+    log << "== install ==\n";
     SECURITY_ATTRIBUTES sa{sizeof(sa), nullptr, TRUE};
     HANDLE readPipe = nullptr, writePipe = nullptr;
     if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) {
@@ -158,19 +181,26 @@ void InstallThread(HWND window) {
     si.cb = sizeof(si);
     si.dwFlags = STARTF_USESTDHANDLES | STARTF_USESHOWWINDOW;
     si.wShowWindow = SW_HIDE;
+    HANDLE nul = CreateFileW(L"NUL", GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
     si.hStdOutput = writePipe;
     si.hStdError = writePipe;
-    si.hStdInput = nullptr;
+    si.hStdInput = nul != INVALID_HANDLE_VALUE ? nul : GetStdHandle(STD_INPUT_HANDLE);
     PROCESS_INFORMATION pi{};
     std::wstring command = BuildCommand();
+    log << "CMD " << Narrow(command) << "\n";
     BOOL ok = CreateProcessW(nullptr, command.data(), nullptr, nullptr, TRUE,
         CREATE_NO_WINDOW, nullptr, g_exeDir.c_str(), &si, &pi);
     CloseHandle(writePipe);
+    if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) {
+        log << "CreateProcess failed: " << GetLastError() << "\n";
+        g_lastError = L"No se pudo iniciar el motor de instalación (rss2ctl.exe).";
         CloseHandle(readPipe);
         PostMessageW(window, WM_APP_DONE, 1, 0);
         return;
     }
+    g_child = pi.hProcess;
 
     std::string pending;
     char buffer[4096];
@@ -182,7 +212,12 @@ void InstallThread(HWND window) {
         while ((newline = pending.find('\n', start)) != std::string::npos) {
             std::string line = pending.substr(start, newline - start);
             start = newline + 1;
-            if (line.find("\"step\"") == std::string::npos) continue;
+            log << line << "\n";
+            if (line.find("\"step\"") == std::string::npos) {
+                if (line.rfind("ERROR", 0) == 0) g_lastError = Widen(line);
+                else if (g_lastError.empty() && !line.empty()) g_lastError = Widen(line);
+                continue;
+            }
             int step = ParseIntAfter(line, "\"step\":", 0);
             int percent = ParseIntAfter(line, "\"percent\":", 0);
             bool isDone = line.find("\"state\":\"done\"") != std::string::npos;
@@ -200,6 +235,7 @@ void InstallThread(HWND window) {
     WaitForSingleObject(pi.hProcess, INFINITE);
     DWORD code = 1;
     GetExitCodeProcess(pi.hProcess, &code);
+    g_child = nullptr;
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
     PostMessageW(window, WM_APP_DONE, code, 0);
@@ -208,17 +244,17 @@ void InstallThread(HWND window) {
 void DrawSteps(Graphics& g, int width) {
     Font font(L"Segoe UI", 15, FontStyleRegular, UnitPixel);
     Font smallFont(L"Segoe UI", 13, FontStyleRegular, UnitPixel);
-    SolidBrush ink(Color(255, 24, 34, 44));
-    SolidBrush muted(Color(255, 96, 108, 120));
-    SolidBrush accent(Color(255, 8, 126, 120));
+    SolidBrush ink(Color(255, 28, 46, 58));
+    SolidBrush muted(Color(255, 96, 112, 124));
+    SolidBrush accent(Color(255, 42, 150, 148));
     SolidBrush white(Color(255, 255, 255, 255));
-    Pen line(Color(255, 205, 215, 222), 1.5f);
+    Pen line(Color(255, 190, 214, 216), 1.4f);
     int current = g_current.load();
     for (int i = 0; i < kSteps; ++i) {
         int col = i % 2;
         int row = i / 2;
-        float x = 64.0f + col * 400.0f;
-        float y = 372.0f + row * 38.0f;
+        float x = 76.0f + col * 400.0f;
+        float y = 360.0f + row * 36.0f;
         RectF circle(x, y, 22.0f, 22.0f);
         if (g_done[i]) {
             g.FillEllipse(&accent, circle);
@@ -235,6 +271,17 @@ void DrawSteps(Graphics& g, int width) {
     }
 }
 
+void FillRounded(Graphics& g, const RectF& rect, float radius, Brush* brush) {
+    GraphicsPath path;
+    float d = radius * 2.0f;
+    path.AddArc(rect.X, rect.Y, d, d, 180.0f, 90.0f);
+    path.AddArc(rect.GetRight() - d, rect.Y, d, d, 270.0f, 90.0f);
+    path.AddArc(rect.GetRight() - d, rect.GetBottom() - d, d, d, 0.0f, 90.0f);
+    path.AddArc(rect.X, rect.GetBottom() - d, d, d, 90.0f, 90.0f);
+    path.CloseFigure();
+    g.FillPath(brush, &path);
+}
+
 void Paint(HWND window) {
     PAINTSTRUCT ps{};
     HDC dc = BeginPaint(window, &ps);
@@ -245,27 +292,49 @@ void Paint(HWND window) {
         Graphics g(dc);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetTextRenderingHint(TextRenderingHintClearTypeGridFit);
-        SolidBrush bg(Color(255, 255, 255, 255));
-        g.FillRectangle(&bg, 0, 0, width, client.bottom);
+        // Fondo en capas pastel: azul muy claro arriba, verde suave abajo.
+        LinearGradientBrush backdrop(Rect(0, 0, width, client.bottom),
+            Color(255, 244, 251, 254), Color(255, 240, 252, 245),
+            LinearGradientModeVertical);
+        g.FillRectangle(&backdrop, 0, 0, width, client.bottom);
+        SolidBrush blueLayer(Color(34, 124, 192, 238));
+        g.FillEllipse(&blueLayer, -190, -240, 620, 620);
+        SolidBrush greenLayer(Color(30, 128, 212, 174));
+        g.FillEllipse(&greenLayer, width - 430, 400, 640, 640);
+        SolidBrush mintLayer(Color(24, 172, 232, 210));
+        g.FillEllipse(&mintLayer, width - 280, -150, 430, 430);
+        SolidBrush skyLayer(Color(20, 156, 208, 244));
+        g.FillEllipse(&skyLayer, -140, 380, 430, 430);
+        SolidBrush panel(Color(206, 255, 255, 255));
+        FillRounded(g, RectF(36.0f, 14.0f, (float)width - 72.0f, 676.0f), 26.0f, &panel);
+        Pen edge(Color(90, 196, 222, 230), 1.0f);
+        GraphicsPath outline;
+        float d = 52.0f;
+        RectF r(36.0f, 14.0f, (float)width - 72.0f, 676.0f);
+        outline.AddArc(r.X, r.Y, d, d, 180.0f, 90.0f);
+        outline.AddArc(r.GetRight() - d, r.Y, d, d, 270.0f, 90.0f);
+        outline.AddArc(r.GetRight() - d, r.GetBottom() - d, d, d, 0.0f, 90.0f);
+        outline.AddArc(r.X, r.GetBottom() - d, d, d, 90.0f, 90.0f);
+        outline.CloseFigure();
+        g.DrawPath(&edge, &outline);
         if (g_logo) {
-            int size = 240;
+            int size = 200;
             int x = (width - size) / 2;
-            g.DrawImage(g_logo, x, 22, size, size);
+            g.DrawImage(g_logo, x, 26, size, size);
         }
-        Font title(L"Segoe UI", 30, FontStyleBold, UnitPixel);
+        Font title(L"Segoe UI", 28, FontStyleBold, UnitPixel);
         Font body(L"Segoe UI", 15, FontStyleRegular, UnitPixel);
         Font status(L"Segoe UI", 14, FontStyleRegular, UnitPixel);
-        SolidBrush ink(Color(255, 20, 32, 43));
-        SolidBrush muted(Color(255, 83, 98, 115));
-        SolidBrush accent(Color(255, 8, 126, 120));
+        SolidBrush ink(Color(255, 22, 38, 48));
+        SolidBrush muted(Color(255, 74, 96, 108));
+        SolidBrush accent(Color(255, 32, 140, 138));
         StringFormat center;
         center.SetAlignment(StringAlignmentCenter);
-        g.DrawString(L"Instalación de RSS2", -1, &title, RectF(0, 268, (float)width, 42), &center, &ink);
+        g.DrawString(L"Instalación de RSS2", -1, &title, RectF(0, 232, (float)width, 40), &center, &ink);
         std::wstring intro =
-            L"Agregador multilingüe de noticias RSS. Instala PostgreSQL, la API, los workers "
-            L"de IA y la ventana de escritorio. La base de datos se crea desde cero y los "
-            L"servicios quedan funcionando en segundo plano.";
-        RectF introRect(84, 316, (float)width - 168, 50);
+            L"Bienvenido a la instalación de RSS2, una aplicación para obtener "
+            L"información del mundo en tu escritorio.";
+        RectF introRect(92, 278, (float)width - 184, 64);
         StringFormat left;
         left.SetAlignment(StringAlignmentNear);
         g.DrawString(intro.c_str(), -1, &body, introRect, &left, &muted);
@@ -274,7 +343,7 @@ void Paint(HWND window) {
             ? (g_current.load() > 0 ? L"Paso " + std::to_wstring(g_current.load()) + L" de 8" : L"Preparando la instalación…")
             : (g_success ? L"Instalación completada. RSS2 ya está disponible en el menú Inicio."
                          : L"Pulsa Instalar para comenzar.");
-        g.DrawString(text.c_str(), -1, &status, PointF(64.0f, 536.0f), g_success ? &accent : &muted);
+        g.DrawString(text.c_str(), -1, &status, PointF(76.0f, 516.0f), g_success ? &accent : &muted);
     }
     EndPaint(window, &ps);
 }
@@ -283,9 +352,9 @@ void Layout(HWND window) {
     RECT client{};
     GetClientRect(window, &client);
     int width = client.right;
-    if (g_progress) MoveWindow(g_progress, 64, 566, width - 128, 18, TRUE);
-    if (g_install) MoveWindow(g_install, width - 330, 610, 190, 36, TRUE);
-    if (g_cancel) MoveWindow(g_cancel, width - 130, 610, 100, 36, TRUE);
+    if (g_progress) MoveWindow(g_progress, 76, 548, width - 152, 18, TRUE);
+    if (g_install) MoveWindow(g_install, width - 330, 596, 190, 36, TRUE);
+    if (g_cancel) MoveWindow(g_cancel, width - 130, 596, 100, 36, TRUE);
 }
 
 LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
@@ -301,20 +370,32 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 0, 0, 0, 0, window, (HMENU)2, g_instance, nullptr);
         SendMessageW(g_progress, PBM_SETRANGE, 0, MAKELPARAM(0, 100));
         SendMessageW(g_progress, PBM_SETPOS, 0, 0);
+        SendMessageW(g_progress, PBM_SETBKCOLOR, 0, RGB(226, 242, 248));
+        SendMessageW(g_progress, PBM_SETBARCOLOR, 0, RGB(150, 214, 190));
         Layout(window);
         return 0;
     case WM_SIZE:
         Layout(window);
         return 0;
+    case WM_ERASEBKGND:
+        return 1;
     case WM_PAINT:
         Paint(window);
         return 0;
     case WM_COMMAND:
         if (LOWORD(wParam) == 1 && !g_running) {
+            std::wstring server = g_payload + L"\\bin\\server.exe";
+            if (GetFileAttributesW(server.c_str()) == INVALID_FILE_ATTRIBUTES) {
+                std::wstring msg = L"No se encuentra el payload de RSS2 en:\n\n" + g_payload +
+                    L"\n\nComprueba que la carpeta contiene bin, pgsql, ai y database.";
+                MessageBoxW(window, msg.c_str(), L"RSS2", MB_OK | MB_ICONERROR);
+                return 0;
+            }
             EnableWindow(g_install, FALSE);
             EnableWindow(g_cancel, FALSE);
             for (int i = 0; i < kSteps; ++i) g_done[i] = false;
             g_success = false;
+            g_lastError.clear();
             g_current = 0;
             g_percent = 0;
             g_running = true;
@@ -323,8 +404,10 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             std::thread(InstallThread, window).detach();
         } else if (LOWORD(wParam) == 2) {
             if (g_running) {
-                if (MessageBoxW(window, L"La instalación está en curso. ¿Cancelar?", L"RSS2",
-                        MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                if (MessageBoxW(window, L"La instalación está en curso. ¿Detenerla?",
+                        L"RSS2", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    HANDLE child = g_child.load();
+                    if (child) TerminateProcess(child, 1);
                     DestroyWindow(window);
                 }
             } else {
@@ -362,9 +445,13 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             SetWindowTextW(g_install, L"Cerrar");
             SetWindowLongPtrW(g_install, GWLP_ID, 3);
         } else {
-            MessageBoxW(window,
-                L"La instalación no se pudo completar. Revisa C:\\ProgramData\\RSS2\\logs.",
-                L"RSS2", MB_OK | MB_ICONERROR);
+            std::wstring detail = g_lastError.empty()
+                ? L"El motor de instalación terminó con un error."
+                : g_lastError;
+            std::wstring msg = L"La instalación no se pudo completar.\n\n" + detail +
+                L"\n\nEl registro completo está en:\n" + g_exeDir + L"\\setup.log";
+            MessageBoxW(window, msg.c_str(), L"RSS2", MB_OK | MB_ICONERROR);
+            SetWindowTextW(g_install, L"Reintentar");
         }
         InvalidateRect(window, nullptr, TRUE);
         return 0;
@@ -422,7 +509,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     HWND window = CreateWindowExW(0, kClassName, L"Instalación de RSS2",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
-        CW_USEDEFAULT, CW_USEDEFAULT, 900, 700, nullptr, nullptr, instance, nullptr);
+        CW_USEDEFAULT, CW_USEDEFAULT, 900, 760, nullptr, nullptr, instance, nullptr);
     if (!window) return 1;
     ShowWindow(window, show);
     UpdateWindow(window);

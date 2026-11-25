@@ -458,7 +458,10 @@ func cmdInstall(args []string) error {
 	}
 	fmt.Println("copiando payload a", dst)
 	if err := copyTree(*payload, dst); err != nil {
-		return err
+		return fmt.Errorf("copiando la aplicación: %w", err)
+	}
+	if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
+		return fmt.Errorf("la copia quedó incompleta (falta bin\\server.exe en %s): %w", dst, err)
 	}
 	current := filepath.Join(*appDir, "current")
 	if _, err := os.Lstat(current); err == nil {

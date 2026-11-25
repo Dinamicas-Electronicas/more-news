@@ -21,7 +21,6 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -514,37 +513,48 @@ func cmdVerify(args []string) error {
 
 // --- stage versionado -------------------------------------------------------
 
+// copyTree copia un árbol de directorios. No usa filepath.Walk porque en
+// Windows trata la raíz de un junction como un symlink y no desciende en él
+// (el payload puede llegar como junction junto al instalador). os.Stat y
+// os.ReadDir sí siguen el enlace.
 func copyTree(src, dst string) error {
-	return filepath.Walk(src, func(path string, info os.FileInfo, err error) error {
+	info, err := os.Stat(src)
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return copyFile(src, dst)
+	}
+	if err := os.MkdirAll(dst, 0o755); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(src)
+	if err != nil {
+		return fmt.Errorf("leer %s: %w", src, err)
+	}
+	for _, entry := range entries {
+		from := filepath.Join(src, entry.Name())
+		to := filepath.Join(dst, entry.Name())
+		fi, err := os.Stat(from)
 		if err != nil {
-			return err
+			continue
 		}
-		rel, err := filepath.Rel(src, path)
-		if err != nil {
-			return err
+		if fi.IsDir() {
+			// No seguir enlaces dentro del payload: evita bucles y copias
+			// fuera del árbol.
+			if entry.Type()&os.ModeSymlink != 0 {
+				continue
+			}
+			if err := copyTree(from, to); err != nil {
+				return err
+			}
+			continue
 		}
-		target := filepath.Join(dst, rel)
-		if info.IsDir() {
-			return os.MkdirAll(target, 0o755)
+		if err := copyFile(from, to); err != nil {
+			return fmt.Errorf("copiar %s: %w", from, err)
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return nil
-		}
-		in, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		out, err := os.Create(target)
-		if err != nil {
-			return err
-		}
-		if _, err := io.Copy(out, in); err != nil {
-			out.Close()
-			return err
-		}
-		return out.Close()
-	})
+	}
+	return nil
 }
 
 // --- desinstalación ---------------------------------------------------------
