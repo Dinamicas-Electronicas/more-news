@@ -7,6 +7,7 @@ package main
 
 import (
 	"archive/zip"
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -62,7 +63,13 @@ func fetchManifest(source string) (componentManifest, error) {
 	if resp.StatusCode != http.StatusOK {
 		return m, fmt.Errorf("manifiesto %s: HTTP %d", url, resp.StatusCode)
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&m); err != nil {
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return m, err
+	}
+	// PowerShell puede añadir BOM al escribir el manifiesto.
+	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
+	if err := json.Unmarshal(data, &m); err != nil {
 		return m, err
 	}
 	if len(m.Components) == 0 {
