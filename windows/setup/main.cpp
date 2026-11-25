@@ -94,6 +94,8 @@ ULONG_PTR g_gdiplus = 0;
 Image* g_logo = nullptr;
 std::wstring g_exeDir;
 std::wstring g_payload;
+std::wstring g_toolsDir;
+std::wstring g_ctlPath;
 std::wstring g_appDir = L"C:\\Program Files\\RSS2";
 std::wstring g_dataDir = L"C:\\ProgramData\\RSS2";
 std::atomic<bool> g_running{false};
@@ -147,6 +149,25 @@ std::wstring ExeDirectory() {
     GetModuleFileNameW(nullptr, path, MAX_PATH);
     PathRemoveFileSpecW(path);
     return path;
+}
+
+// Extrae un recurso RCDATA (motor rss2ctl y logo) para que el instalador sea
+// un único ejecutable sin ficheros auxiliares.
+bool ExtractResource(HINSTANCE instance, int id, const std::wstring& path) {
+    HRSRC resource = FindResourceW(instance, MAKEINTRESOURCEW(id), RT_RCDATA);
+    if (!resource) return false;
+    const DWORD size = SizeofResource(instance, resource);
+    HGLOBAL loaded = LoadResource(instance, resource);
+    if (!loaded) return false;
+    const void* data = LockResource(loaded);
+    if (!data || size == 0) return false;
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr,
+        CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    DWORD written = 0;
+    const BOOL ok = WriteFile(file, data, size, &written, nullptr);
+    CloseHandle(file);
+    return ok && written == size;
 }
 
 void CreateShortcut(const std::wstring& linkPath) {
@@ -227,11 +248,11 @@ std::wstring BuildCommand() {
     if (g_uninstall) {
         std::wstring ctl = g_appDir + L"\\current\\bin\\rss2ctl.exe";
         if (GetFileAttributesW(ctl.c_str()) == INVALID_FILE_ATTRIBUTES) {
-            ctl = g_exeDir + L"\\rss2ctl.exe";
+            ctl = g_ctlPath;
         }
         return L"\"" + ctl + L"\" uninstall --app-dir \"" + g_appDir + L"\" --progress-json";
     }
-    std::wstring ctl = g_exeDir + L"\\rss2ctl.exe";
+    std::wstring ctl = g_ctlPath;
     if (!g_online.empty()) {
         return L"\"" + ctl + L"\" install --online \"" + g_online +
                L"\" --version \"1.0.0\" --fresh --app-dir \"" + g_appDir +
@@ -699,6 +720,21 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
                 }
             }
         }
+        if (!g_toolsDir.empty()) {
+            // El logo sigue abierto por GDI+ hasta que el proceso termina:
+            // se borra desde un cmd oculto unos segundos después.
+            std::wstring cmd = L"cmd.exe /c ping -n 3 127.0.0.1 >nul & rmdir /s /q \"" + g_toolsDir + L"\"";
+            STARTUPINFOW si{};
+            si.cb = sizeof(si);
+            si.dwFlags = STARTF_USESHOWWINDOW;
+            si.wShowWindow = SW_HIDE;
+            PROCESS_INFORMATION pi{};
+            if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE,
+                    CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+                CloseHandle(pi.hThread);
+                CloseHandle(pi.hProcess);
+            }
+        }
         PostQuitMessage(0);
         return 0;
     }
@@ -716,6 +752,17 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
 
     g_exeDir = ExeDirectory();
     g_payload = g_exeDir + L"\\payload";
+
+    // Instalador de un solo fichero: extrae el motor y el logo embebidos.
+    wchar_t tempPath[MAX_PATH]{};
+    GetTempPathW(MAX_PATH, tempPath);
+    g_toolsDir = std::wstring(tempPath) + L"rss2-setup-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_toolsDir.c_str(), nullptr);
+    const std::wstring embeddedCtl = g_toolsDir + L"\\rss2ctl.exe";
+    const std::wstring embeddedLogo = g_toolsDir + L"\\rss2-logo.png";
+    const bool haveCtl = ExtractResource(instance, 2, embeddedCtl);
+    const bool haveLogo = ExtractResource(instance, 3, embeddedLogo);
+    g_ctlPath = haveCtl ? embeddedCtl : g_exeDir + L"\\rss2ctl.exe";
 
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -770,7 +817,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         }
     }
 
-    std::wstring logoPath = g_exeDir + L"\\rss2-logo.png";
+    std::wstring logoPath = haveLogo ? embeddedLogo : g_exeDir + L"\\rss2-logo.png";
     g_logo = Image::FromFile(logoPath.c_str());
     if (!g_logo || g_logo->GetLastStatus() != Ok) {
         delete g_logo;
