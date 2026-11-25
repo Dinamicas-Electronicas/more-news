@@ -1,8 +1,13 @@
 # Instalador nativo (F3)
 
 `rss2-setup.exe` es la ventana de instalación: logo centrado, fondo en capas
-azul/verde pastel, bienvenida, lista de los 8 pasos y barra de progreso. No usa
-PowerShell: ejecuta `rss2ctl.exe install --progress-json` en un proceso hijo.
+azul/verde pastel, bienvenida, lista de los 8 pasos y una tarjeta que explica
+qué está haciendo cada paso, con los mensajes del motor en vivo y la barra de
+progreso. No usa PowerShell: ejecuta `rss2ctl.exe install --progress-json` en un
+proceso hijo.
+
+El icono, la versión y el manifiesto `requireAdministrator` se incrustan desde
+`setup.rc` + `setup.manifest`; sin ese recurso el ejecutable no pide UAC.
 
 ## Compilar
 
