@@ -408,17 +408,20 @@ func cmdInstall(args []string) error {
 	fresh := fs.Bool("fresh", false, "borrar datos y base existentes")
 	skipSeed := fs.Bool("skip-seed", false, "no sembrar feeds")
 	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON por stdout")
+	online := fs.String("online", "", "URL base o manifiesto para descargar los componentes")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *payload == "" {
-		return fmt.Errorf("falta --payload")
+	if *online == "" && *payload == "" {
+		return fmt.Errorf("falta --payload o --online")
 	}
 	if !isAdmin() {
 		return fmt.Errorf("se requiere administrador")
 	}
-	if _, err := os.Stat(filepath.Join(*payload, "bin", "server.exe")); err != nil {
-		return fmt.Errorf("payload inválido: %w", err)
+	if *online == "" {
+		if _, err := os.Stat(filepath.Join(*payload, "bin", "server.exe")); err != nil {
+			return fmt.Errorf("payload inválido: %w", err)
+		}
 	}
 	opt := installOptions{Payload: *payload, Version: *version, AppDir: *appDir, DataDir: *dataDir, Fresh: *fresh, SkipSeed: *skipSeed, ProgressJSON: *progressJSON}
 	opt.report(1, "running", "Comprobando requisitos")
@@ -459,19 +462,26 @@ func cmdInstall(args []string) error {
 	if err := os.MkdirAll(versions, 0o755); err != nil {
 		return err
 	}
-	fmt.Println("copiando aplicación a", dst)
-	started := time.Now()
-	if err := copyTreeProgress(*payload, dst, func(done, total int64) {
-		doneMB := float64(done) / (1024 * 1024)
-		totalMB := float64(total) / (1024 * 1024)
-		pct := 0
-		if total > 0 {
-			pct = int(done * 100 / total)
+	if *online != "" {
+		fmt.Println("descargando componentes desde", *online)
+		if err := fetchComponents(opt, *online, dst); err != nil {
+			return fmt.Errorf("descargando componentes: %w", err)
 		}
-		fmt.Printf("copiando aplicación: %.0f MB de %.0f MB (%d%%, %s)\n",
-			doneMB, totalMB, pct, time.Since(started).Round(time.Second))
-	}); err != nil {
-		return fmt.Errorf("copiando la aplicación: %w", err)
+	} else {
+		fmt.Println("copiando aplicación a", dst)
+		started := time.Now()
+		if err := copyTreeProgress(*payload, dst, func(done, total int64) {
+			doneMB := float64(done) / (1024 * 1024)
+			totalMB := float64(total) / (1024 * 1024)
+			pct := 0
+			if total > 0 {
+				pct = int(done * 100 / total)
+			}
+			fmt.Printf("copiando aplicación: %.0f MB de %.0f MB (%d%%, %s)\n",
+				doneMB, totalMB, pct, time.Since(started).Round(time.Second))
+		}); err != nil {
+			return fmt.Errorf("copiando la aplicación: %w", err)
+		}
 	}
 	if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
 		return fmt.Errorf("la copia quedó incompleta (falta bin\\server.exe en %s): %w", dst, err)

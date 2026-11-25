@@ -89,6 +89,17 @@ servicios, configuración de workers y GPU.
   contenido en `#root`; entonces se oculta la pantalla de carga.
 - `--profile DIR` permite aislar el perfil de WebView2 en pruebas.
 
+### Distribución online (2026-11-25)
+
+- Componentes publicados en Cloudflare R2 (bucket `rss2`, jurisdicción EU) y
+  servidos por `https://dl.dinamicaselectronicas.com/1.0.0`.
+- `rss2ctl install --online URL` descarga el manifiesto, baja los ZIP con
+  reanudación, verifica SHA-256, los extrae en `versions\<v>` y sigue con la
+  instalación normal. El instalador sin `payload` usa esa URL por defecto.
+- Manifiesto y componentes se piden con `?ts=`/`?v=<sha>` para evitar que
+  Cloudflare sirva una versión vieja desde caché.
+- La caché de descarga (`ProgramData\RSS2\cache`) se elimina tras extraer.
+
 ## 2. Problemas observados (línea base)
 
 | Evidencia | Problema |

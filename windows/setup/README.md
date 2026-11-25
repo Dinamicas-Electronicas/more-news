@@ -50,6 +50,19 @@ junction `current`. No hay scripts ni pasos manuales.
 
 Parámetros opcionales: `--payload DIR`, `--app-dir DIR`, `--data-dir DIR`.
 
+## Instalación online
+
+Si no hay carpeta `payload` junto al ejecutable, el instalador usa por defecto
+`https://dl.dinamicaselectronicas.com/1.0.0`:
+
+- descarga `payload-manifest.json`,
+- baja cada ZIP con reanudación y verifica su SHA-256,
+- los extrae y continúa con la instalación normal.
+
+Se puede cambiar la base con `--online URL` (o el manifiesto completo si la URL
+termina en `.json`). Los componentes se piden con `?v=<sha>` y el manifiesto con
+`?ts=<epoch>` para que Cloudflare no sirva una versión antigua de caché.
+
 Al terminar crea accesos directos (menú Inicio y escritorio) y la entrada de
 desinstalación `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`.
 

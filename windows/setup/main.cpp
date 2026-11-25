@@ -37,7 +37,7 @@ constexpr UINT WM_APP_LINE = WM_APP + 12;
 
 const wchar_t* kStepLabels[kSteps] = {
     L"Comprobar requisitos",
-    L"Copiar la aplicación",
+    L"Preparar la aplicación",
     L"Generar configuración",
     L"Inicializar PostgreSQL",
     L"Base de datos y feeds",
@@ -50,7 +50,7 @@ const wchar_t* kStepLabels[kSteps] = {
 // se ejecuta la instalación.
 const wchar_t* kStepDetails[kSteps] = {
     L"Comprueba permisos de administrador, espacio en disco y que el paquete de instalación esté completo.",
-    L"Copia la aplicación, PostgreSQL, los modelos de IA y la interfaz a Program Files. Puede tardar varios minutos.",
+    L"Descarga los componentes desde el servidor, verifica su SHA-256 y los prepara en Program Files. Puede tardar varios minutos.",
     L"Genera contraseñas seguras y el archivo de configuración que usarán la API y los servicios.",
     L"Crea el clúster de PostgreSQL y arranca el servidor de base de datos en el puerto interno.",
     L"Crea las tablas del esquema y siembra países, idiomas, categorías, topics y los feeds iniciales.",
@@ -105,6 +105,8 @@ bool g_success = false;
 bool g_failed = false;
 bool g_auto = false;
 bool g_uninstall = false;
+std::wstring g_online;
+constexpr wchar_t kDefaultOnline[] = L"https://dl.dinamicaselectronicas.com/1.0.0";
 const wchar_t** g_stepLabels = kStepLabels;
 const wchar_t** g_stepDetails = kStepDetails;
 int g_stepCount = kSteps;
@@ -230,6 +232,11 @@ std::wstring BuildCommand() {
         return L"\"" + ctl + L"\" uninstall --app-dir \"" + g_appDir + L"\" --progress-json";
     }
     std::wstring ctl = g_exeDir + L"\\rss2ctl.exe";
+    if (!g_online.empty()) {
+        return L"\"" + ctl + L"\" install --online \"" + g_online +
+               L"\" --version \"1.0.0\" --fresh --app-dir \"" + g_appDir +
+               L"\" --data-dir \"" + g_dataDir + L"\" --progress-json";
+    }
     return L"\"" + ctl + L"\" install --payload \"" + g_payload +
            L"\" --version \"1.0.0\" --fresh --app-dir \"" + g_appDir +
            L"\" --data-dir \"" + g_dataDir + L"\" --progress-json";
@@ -578,7 +585,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
         return 0;
     case WM_COMMAND:
         if (LOWORD(wParam) == 1 && !g_running) {
-            if (!g_uninstall) {
+            if (!g_uninstall && g_online.empty()) {
                 std::wstring server = g_payload + L"\\bin\\server.exe";
                 if (GetFileAttributesW(server.c_str()) == INVALID_FILE_ATTRIBUTES) {
                     std::wstring msg = L"No se encuentra el payload de RSS2 en:\n\n" + g_payload +
@@ -720,6 +727,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
             else if (arg == L"--data-dir" && i + 1 < argc) g_dataDir = argv[++i];
             else if (arg == L"--auto") g_auto = true;
             else if (arg == L"--uninstall") g_uninstall = true;
+            else if (arg == L"--online" && i + 1 < argc) g_online = argv[++i];
         }
         LocalFree(argv);
     }
@@ -752,6 +760,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
                     return 0;
                 }
             }
+        }
+    }
+
+    if (!g_uninstall && g_online.empty()) {
+        std::wstring server = g_payload + L"\\bin\\server.exe";
+        if (GetFileAttributesW(server.c_str()) == INVALID_FILE_ATTRIBUTES) {
+            g_online = kDefaultOnline;
         }
     }
 
