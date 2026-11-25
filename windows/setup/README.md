@@ -64,3 +64,14 @@ instalación, se copia a `%TEMP%` para poder borrarse a sí mismo.
 Los eventos del motor y los errores se guardan en `setup.log`, junto al
 instalador. Si falla, la ventana muestra la última línea de error y la ruta del
 registro.
+
+## Estado (2026-11-25)
+
+- Instalación real verificada: 12 servicios, `/health`, `app.schema` 1.0.0,
+  accesos directos y registro de desinstalación.
+- El ejecutable pide UAC (`requireAdministrator`) y necesita credenciales de
+  administrador; una sesión estándar no puede elevarse sola.
+- `dist\windows\setup` es salida de build y no se versiona. En git están
+  `main.cpp`, `build.ps1`, `setup.rc`, `setup.manifest` y este README.
+- El instalador online empaquetado (`RSS2-Setup-Online-*.exe`) es anterior a
+  F2/F3: hay que regenerarlo con `windows\build-online.ps1`.

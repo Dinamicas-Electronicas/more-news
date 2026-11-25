@@ -68,6 +68,11 @@ Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
 .\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
 ```
 
+> Nota (2026-11-25): el Setup online de `dist\windows` es anterior al layout
+> versionado (`versions\<v>` + junction `current`) y al motor `rss2ctl`;
+> regenéralo con `windows\build-online.ps1` antes de publicar. `dist\` no se
+> versiona: es salida de build.
+
 Salidas: `dist\windows\RSS2-Setup-<versión>.exe` (escritorio),
 `dist\windows\RSS2-Setup-Core-<versión>.exe` (núcleo interno) y
 `dist\windows\RSS2-Setup-Online-<versión>.exe` + `components\*.zip`.

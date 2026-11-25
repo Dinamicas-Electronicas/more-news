@@ -4,6 +4,21 @@
 descarga los componentes con manifiesto y SHA-256; quedan TTS (F4) y la matriz
 completa de pruebas (F5).
 
+### Nota de estado (2026-11-25)
+
+- El **instalador nativo** `windows/setup` (F3) está verificado: pide UAC con
+  manifiesto propio, reinstala desde cero con `rss2ctl install --fresh` y
+  muestra el paso a paso con una tarjeta explicativa. Ver
+  `windows/setup/README.md`.
+- El artefacto **online** descrito en §8.4 es del 2026-11-24 y es anterior al
+  layout versionado (`versions\<v>` + junction `current`) y al motor
+  `rss2ctl`; hay que regenerarlo con `windows\build-online.ps1` antes de
+  publicarlo. Los SHA-256 de §8.2 cambian al reempaquetar.
+- `dist\` no se versiona (`.gitignore`): los `.exe` y `components\*.zip` son
+  salida de build. En git están las fuentes y los scripts que los generan.
+- El instalador necesita credenciales de administrador; una sesión estándar
+  (token medio) no puede elevarse sin que el usuario acepte el UAC.
+
 ## 1. Objetivo
 
 Que `RSS2-Setup-<versión>.exe` deje una instalación **completa y autónoma**:
