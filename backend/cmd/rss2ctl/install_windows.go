@@ -486,6 +486,7 @@ func cmdInstall(args []string) error {
 	if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
 		return fmt.Errorf("la copia quedó incompleta (falta bin\\server.exe en %s): %w", dst, err)
 	}
+	runPythonSelfTest(filepath.Join(dst, "ai", "python.exe"))
 	current := filepath.Join(*appDir, "current")
 	if _, err := os.Lstat(current); err == nil {
 		_ = os.Remove(current)
@@ -551,7 +552,7 @@ func cmdInstall(args []string) error {
 		}
 	}
 	flags := "'sql_related', 'sql_cooccurrences'"
-	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "models", "nllb-ct2", "model.bin")); err == nil {
+	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "python.exe")); err == nil {
 		flags = "'sql_translation_scheduler', 'sql_related', 'sql_cooccurrences'"
 	}
 	_ = runEnv(envPG, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
