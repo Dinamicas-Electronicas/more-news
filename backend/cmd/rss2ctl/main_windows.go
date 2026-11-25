@@ -30,6 +30,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -37,6 +38,14 @@ import (
 )
 
 const defaultAppDir = `C:\Program Files\RSS2`
+
+// hiddenCmd evita que los procesos de consola (cmd, reg, sc, psql, WinSW)
+// abran una ventana que parpadee sobre la UI.
+func hiddenCmd(name string, args ...string) *exec.Cmd {
+	cmd := exec.Command(name, args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	return cmd
+}
 
 var serviceNames = []string{
 	"RSS2Postgres", "RSS2Server", "RSS2Ingestor", "RSS2Scraper", "RSS2Discovery",
@@ -397,7 +406,7 @@ func readDBConfig(envFile string) (user, pass, host, port, db string, err error)
 func runPSQL(pgBin, user, pass, host, port, db string, args ...string) error {
 	psql := filepath.Join(pgBin, "psql.exe")
 	base := []string{"-h", host, "-p", port, "-U", user, "-d", db, "-v", "ON_ERROR_STOP=1", "-q"}
-	cmd := exec.Command(psql, append(base, args...)...)
+	cmd := hiddenCmd(psql, append(base, args...)...)
 	cmd.Env = append(os.Environ(), "PGPASSWORD="+pass, "PGCLIENTENCODING=UTF8")
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -445,11 +454,11 @@ func cmdDB(args []string) error {
 		if !*yes {
 			return fmt.Errorf("db reset borra la base %s; repite con --yes", db)
 		}
-		drop := exec.Command(filepath.Join(*pgBin, "dropdb.exe"), "-h", host, "-p", port, "-U", user, "--if-exists", db)
+		drop := hiddenCmd(filepath.Join(*pgBin, "dropdb.exe"), "-h", host, "-p", port, "-U", user, "--if-exists", db)
 		drop.Env = append(os.Environ(), "PGPASSWORD="+pass)
 		drop.Stderr = os.Stderr
 		_ = drop.Run()
-		create := exec.Command(filepath.Join(*pgBin, "createdb.exe"), "-h", host, "-p", port, "-U", user, db)
+		create := hiddenCmd(filepath.Join(*pgBin, "createdb.exe"), "-h", host, "-p", port, "-U", user, db)
 		create.Env = append(os.Environ(), "PGPASSWORD="+pass)
 		create.Stdout, create.Stderr = os.Stdout, os.Stderr
 		if err := create.Run(); err != nil {
@@ -489,7 +498,7 @@ func cmdVerify(args []string) error {
 	user, pass, host, port, db, dbErr := readDBConfig(*envFile)
 	schemaVersion := ""
 	if dbErr == nil {
-		psql := exec.Command(filepath.Join(currentDir(*appDir), "pgsql", "bin", "psql.exe"),
+		psql := hiddenCmd(filepath.Join(currentDir(*appDir), "pgsql", "bin", "psql.exe"),
 			"-h", host, "-p", port, "-U", user, "-d", db, "-tA", "-c",
 			"SELECT version FROM app.schema WHERE id")
 		psql.Env = append(os.Environ(), "PGPASSWORD="+pass)
@@ -641,11 +650,25 @@ func cmdUninstall(args []string) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
 	keepData := fs.Bool("keep-data", false, "conservar C:\\ProgramData\\RSS2")
+	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	if !isAdmin() {
 		return fmt.Errorf("se requiere administrador")
+	}
+	report := func(step int, state, message string) {
+		if !*progressJSON {
+			return
+		}
+		percent := step * 20
+		if state == "running" {
+			percent = (step - 1) * 20
+		}
+		b, _ := json.Marshal(map[string]any{
+			"step": step, "state": state, "message": message, "percent": percent,
+		})
+		fmt.Println(string(b))
 	}
 	// Si el desinstalador vive dentro de --app-dir no puede borrar su propio
 	// ejecutable: se copia a %TEMP% y se relanza desde allí.
@@ -660,7 +683,10 @@ func cmdUninstall(args []string) error {
 		if *keepData {
 			childArgs = append(childArgs, "--keep-data")
 		}
-		cmd := exec.Command(temp, childArgs...)
+		if *progressJSON {
+			childArgs = append(childArgs, "--progress-json")
+		}
+		cmd := hiddenCmd(temp, childArgs...)
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		if err := cmd.Start(); err != nil {
 			return err
@@ -668,9 +694,28 @@ func cmdUninstall(args []string) error {
 		fmt.Println("Desinstalación iniciada desde", temp)
 		return nil
 	}
+
+	// 12 servicios + 4 partes, en el mismo orden que la ventana.
+	uninstallServices := []string{
+		"RSS2Server", "RSS2Ingestor", "RSS2Postgres", "RSS2Scraper",
+		"RSS2Discovery", "RSS2Topics", "RSS2Wiki", "RSS2EventClustering",
+		"RSS2Langdetect", "RSS2NER", "RSS2Embeddings", "RSS2Translator",
+	}
+	// Pausa breve para que se vea la lista completa antes de empezar.
+	time.Sleep(800 * time.Millisecond)
+	for i, n := range uninstallServices {
+		report(i+1, "running", "Deteniendo "+n)
+		fmt.Println("eliminando servicio", n)
+		if serviceState(n) != "not_installed" {
+			deleteService(n)
+		}
+		report(i+1, "done", "Eliminado "+n)
+	}
+
+	report(13, "running", "Eliminando la aplicación")
+	// Servicios extra (p. ej. TTS de una instalación anterior).
 	for _, n := range serviceNames {
 		if serviceState(n) != "not_installed" {
-			fmt.Println("eliminando servicio", n)
 			deleteService(n)
 		}
 	}
@@ -678,15 +723,28 @@ func cmdUninstall(args []string) error {
 	current := filepath.Join(*appDir, "current")
 	if _, err := os.Lstat(current); err == nil {
 		_ = os.Remove(current)
-		_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
 	}
-	_ = os.Remove(current)
-	_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+	_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", *appDir).Run()
+	report(13, "done", "Aplicación eliminada")
+
 	data := filepath.Join(os.Getenv("ProgramData"), "RSS2")
-	cleanupArtifacts(*appDir, data, *keepData)
 	if !*keepData {
-		fmt.Println("datos eliminados:", data)
+		report(14, "running", "Eliminando los datos y la base de datos")
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
+		report(14, "done", "Datos eliminados")
+	} else {
+		report(14, "done", "Datos conservados")
 	}
+
+	report(15, "running", "Quitando los accesos directos")
+	removeShortcuts()
+	report(15, "done", "Accesos directos eliminados")
+
+	report(16, "running", "Quitando el registro de Windows")
+	removeUninstallRegistry()
+	report(16, "done", "Registro eliminado")
+
 	fmt.Println("Desinstalación completada")
 	return nil
 }
@@ -718,10 +776,10 @@ func cmdStage(args []string) error {
 	if _, err := os.Lstat(current); err == nil {
 		_ = os.Remove(current)
 		if _, err := os.Lstat(current); err == nil {
-			_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+			_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
 		}
 	}
-	if out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
+	if out, err := hiddenCmd("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("mklink: %v: %s", err, out)
 	}
 	fmt.Printf("Versión %s preparada en %s\ncurrent -> %s\n", *version, dst, dst)

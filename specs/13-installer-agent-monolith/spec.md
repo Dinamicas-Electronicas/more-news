@@ -59,20 +59,35 @@ servicios, configuración de workers y GPU.
 
 ### F3 ventana nativa (2026-11-25)
 
-- `windows/setup/main.cpp`: ventana Win32/GDI+ de 900×830 con fondo pastel en
-  capas, logo centrado a 200 px, bienvenida, los 8 pasos con estado, tarjeta
-  explicativa del paso actual y barra de progreso.
+- `windows/setup/main.cpp`: ventana Win32/GDI+ de 900×724 con fondo pastel en
+  capas, logo centrado a 180 px, bienvenida, los 8 pasos con estado, tarjeta
+  explicativa del paso actual y barra de progreso. Doble búfer y
+  `WS_CLIPCHILDREN`: sin parpadeos al cambiar de estado.
 - `windows/setup/setup.rc` + `setup.manifest` incrustan icono, versión y
   `requireAdministrator`: sin el `.rc` el ejecutable no pedía UAC.
 - Ejecuta `rss2ctl.exe install --progress-json` en un proceso hijo, lee los
-  eventos JSON y muestra los mensajes del motor dosificados (650 ms) para que
-  se pueda leer qué hace en cada momento.
-- `install --fresh` reinstala desde cero (app, datos, accesos y registro);
-  `uninstall` elimina todo. La UI crea accesos y entrada de desinstalación.
-- `--auto` inicia la instalación sin pulsar Instalar.
+  eventos JSON y muestra los mensajes del motor dosificados (650 ms) con
+  tildes correctas.
+- **Un solo ejecutable**: al abrirlo pide UAC y arranca la instalación sin
+  pulsar nada; `install --fresh` elimina servicios, app, datos, accesos y
+  registro, y reinstala todo.
+- **Desinstalador integrado**: `uninstall.exe` con el mismo manifiesto se
+  registra en `UninstallString`; se lanza desde Configuración → Aplicaciones.
+  Enumera 12 servicios + aplicación, datos, accesos y registro, y los marca en
+  verde uno a uno.
 - Instalación real verificada (2026-11-25): 12 servicios, `/health`,
   `app.schema` 1.0.0, accesos y registro. `verify` y `db` usan `current\pgsql`.
 - Corregido: el botón Cerrar quedaba deshabilitado al completar.
+
+### Arranque de la app de escritorio (2026-11-25)
+
+- `windows/desktop/main.cpp` muestra una pantalla de carga nativa (GDI)
+  mientras arranca WebView2: 4 pasos con checks, tiempo transcurrido y barra
+  que avanza. Sustituye la ventana en blanco de ~30 s.
+- Reintenta el servicio local hasta 120 s en vez de fallar al instante.
+- La app permanece oculta (`put_IsVisible(FALSE)`) hasta que la SPA tiene
+  contenido en `#root`; entonces se oculta la pantalla de carga.
+- `--profile DIR` permite aislar el perfil de WebView2 en pruebas.
 
 ## 2. Problemas observados (línea base)
 

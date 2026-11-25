@@ -102,7 +102,7 @@ try {
     try {
         & cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /DUNICODE /D_UNICODE "/I$include" `
             (Join-Path $PSScriptRoot 'main.cpp') $res $loader /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
-            user32.lib ole32.lib shell32.lib advapi32.lib version.lib shlwapi.lib winhttp.lib uuid.lib
+            user32.lib gdi32.lib ole32.lib shell32.lib advapi32.lib version.lib shlwapi.lib winhttp.lib uuid.lib
         if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar RSS2.exe.' }
     } finally {
         Pop-Location

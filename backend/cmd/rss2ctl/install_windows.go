@@ -15,7 +15,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -90,14 +89,14 @@ func xmlEscape(s string) string {
 }
 
 func run(name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+	cmd := hiddenCmd(name, args...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	return cmd.Run()
 }
 
 func runEnv(env []string, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
+	cmd := hiddenCmd(name, args...)
 	cmd.Env = append(os.Environ(), env...)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
@@ -143,7 +142,7 @@ func sha256Hex(b []byte) string {
 }
 
 func psqlOutput(pgBin, pass, db, sql string) string {
-	cmd := exec.Command(filepath.Join(pgBin, "psql.exe"),
+	cmd := hiddenCmd(filepath.Join(pgBin, "psql.exe"),
 		"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", db, "-tAc", sql)
 	cmd.Env = append(os.Environ(), "PGPASSWORD="+pass, "PGCLIENTENCODING=UTF8")
 	out, err := cmd.Output()
@@ -192,7 +191,7 @@ ON CONFLICT (url) DO NOTHING`
 func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool) error {
 	data := filepath.Join(opt.DataDir, "pgdata")
 	if fresh {
-		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
 	}
 	// Un servicio previo impide registrar el nuevo.
 	deleteService("RSS2Postgres")
@@ -334,13 +333,13 @@ func installService(opt installOptions, current, winsw, logs string, env map[str
 	deleteService(s.ID)
 	time.Sleep(500 * time.Millisecond)
 	if err := run(svcExe, "install"); err != nil {
-		_ = exec.Command("sc.exe", "delete", s.ID).Run()
+		_ = hiddenCmd("sc.exe", "delete", s.ID).Run()
 		time.Sleep(2 * time.Second)
 		if err := run(svcExe, "install"); err != nil {
 			return fmt.Errorf("WinSW install %s: %w", s.ID, err)
 		}
 	}
-	_ = exec.Command("sc.exe", "config", s.ID, "obj=", `NT AUTHORITY\NetworkService`).Run()
+	_ = hiddenCmd("sc.exe", "config", s.ID, "obj=", `NT AUTHORITY\NetworkService`).Run()
 	if _, err := actService(s.ID, "start"); err != nil {
 		return fmt.Errorf("arrancar %s: %w", s.ID, err)
 	}
@@ -372,7 +371,7 @@ func removeUninstallRegistry() {
 		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}_is1`,
 	}
 	for _, key := range keys {
-		_ = exec.Command("reg.exe", "delete", key, "/f").Run()
+		_ = hiddenCmd("reg.exe", "delete", key, "/f").Run()
 	}
 }
 
@@ -394,9 +393,9 @@ func removeShortcuts() {
 func cleanupArtifacts(appDir, dataDir string, keepData bool) {
 	removeUninstallRegistry()
 	removeShortcuts()
-	_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", appDir).Run()
+	_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", appDir).Run()
 	if !keepData {
-		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", dataDir).Run()
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", dataDir).Run()
 	}
 }
 
@@ -443,7 +442,7 @@ func cmdInstall(args []string) error {
 		}
 		fmt.Println("limpiando instalación anterior completa")
 		cleanupArtifacts(*appDir, *dataDir, false)
-		fmt.Println("instalacion anterior eliminada (app, datos, accesos y registro)")
+		fmt.Println("instalación anterior eliminada (app, datos, accesos y registro)")
 	}
 	if err := os.MkdirAll(filepath.Join(*dataDir, "logs"), 0o755); err != nil {
 		return err
@@ -460,7 +459,7 @@ func cmdInstall(args []string) error {
 	if err := os.MkdirAll(versions, 0o755); err != nil {
 		return err
 	}
-	fmt.Println("copiando payload a", dst)
+	fmt.Println("copiando aplicación a", dst)
 	started := time.Now()
 	if err := copyTreeProgress(*payload, dst, func(done, total int64) {
 		doneMB := float64(done) / (1024 * 1024)
@@ -469,7 +468,7 @@ func cmdInstall(args []string) error {
 		if total > 0 {
 			pct = int(done * 100 / total)
 		}
-		fmt.Printf("copiando aplicacion: %.0f MB de %.0f MB (%d%%, %s)\n",
+		fmt.Printf("copiando aplicación: %.0f MB de %.0f MB (%d%%, %s)\n",
 			doneMB, totalMB, pct, time.Since(started).Round(time.Second))
 	}); err != nil {
 		return fmt.Errorf("copiando la aplicación: %w", err)
@@ -480,12 +479,12 @@ func cmdInstall(args []string) error {
 	current := filepath.Join(*appDir, "current")
 	if _, err := os.Lstat(current); err == nil {
 		_ = os.Remove(current)
-		_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
 	}
-	if out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
+	if out, err := hiddenCmd("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("mklink current: %v: %s", err, out)
 	}
-	fmt.Println("version", *version, "activada en current")
+	fmt.Println("versión", *version, "activada en current")
 	opt.report(2, "done", "Aplicación copiada")
 
 	appCurrent := current
@@ -494,7 +493,7 @@ func cmdInstall(args []string) error {
 	secret := randomHex(48)
 	opt.report(3, "running", "Generando configuración")
 	time.Sleep(600 * time.Millisecond)
-	fmt.Println("generando contrasenas y configuracion de la API y los servicios")
+	fmt.Println("generando contraseñas y configuración de la API y los servicios")
 	env := buildEnv(appCurrent, *dataDir, pass, secret)
 	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
 		env["TTS_API_KEY"] = randomHex(64)
@@ -504,7 +503,7 @@ func cmdInstall(args []string) error {
 	if err := writeEnv(envFile, env); err != nil {
 		return err
 	}
-	fmt.Println("configuracion escrita en", envFile)
+	fmt.Println("configuración escrita en", envFile)
 	opt.report(3, "done", "Configuración generada")
 
 	opt.report(4, "running", "Inicializando PostgreSQL")
@@ -523,7 +522,7 @@ func cmdInstall(args []string) error {
 		}
 	}
 	opt.report(5, "running", "Preparando la base de datos")
-	fmt.Println("aplicando esquema y semillas (paises, idiomas, categorias, topics)")
+	fmt.Println("aplicando esquema y semillas (países, idiomas, categorías, topics)")
 	schema := filepath.Join(appCurrent, "database", "schema.sql")
 	seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
 	if _, err := os.Stat(schema); err != nil {

@@ -40,15 +40,15 @@ payload\        (bin, pgsql, ai, database, webview2, RSS2.exe…)
 ## Ejecutar
 
 ```powershell
-.\rss2-setup.exe              # ventana normal
-.\rss2-setup.exe --auto       # arranca la instalación sin pulsar Instalar
+.\rss2-setup.exe              # un solo ejecutable: desinstala y reinstala solo
 ```
 
+Al abrirlo pide UAC una vez y **arranca la instalación sin pulsar nada**:
+detiene y elimina los servicios, `C:\Program Files\RSS2`, `C:\ProgramData\RSS2`,
+accesos y registro, y vuelve a instalar todo en `versions\<versión>` con el
+junction `current`. No hay scripts ni pasos manuales.
+
 Parámetros opcionales: `--payload DIR`, `--app-dir DIR`, `--data-dir DIR`.
-La instalación es siempre **desde cero**: el motor detiene y elimina los
-servicios, borra `C:\Program Files\RSS2`, `C:\ProgramData\RSS2`, accesos y
-registro, y vuelve a crear todo en `versions\<versión>` con el junction
-`current`.
 
 Al terminar crea accesos directos (menú Inicio y escritorio) y la entrada de
 desinstalación `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`.
