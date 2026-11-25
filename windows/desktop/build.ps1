@@ -94,7 +94,7 @@ try {
     if (-not $rc) { throw 'No se encontro rc.exe (Windows SDK)' }
     $rcFile = Join-Path $stage 'rss2.rc'
     $res = Join-Path $stage 'rss2.res'
-    Set-Content -LiteralPath $rcFile -Encoding ASCII -Value ('IDI_APPICON ICON "{0}"' -f (Resolve-Path -LiteralPath $icon).Path.Replace('\', '\\'))
+    Set-Content -LiteralPath $rcFile -Encoding ASCII -Value ('1 ICON "{0}"' -f (Resolve-Path -LiteralPath $icon).Path.Replace('\', '\\'))
     & $rc /nologo /fo $res $rcFile
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el icono de RSS2.' }
 

@@ -16,39 +16,36 @@
  * frontend/src/assets/fonts y se declaran con @font-face. */
 
 :root {
-  /* Color Tokens */
-  --rss-bg-main: #080B0A;
-  --rss-bg-panel: #101512;
-  --rss-bg-secondary: #151C17;
-  --rss-green-phosphor: #72FF8A;
-  --rss-green-bright: #36C96B;
-  --rss-green-dim: #244C32;
-  --rss-text-primary: #DCE8DE;
-  --rss-text-secondary: #829487;
-  --rss-border: #26362B;
-  --rss-amber: #FFC66D;
-  --rss-red: #FF5F64;
-  --rss-blue: #78B9FF;
+  /* Color Tokens - tema claro con tonos pastel */
+  --rss-bg-main: #F7FBF9;
+  --rss-bg-panel: #FFFFFF;
+  --rss-bg-secondary: #EFF6F2;
+  --rss-green-phosphor: #2E8F68;
+  --rss-green-bright: #47B881;
+  --rss-green-dim: #DDF1E7;
+  --rss-text-primary: #1E2D26;
+  --rss-text-secondary: #6B7F75;
+  --rss-border: #D9E8DF;
+  --rss-amber: #C98A2E;
+  --rss-red: #D65A5A;
+  --rss-blue: #5B8FD6;
 
   font-family: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, Avenir, Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
   font-weight: 400;
-  color-scheme: dark;
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Force dark mode on all elements */
-.dark, .dark * {
-  color-scheme: dark;
-}
+/* Tema claro: no se fuerza el esquema oscuro. */
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--rss-green-dim) var(--rss-bg-main);
+  scrollbar-color: #C2D4CA var(--rss-bg-main);
 }
 
 *::-webkit-scrollbar {
@@ -96,6 +93,7 @@ body {
 }
 
 .crt-effect::before {
+  display: none;
   content: '';
   position: absolute;
   top: 0;
@@ -114,6 +112,7 @@ body {
 }
 
 .crt-effect::after {
+  display: none;
   content: '';
   position: absolute;
   top: 0;
@@ -139,6 +138,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .crt-effect::before,
   .crt-effect::after {
+  display: none;
     display: none;
   }
   
@@ -151,7 +151,7 @@ body {
 /* Utility Classes */
 @layer components {
   .btn-primary {
-    @apply bg-rss-green-bright hover:bg-rss-green-phosphor text-rss-bg-main font-semibold py-2 px-4 rounded-lg transition-all duration-200;
+    @apply bg-rss-green-bright hover:bg-rss-green-phosphor text-white font-semibold py-2 px-4 rounded-lg transition-all duration-200;
   }
   
   .btn-secondary {
@@ -187,15 +187,15 @@ body {
   }
   
   .badge-amber {
-    @apply badge bg-amber-900/30 text-rss-amber;
+    @apply badge bg-amber-50 text-amber-700 border border-amber-200;
   }
   
   .badge-red {
-    @apply badge bg-red-900/30 text-rss-red;
+    @apply badge bg-red-50 text-red-700 border border-red-200;
   }
   
   .badge-blue {
-    @apply badge bg-blue-900/30 text-rss-blue;
+    @apply badge bg-blue-50 text-blue-700 border border-blue-200;
   }
   
   .panel {

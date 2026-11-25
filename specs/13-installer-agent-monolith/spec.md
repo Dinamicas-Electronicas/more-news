@@ -100,6 +100,22 @@ servicios, configuración de workers y GPU.
   Cloudflare sirva una versión vieja desde caché.
 - La caché de descarga (`ProgramData\RSS2\cache`) se elimina tras extraer.
 
+### F5 agente de bandeja y tema claro (2026-11-25)
+
+- `RSS2.exe` añade un icono persistente con `Shell_NotifyIcon` (icono ID 1).
+- Cerrar la ventana pide confirmación, oculta la ventana y muestra un globo:
+  "La traducción y el procesamiento de noticias están operativos. Pulsa el
+  icono para configurar."
+- Menú contextual: Abrir RSS2, Panel System (workers), Alertas,
+  Notificaciones, Detener servicios y salir (UAC + `rss2ctl services stop-all`)
+  y Salir dejando los servicios.
+- `GET /api/agent/alerts` (solo loopback) devuelve `count`, `latest_id` y
+  `latest`; el agente sondea cada 60 s y avisa con un globo de las nuevas.
+- Alta de primera vez: una sola pantalla para poner la contraseña de
+  administrador (usuario `admin`, correo `admin@rss2.local`).
+- Tema claro con tonos pastel en Tailwind/CSS; se eliminan las scanlines y se
+  fuerza `color-scheme: light`.
+
 ## 2. Problemas observados (línea base)
 
 | Evidencia | Problema |

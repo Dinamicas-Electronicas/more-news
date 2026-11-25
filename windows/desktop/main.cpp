@@ -10,6 +10,8 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <cstring>
+#include <cwchar>
 #include <utility>
 
 using Microsoft::WRL::Callback;
@@ -47,6 +49,22 @@ int readyPolls = 0;
 int splashSecs = -1;
 std::filesystem::path g_runtime;
 std::filesystem::path g_profile;
+
+// Agente de bandeja
+constexpr UINT trayMessage = WM_APP + 20;
+constexpr UINT_PTR alertsTimer = 4;
+constexpr UINT kMenuOpen = 1;
+constexpr UINT kMenuSystem = 2;
+constexpr UINT kMenuAlerts = 3;
+constexpr UINT kMenuNotifications = 4;
+constexpr UINT kMenuStop = 5;
+constexpr UINT kMenuExit = 6;
+NOTIFYICONDATAW g_trayIcon{};
+bool g_trayAdded = false;
+bool g_quitting = false;
+bool g_notifications = true;
+int g_lastAlertID = 0;
+bool g_alertsPrimed = false;
 
 bool IsLocalPage(std::wstring_view uri) {
     return uri == origin || (uri.starts_with(origin) && uri[origin.size()] == L'/');
@@ -105,6 +123,191 @@ void ResizeWebView(HWND window) {
         RECT bounds{};
         GetClientRect(window, &bounds);
         controller->put_Bounds(bounds);
+    }
+}
+
+std::wstring WidenUtf8(const std::string& text) {
+    if (text.empty()) return {};
+    int size = MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), nullptr, 0);
+    if (size <= 0) return {};
+    std::wstring out(size, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.c_str(), (int)text.size(), out.data(), size);
+    return out;
+}
+
+std::string JsonStringAfter(const std::string& json, const char* key) {
+    const size_t pos = json.find(key);
+    if (pos == std::string::npos) return {};
+    size_t i = pos + std::strlen(key);
+    std::string out;
+    bool escaped = false;
+    for (; i < json.size(); ++i) {
+        const char ch = json[i];
+        if (escaped) {
+            out.push_back(ch);
+            escaped = false;
+            continue;
+        }
+        if (ch == '\\') {
+            escaped = true;
+            continue;
+        }
+        if (ch == '"') break;
+        out.push_back(ch);
+    }
+    return out;
+}
+
+int JsonIntAfter(const std::string& json, const char* key) {
+    const size_t pos = json.find(key);
+    if (pos == std::string::npos) return 0;
+    size_t i = pos + std::strlen(key);
+    while (i < json.size() && (json[i] == ' ' || json[i] == '\t')) ++i;
+    int value = 0;
+    bool found = false;
+    while (i < json.size() && json[i] >= '0' && json[i] <= '9') {
+        value = value * 10 + (json[i] - '0');
+        ++i;
+        found = true;
+    }
+    return found ? value : 0;
+}
+
+bool HttpGetAgentAlerts(std::string& body) {
+    HINTERNET session = WinHttpOpen(L"RSS2 Agent", WINHTTP_ACCESS_TYPE_NO_PROXY,
+        WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!session) return false;
+    WinHttpSetTimeouts(session, 800, 800, 1500, 1500);
+    HINTERNET connection = WinHttpConnect(session, L"127.0.0.1", 8080, 0);
+    HINTERNET request = connection ? WinHttpOpenRequest(connection, L"GET", L"/api/agent/alerts",
+        nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, 0) : nullptr;
+    const bool ok = request &&
+        WinHttpSendRequest(request, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) &&
+        WinHttpReceiveResponse(request, nullptr);
+    if (ok) {
+        DWORD available = 0;
+        while (WinHttpQueryDataAvailable(request, &available) && available > 0 && body.size() < 8192) {
+            std::string chunk(available, '\0');
+            DWORD read = 0;
+            if (!WinHttpReadData(request, chunk.data(), available, &read) || read == 0) break;
+            chunk.resize(read);
+            body += chunk;
+        }
+    }
+    if (request) WinHttpCloseHandle(request);
+    if (connection) WinHttpCloseHandle(connection);
+    WinHttpCloseHandle(session);
+    return ok;
+}
+
+void ShowBalloon(const wchar_t* title, const wchar_t* text) {
+    if (!g_trayAdded) return;
+    g_trayIcon.uFlags = NIF_INFO;
+    g_trayIcon.dwInfoFlags = NIIF_INFO;
+    wcsncpy_s(g_trayIcon.szInfoTitle, title, _TRUNCATE);
+    wcsncpy_s(g_trayIcon.szInfo, text, _TRUNCATE);
+    Shell_NotifyIconW(NIM_MODIFY, &g_trayIcon);
+}
+
+void AddTrayIcon(HWND window) {
+    g_trayIcon.cbSize = sizeof(g_trayIcon);
+    g_trayIcon.hWnd = window;
+    g_trayIcon.uID = 1;
+    g_trayIcon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    g_trayIcon.uCallbackMessage = trayMessage;
+    g_trayIcon.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
+    wcsncpy_s(g_trayIcon.szTip, L"RSS2 — noticias y traducción", _TRUNCATE);
+    g_trayAdded = Shell_NotifyIconW(NIM_ADD, &g_trayIcon) != FALSE;
+}
+
+void RemoveTrayIcon() {
+    if (!g_trayAdded) return;
+    Shell_NotifyIconW(NIM_DELETE, &g_trayIcon);
+    g_trayAdded = false;
+}
+
+void ShowMainWindow(HWND window) {
+    ShowWindow(window, SW_SHOW);
+    ShowWindow(window, SW_RESTORE);
+    SetForegroundWindow(window);
+}
+
+void NavigateTo(const wchar_t* url) {
+    if (webView) webView->Navigate(url);
+}
+
+void PollAlerts(HWND window) {
+    std::string body;
+    if (!HttpGetAgentAlerts(body)) return;
+    const int latest = JsonIntAfter(body, "\"latest_id\":");
+    if (latest <= 0) return;
+    if (!g_alertsPrimed) {
+        g_lastAlertID = latest;
+        g_alertsPrimed = true;
+        return;
+    }
+    if (latest <= g_lastAlertID) return;
+    g_lastAlertID = latest;
+    if (!g_notifications) return;
+    const std::string title = JsonStringAfter(body, "\"latest\":\"");
+    const std::wstring wide = WidenUtf8(title);
+    const std::wstring text = wide.empty() ? L"Hay una alerta nueva en RSS2." : (L"Nueva alerta: " + wide);
+    ShowBalloon(L"RSS2", text.c_str());
+}
+
+void ShowTrayMenu(HWND window) {
+    HMENU menu = CreatePopupMenu();
+    if (!menu) return;
+    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Abrir RSS2");
+    AppendMenuW(menu, MF_STRING, kMenuSystem, L"Panel System (workers)");
+    AppendMenuW(menu, MF_STRING, kMenuAlerts, L"Alertas");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING | (g_notifications ? MF_CHECKED : 0), kMenuNotifications, L"Notificaciones");
+    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
+    AppendMenuW(menu, MF_STRING, kMenuStop, L"Detener servicios y salir");
+    AppendMenuW(menu, MF_STRING, kMenuExit, L"Salir (los servicios siguen)");
+    POINT pt{};
+    GetCursorPos(&pt);
+    SetForegroundWindow(window);
+    const int command = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, window, nullptr);
+    DestroyMenu(menu);
+    PostMessageW(window, WM_NULL, 0, 0);
+    switch (command) {
+        case kMenuOpen:
+            ShowMainWindow(window);
+            break;
+        case kMenuSystem:
+            ShowMainWindow(window);
+            NavigateTo(L"http://127.0.0.1:8080/admin/workers");
+            break;
+        case kMenuAlerts:
+            ShowMainWindow(window);
+            NavigateTo(L"http://127.0.0.1:8080/alertas");
+            break;
+        case kMenuNotifications:
+            g_notifications = !g_notifications;
+            ShowBalloon(L"RSS2", g_notifications ? L"Notificaciones activadas." : L"Notificaciones silenciadas.");
+            break;
+        case kMenuStop: {
+            wchar_t exe[MAX_PATH]{};
+            GetModuleFileNameW(nullptr, exe, MAX_PATH);
+            const auto ctl = fs::path(exe).parent_path() / L"bin" / L"rss2ctl.exe";
+            const auto result = ShellExecuteW(window, L"runas", ctl.c_str(), L"services stop-all",
+                nullptr, SW_HIDE);
+            if (reinterpret_cast<INT_PTR>(result) <= 32) {
+                ShowBalloon(L"RSS2", L"No se pudieron detener los servicios.");
+                return;
+            }
+            g_quitting = true;
+            DestroyWindow(window);
+            break;
+        }
+        case kMenuExit:
+            g_quitting = true;
+            DestroyWindow(window);
+            break;
+        default:
+            break;
     }
 }
 
@@ -451,6 +654,23 @@ void UpdateStartup(HWND window) {
 
 LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam) {
     switch (message) {
+        case trayMessage:
+            switch (LOWORD(lParam)) {
+                case WM_LBUTTONUP:
+                case WM_LBUTTONDBLCLK:
+                    ShowMainWindow(window);
+                    break;
+                case WM_RBUTTONUP:
+                    ShowTrayMenu(window);
+                    break;
+                case NIN_BALLOONUSERCLICK:
+                    ShowMainWindow(window);
+                    NavigateTo(L"http://127.0.0.1:8080/alertas");
+                    break;
+                default:
+                    break;
+            }
+            return 0;
         case WM_SIZE:
             ResizeWebView(window);
             return 0;
@@ -495,6 +715,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 Fail(window, L"Tiempo de espera agotado al abrir RSS2.");
             } else if (wParam == startupTimer) {
                 UpdateStartup(window);
+            } else if (wParam == alertsTimer) {
+                PollAlerts(window);
             } else if (wParam == readyTimer) {
                 if (webView) {
                     webView->ExecuteScript(
@@ -513,7 +735,21 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 }
             }
             return 0;
+        case WM_CLOSE:
+            if (g_quitting) {
+                return DefWindowProcW(window, message, wParam, lParam);
+            }
+            if (MessageBoxW(window,
+                    L"¿Cerrar la ventana de RSS2?\n\nRSS2 seguirá funcionando en la bandeja de Windows: la traducción y el procesamiento de noticias continúan.\n\nPulsa el icono de RSS2 para abrir o configurar los workers.",
+                    L"RSS2", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                ShowWindow(window, SW_HIDE);
+                ShowBalloon(L"RSS2 sigue funcionando",
+                    L"La traducción y el procesamiento de noticias están operativos. Pulsa el icono para configurar.");
+            }
+            return 0;
         case WM_DESTROY:
+            RemoveTrayIcon();
+            KillTimer(window, alertsTimer);
             KillTimer(window, smokeTimer);
             KillTimer(window, startupTimer);
             KillTimer(window, readyTimer);
@@ -571,6 +807,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = nullptr;
     wc.lpszClassName = L"RSS2Desktop";
+    wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     if (!RegisterClassW(&wc)) {
         CoUninitialize();
         return 1;
@@ -594,6 +831,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     } else {
         ShowWindow(window, show);
         UpdateWindow(window);
+        AddTrayIcon(window);
+        SetTimer(window, alertsTimer, 60000, nullptr);
         startupTick = GetTickCount64();
         splashStep = 0;
         splashPercent = 6;

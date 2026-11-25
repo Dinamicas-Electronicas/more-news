@@ -293,7 +293,27 @@ func cmdServices(args []string) error {
 		return nil
 	case "start", "stop", "restart":
 		if len(args) < 2 {
-			return fmt.Errorf("falta el nombre del servicio")
+			return fmt.Errorf("falta el nombre del servicio (o 'all')")
+		}
+		if args[1] == "all" || args[1] == "todos" {
+			names := append([]string(nil), serviceNames...)
+			if args[0] == "stop" {
+				for i, j := 0, len(names)-1; i < j; i, j = i+1, j-1 {
+					names[i], names[j] = names[j], names[i]
+				}
+			}
+			for _, n := range names {
+				if serviceState(n) == "not_installed" {
+					continue
+				}
+				st, err := actService(n, args[0])
+				if err != nil {
+					fmt.Printf("%s: error: %v\n", n, err)
+					continue
+				}
+				fmt.Printf("%s: %s\n", n, st)
+			}
+			return nil
 		}
 		st, err := actService(args[1], args[0])
 		if err != nil {

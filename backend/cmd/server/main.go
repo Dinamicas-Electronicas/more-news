@@ -390,6 +390,24 @@ func Main() {
 			authGroup.POST("/register", handlers.Register)
 		}
 
+		// Agente de bandeja: alertas nuevas sin autenticación (solo loopback).
+		api.GET("/agent/alerts", func(c *gin.Context) {
+			ctx, cancel := context.WithTimeout(c.Request.Context(), 3*time.Second)
+			defer cancel()
+			var count, latestID int
+			var latest string
+			row := db.GetPool().QueryRow(ctx,
+				`SELECT count(*), coalesce(max(id), 0) FROM alertas WHERE status = 'nueva'`)
+			if err := row.Scan(&count, &latestID); err != nil {
+				c.JSON(200, gin.H{"count": 0, "latest_id": 0, "latest": ""})
+				return
+			}
+			if latestID > 0 {
+				_ = db.GetPool().QueryRow(ctx, `SELECT valor FROM alertas WHERE id = $1`, latestID).Scan(&latest)
+			}
+			c.JSON(200, gin.H{"count": count, "latest_id": latestID, "latest": latest})
+		})
+
 		// General rate limiting for API
 		api.Use(middleware.RateLimitMiddleware(cfg.RateLimitPerMinute))
 
