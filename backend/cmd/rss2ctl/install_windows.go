@@ -1,0 +1,523 @@
+//go:build windows
+
+// Instalación completa de RSS2 sin PowerShell (F2).
+// SPDX-License-Identifier: MIT
+
+package main
+
+import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"flag"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	pgPort  = 55432
+	appPort = 8080
+)
+
+type installOptions struct {
+	Payload  string
+	Version  string
+	AppDir   string
+	DataDir  string
+	Fresh    bool
+	SkipSeed bool
+}
+
+type serviceSpec struct {
+	ID           string
+	Description  string
+	Exe          string
+	Args         string
+	WorkDir      string
+	ExtraEnv     map[string]string
+	HealthPort   int
+	AllowSecrets bool
+}
+
+func randomAlpha(n int) string {
+	const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	buf := make([]byte, n)
+	raw := make([]byte, n)
+	if _, err := rand.Read(raw); err != nil {
+		for i := range raw {
+			raw[i] = byte(i)
+		}
+	}
+	for i, b := range raw {
+		buf[i] = chars[int(b)%len(chars)]
+	}
+	return string(buf)
+}
+
+func randomHex(n int) string {
+	buf := make([]byte, n)
+	if _, err := rand.Read(buf); err != nil {
+		for i := range buf {
+			buf[i] = byte(i)
+		}
+	}
+	return hex.EncodeToString(buf)
+}
+
+func xmlEscape(s string) string {
+	r := strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
+	return r.Replace(s)
+}
+
+func run(name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func runEnv(env []string, name string, args ...string) error {
+	cmd := exec.Command(name, args...)
+	cmd.Env = append(os.Environ(), env...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func writeEnv(path string, env map[string]string) error {
+	keys := make([]string, 0, len(env))
+	for k := range env {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	for _, k := range keys {
+		b.WriteString(k)
+		b.WriteString("=")
+		b.WriteString(env[k])
+		b.WriteString("\r\n")
+	}
+	return os.WriteFile(path, []byte(b.String()), 0o644)
+}
+
+func applySchema(pgBin, pass, schema, seed string) error {
+	env := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", schema); err != nil {
+		return fmt.Errorf("schema.sql: %w", err)
+	}
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", seed); err != nil {
+		return fmt.Errorf("seed/core.sql: %w", err)
+	}
+	sum := ""
+	if b, err := os.ReadFile(schema); err == nil {
+		sum = sha256Hex(b)
+	}
+	_ = runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
+		fmt.Sprintf("UPDATE app.schema SET sha256='%s', applied_at=now() WHERE id", sum))
+	return nil
+}
+
+func sha256Hex(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+func psqlOutput(pgBin, pass, db, sql string) string {
+	cmd := exec.Command(filepath.Join(pgBin, "psql.exe"),
+		"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", db, "-tAc", sql)
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+pass, "PGCLIENTENCODING=UTF8")
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+func installFeeds(pgBin, pass, csv string) error {
+	env := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
+	psql := filepath.Join(pgBin, "psql.exe")
+	base := []string{"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q"}
+	execSQL := func(sql string) error {
+		return runEnv(env, psql, append(base, "-c", sql)...)
+	}
+	if err := execSQL(`CREATE UNLOGGED TABLE IF NOT EXISTS _seed_feeds (
+		id INTEGER, nombre TEXT, descripcion TEXT, url TEXT, categoria_id INTEGER,
+		categoria TEXT, pais_id INTEGER, pais TEXT, idioma TEXT, activo TEXT, fallos TEXT)`); err != nil {
+		return err
+	}
+	if err := execSQL(`TRUNCATE _seed_feeds`); err != nil {
+		return err
+	}
+	csvPath := strings.ReplaceAll(csv, `\`, "/")
+	csvPath = strings.ReplaceAll(csvPath, "'", "''")
+	if err := execSQL(fmt.Sprintf(`\copy _seed_feeds FROM '%s' WITH (FORMAT csv, HEADER true)`, csvPath)); err != nil {
+		return err
+	}
+	insert := `INSERT INTO feeds (nombre, descripcion, url, categoria_id, pais_id, idioma, activo, fallos)
+SELECT NULLIF(btrim(s.nombre), ''), NULLIF(btrim(s.descripcion), ''), btrim(s.url), c.id, p.id,
+       NULLIF(left(lower(btrim(coalesce(s.idioma, ''))), 2), ''),
+       CASE WHEN lower(btrim(coalesce(s.activo, 'true'))) IN ('true','t','1','yes','si') THEN TRUE ELSE FALSE END,
+       CASE WHEN btrim(coalesce(s.fallos, '')) ~ '^[0-9]+$' THEN btrim(s.fallos)::integer ELSE 0 END
+FROM _seed_feeds s
+LEFT JOIN categorias c ON c.nombre = btrim(s.categoria)
+LEFT JOIN paises p ON p.nombre = btrim(s.pais)
+WHERE coalesce(btrim(s.url), '') <> ''
+ON CONFLICT (url) DO NOTHING`
+	if err := execSQL(insert); err != nil {
+		return err
+	}
+	return execSQL(`DROP TABLE IF EXISTS _seed_feeds`)
+}
+
+func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool) error {
+	data := filepath.Join(opt.DataDir, "pgdata")
+	if fresh {
+		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
+	}
+	// Un servicio previo impide registrar el nuevo.
+	deleteService("RSS2Postgres")
+	time.Sleep(time.Second)
+
+	if _, err := os.Stat(filepath.Join(data, "PG_VERSION")); os.IsNotExist(err) {
+		if err := os.MkdirAll(data, 0o755); err != nil {
+			return err
+		}
+		pwfile := filepath.Join(opt.DataDir, "pgpass.tmp")
+		if err := os.WriteFile(pwfile, []byte(pass+"\r\n"), 0o600); err != nil {
+			return err
+		}
+		defer os.Remove(pwfile)
+		initdb := filepath.Join(pgBin, "initdb.exe")
+		if err := run(initdb, "-D", data, "-U", "rss", "--pwfile", pwfile, "-A", "scram-sha-256", "-E", "UTF8", "--locale=C"); err != nil {
+			return fmt.Errorf("initdb: %w", err)
+		}
+		conf := fmt.Sprintf("\nport = %d\nlisten_addresses = '127.0.0.1'\nmax_connections = 100\nshared_buffers = 256MB\n", pgPort)
+		f, err := os.OpenFile(filepath.Join(data, "postgresql.conf"), os.O_APPEND|os.O_WRONLY, 0)
+		if err == nil {
+			f.WriteString(conf)
+			f.Close()
+		}
+	}
+	// El servicio corre como LocalSystem; initdb deja ACL para el usuario que
+	// lo ejecutó. Se garantiza el acceso de SYSTEM, Administradores y NetworkService.
+	_ = run("icacls.exe", data, "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-20:(OI)(CI)F")
+
+	if serviceState("RSS2Postgres") == "not_installed" {
+		if err := run(filepath.Join(pgBin, "pg_ctl.exe"), "register", "-N", "RSS2Postgres", "-D", data, "-S", "auto", "-w"); err != nil {
+			return fmt.Errorf("pg_ctl register: %w", err)
+		}
+	}
+	if _, err := actService("RSS2Postgres", "start"); err != nil {
+		return fmt.Errorf("arrancar PostgreSQL: %w", err)
+	}
+	deadline := time.Now().Add(60 * time.Second)
+	for time.Now().Before(deadline) {
+		c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", pgPort), time.Second)
+		if err == nil {
+			c.Close()
+			return nil
+		}
+		time.Sleep(time.Second)
+	}
+	return fmt.Errorf("PostgreSQL no acepta conexiones")
+}
+
+func buildEnv(appCurrent, dataDir, pass, secret string) map[string]string {
+	return map[string]string{
+		"SERVER_HOST": "127.0.0.1", "SERVER_PORT": fmt.Sprint(appPort),
+		"DATABASE_URL": fmt.Sprintf("postgres://rss:%s@127.0.0.1:%d/rss?sslmode=disable", pass, pgPort),
+		"SECRET_KEY": secret, "REDIS_URL": "",
+		"RSS2_DATA_DIR": dataDir, "PG_BIN_DIR": filepath.Join(appCurrent, "pgsql", "bin"),
+		"WIKI_IMAGES_PATH": filepath.Join(dataDir, "wiki_images"),
+		"TTS_AUDIO_PATH": filepath.Join(dataDir, "tts_audio"),
+		"DOCKER_CONTROL_ENABLED": "false", "SQL_JOBS_ENABLED": "true",
+		"DB_MAX_CONNS": "10", "RSS_POKE_INTERVAL_MIN": "15", "RSS_MAX_WORKERS": "20",
+		"RSS_MAX_FAILURES": "10", "RSS_FEED_TIMEOUT": "60",
+		"WIKI_SLEEP": "5", "WIKI_BATCH": "40", "TOPICS_SLEEP": "10", "TOPICS_BATCH": "500",
+		"CLUSTERING_SLEEP": "900", "CLUSTERING_BATCH": "500",
+		"DB_HOST": "127.0.0.1", "DB_PORT": fmt.Sprint(pgPort), "DB_NAME": "rss",
+		"DB_USER": "rss", "DB_PASS": pass, "TARGET_LANGS": "es",
+		"LANG_DETECT_BATCH": "1000", "LANG_DETECT_SLEEP": "60",
+		"NER_LANG": "es", "NER_BATCH": "64",
+		"ENTITY_CONFIG_PATH": filepath.Join(appCurrent, "entity_config.json"),
+		"EMB_MODEL": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+		"EMB_BATCH": "128", "EMB_DEVICE": "cpu", "EMB_LANGS": "es",
+		"EMB_HOST": "127.0.0.1", "EMB_PORT": "6000",
+		"HF_HOME": filepath.Join(appCurrent, "ai", "models", "hf"),
+		"CT2_MODEL_PATH": filepath.Join(appCurrent, "ai", "models", "nllb-ct2"),
+		"UNIVERSAL_MODEL": "facebook/nllb-200-distilled-600M",
+		"CT2_COMPUTE_TYPE": "int8", "MAX_SEQ_PER_CALL": "8", "TRANSLATOR_BATCH": "16",
+		"EMBEDDINGS_URL": "http://127.0.0.1:6000", "TTS_URL": "http://127.0.0.1:7000",
+		"TTS_HOST": "127.0.0.1", "TTS_ENGINES": "chatterbox,melotts,openvoice",
+		"TTS_AUDIO_DIR": filepath.Join(dataDir, "tts_audio"),
+		"TTS_VOICES_DIR": filepath.Join(dataDir, "tts_voices"),
+		"TTS_TMP_DIR": filepath.Join(dataDir, "tts_tmp"),
+		"TTS_CHATTERBOX_MODEL_DIR": filepath.Join(dataDir, "models", "chatterbox"),
+		"TTS_OPENVOICE_MODEL_DIR": filepath.Join(dataDir, "models", "openvoice"),
+	}
+}
+
+func serviceXML(s serviceSpec, logs string, env map[string]string) string {
+	pairs := map[string]string{}
+	for k, v := range env {
+		pairs[k] = v
+	}
+	if !s.AllowSecrets {
+		delete(pairs, "SECRET_KEY")
+		delete(pairs, "TTS_API_KEY")
+		delete(pairs, "RSS2_ENV_FILE")
+	}
+	for k, v := range s.ExtraEnv {
+		pairs[k] = v
+	}
+	if s.HealthPort > 0 {
+		pairs["WORKER_HEALTH_PORT"] = fmt.Sprint(s.HealthPort)
+	}
+	keys := make([]string, 0, len(pairs))
+	for k := range pairs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	b.WriteString("<service>\r\n")
+	fmt.Fprintf(&b, "    <id>%s</id>\r\n    <name>%s</name>\r\n", s.ID, s.ID)
+	fmt.Fprintf(&b, "    <description>%s</description>\r\n", xmlEscape(s.Description))
+	fmt.Fprintf(&b, "    <executable>%s</executable>\r\n", xmlEscape(s.Exe))
+	fmt.Fprintf(&b, "    <arguments>%s</arguments>\r\n", xmlEscape(s.Args))
+	fmt.Fprintf(&b, "    <workingdirectory>%s</workingdirectory>\r\n", xmlEscape(s.WorkDir))
+	b.WriteString("    <startmode>Automatic</startmode>\r\n    <stoptimeout>20sec</stoptimeout>\r\n")
+	b.WriteString("    <depend>RSS2Postgres</depend>\r\n    <onfailure action=\"restart\" delay=\"10 sec\"/>\r\n")
+	fmt.Fprintf(&b, "    <logpath>%s</logpath>\r\n", xmlEscape(logs))
+	b.WriteString("    <log mode=\"roll-by-size\"><sizeThreshold>10240</sizeThreshold><keepFiles>5</keepFiles></log>\r\n")
+	b.WriteString("    <serviceaccount><username>NT AUTHORITY\\NetworkService</username><allowservicelogon>true</allowservicelogon></serviceaccount>\r\n")
+	for _, k := range keys {
+		fmt.Fprintf(&b, "    <env name=\"%s\" value=\"%s\"/>\r\n", xmlEscape(k), xmlEscape(pairs[k]))
+	}
+	b.WriteString("</service>\r\n")
+	return b.String()
+}
+
+func installService(opt installOptions, current, winsw, logs string, env map[string]string, s serviceSpec) error {
+	servicesDir := filepath.Join(opt.DataDir, "services")
+	svcExe := filepath.Join(servicesDir, s.ID+".exe")
+	svcXML := filepath.Join(servicesDir, s.ID+".xml")
+	if err := os.MkdirAll(servicesDir, 0o755); err != nil {
+		return err
+	}
+	_ = os.Remove(svcExe)
+	if err := copyFile(winsw, svcExe); err != nil {
+		return err
+	}
+	if err := os.WriteFile(svcXML, []byte(serviceXML(s, logs, env)), 0o644); err != nil {
+		return err
+	}
+	deleteService(s.ID)
+	time.Sleep(500 * time.Millisecond)
+	if err := run(svcExe, "install"); err != nil {
+		_ = exec.Command("sc.exe", "delete", s.ID).Run()
+		time.Sleep(2 * time.Second)
+		if err := run(svcExe, "install"); err != nil {
+			return fmt.Errorf("WinSW install %s: %w", s.ID, err)
+		}
+	}
+	_ = exec.Command("sc.exe", "config", s.ID, "obj=", `NT AUTHORITY\NetworkService`).Run()
+	if _, err := actService(s.ID, "start"); err != nil {
+		return fmt.Errorf("arrancar %s: %w", s.ID, err)
+	}
+	return nil
+}
+
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := out.ReadFrom(in); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func cmdInstall(args []string) error {
+	fs := flag.NewFlagSet("install", flag.ContinueOnError)
+	payload := fs.String("payload", "", "payload a instalar")
+	version := fs.String("version", "1.0.0", "versión")
+	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
+	dataDir := fs.String("data-dir", `C:\ProgramData\RSS2`, "datos")
+	fresh := fs.Bool("fresh", false, "borrar datos y base existentes")
+	skipSeed := fs.Bool("skip-seed", false, "no sembrar feeds")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *payload == "" {
+		return fmt.Errorf("falta --payload")
+	}
+	if !isAdmin() {
+		return fmt.Errorf("se requiere administrador")
+	}
+	if _, err := os.Stat(filepath.Join(*payload, "bin", "server.exe")); err != nil {
+		return fmt.Errorf("payload inválido: %w", err)
+	}
+	opt := installOptions{Payload: *payload, Version: *version, AppDir: *appDir, DataDir: *dataDir, Fresh: *fresh, SkipSeed: *skipSeed}
+
+	// Detener y eliminar servicios previos; matar procesos con la app abierta.
+	for _, n := range serviceNames {
+		if serviceState(n) != "not_installed" {
+			deleteService(n)
+		}
+	}
+	_ = cmdCleanup([]string{"--app-dir", *appDir})
+	if *fresh {
+		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", *dataDir).Run()
+	}
+	if err := os.MkdirAll(filepath.Join(*dataDir, "logs"), 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(*dataDir, "services"), 0o755); err != nil {
+		return err
+	}
+
+	// Versionado: copiar el payload y activar current.
+	versions := filepath.Join(*appDir, "versions")
+	dst := filepath.Join(versions, *version)
+	_ = os.RemoveAll(dst)
+	if err := os.MkdirAll(versions, 0o755); err != nil {
+		return err
+	}
+	fmt.Println("copiando payload a", dst)
+	if err := copyTree(*payload, dst); err != nil {
+		return err
+	}
+	current := filepath.Join(*appDir, "current")
+	if _, err := os.Lstat(current); err == nil {
+		_ = os.Remove(current)
+		_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+	}
+	if out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
+		return fmt.Errorf("mklink current: %v: %s", err, out)
+	}
+
+	appCurrent := current
+	pgBin := filepath.Join(appCurrent, "pgsql", "bin")
+	pass := randomAlpha(24)
+	secret := randomHex(48)
+	env := buildEnv(appCurrent, *dataDir, pass, secret)
+	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
+		env["TTS_API_KEY"] = randomHex(64)
+	}
+	envFile := filepath.Join(*dataDir, "rss2.env")
+	env["RSS2_ENV_FILE"] = envFile
+	if err := writeEnv(envFile, env); err != nil {
+		return err
+	}
+
+	fmt.Println("inicializando PostgreSQL")
+	if err := ensurePostgres(opt, appCurrent, pgBin, pass, *fresh); err != nil {
+		return err
+	}
+	// Crear la base y aplicar el esquema monolítico.
+	envPG := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
+	existsOut := psqlOutput(pgBin, pass, "postgres", "SELECT 1 FROM pg_database WHERE datname='rss'")
+	if existsOut != "1" {
+		if err := runEnv(envPG, filepath.Join(pgBin, "createdb.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "rss"); err != nil {
+			return fmt.Errorf("createdb: %w", err)
+		}
+	}
+	schema := filepath.Join(appCurrent, "database", "schema.sql")
+	seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
+	if _, err := os.Stat(schema); err != nil {
+		return fmt.Errorf("falta database/schema.sql en el payload")
+	}
+	if err := applySchema(pgBin, pass, schema, seed); err != nil {
+		return err
+	}
+	if !*skipSeed {
+		countOut := psqlOutput(pgBin, pass, "rss", "SELECT count(*) FROM feeds")
+		if countOut == "0" {
+			fmt.Println("sembrando feeds")
+			if err := installFeeds(pgBin, pass, filepath.Join(appCurrent, "feeds.csv")); err != nil {
+				return fmt.Errorf("feeds: %w", err)
+			}
+		}
+	}
+	flags := "'sql_related', 'sql_cooccurrences'"
+	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "models", "nllb-ct2", "model.bin")); err == nil {
+		flags = "'sql_translation_scheduler', 'sql_related', 'sql_cooccurrences'"
+	}
+	_ = runEnv(envPG, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
+		"UPDATE app.feature_flags SET enabled=true WHERE key IN ("+flags+")")
+
+	// Servicios.
+	winsw := filepath.Join(appCurrent, "bin", "winsw.exe")
+	logs := filepath.Join(*dataDir, "logs")
+	if _, err := os.Stat(winsw); err != nil {
+		return fmt.Errorf("falta bin/winsw.exe")
+	}
+	bin := filepath.Join(appCurrent, "bin")
+	ai := filepath.Join(appCurrent, "ai")
+	specs := []serviceSpec{
+		{ID: "RSS2Server", Description: "RSS2 API + SPA + scheduler SQL", Exe: filepath.Join(bin, "server.exe"), WorkDir: bin, AllowSecrets: true},
+		{ID: "RSS2Ingestor", Description: "RSS2 ingestor RSS", Exe: filepath.Join(bin, "rss-ingestor.exe"), WorkDir: bin},
+		{ID: "RSS2Scraper", Description: "RSS2 scraper (contenido de noticias)", Exe: filepath.Join(bin, "scraper.exe"), WorkDir: bin, HealthPort: 18081},
+		{ID: "RSS2Discovery", Description: "RSS2 descubrimiento de feeds", Exe: filepath.Join(bin, "discovery.exe"), WorkDir: bin, HealthPort: 18082},
+		{ID: "RSS2Topics", Description: "RSS2 clasificacion por topics", Exe: filepath.Join(bin, "topics.exe"), WorkDir: bin, HealthPort: 18083},
+		{ID: "RSS2Wiki", Description: "RSS2 resumenes de Wikipedia", Exe: filepath.Join(bin, "wiki_worker.exe"), WorkDir: bin, HealthPort: 18084},
+		{ID: "RSS2EventClustering", Description: "RSS2 agrupacion de eventos", Exe: filepath.Join(bin, "event_clustering.exe"), WorkDir: bin, HealthPort: 18085},
+	}
+	if _, err := os.Stat(filepath.Join(ai, "python.exe")); err == nil {
+		runner := filepath.Join(ai, "run-worker.py")
+		aiApp := filepath.Join(ai, "app")
+		embPath := filepath.Join(ai, "models", "embeddings")
+		specs = append(specs,
+			serviceSpec{ID: "RSS2Langdetect", Description: "RSS2 deteccion de idioma", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.langdetect_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "RSS2NER", Description: "RSS2 NER (entidades)", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.ner_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "RSS2Embeddings", Description: "RSS2 embeddings", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.embeddings_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "RSS2Translator", Description: "RSS2 traductor NLLB", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" translator workers.ctranslator_worker`, runner), WorkDir: filepath.Join(ai, "translator"), ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "CT2_TOKENIZER_PATH": filepath.Join(ai, "models", "nllb-tokenizer"), "CT2_DEVICE": "cpu", "CT2_COMPUTE_TYPE": "int8", "CT2_INTER_THREADS": "2", "REDIS_URL": " "}},
+		)
+	}
+	for _, s := range specs {
+		fmt.Println("registrando", s.ID)
+		if err := installService(opt, appCurrent, winsw, logs, env, s); err != nil {
+			return err
+		}
+	}
+
+	// Health.
+	deadline := time.Now().Add(120 * time.Second)
+	for time.Now().Before(deadline) {
+		if httpHealth() {
+			break
+		}
+		time.Sleep(2 * time.Second)
+	}
+	if !httpHealth() {
+		return fmt.Errorf("el API no responde en /health")
+	}
+	ok := fmt.Sprintf("installed_at=%s\napp_dir=%s\nport=%d\nservice_account=NT AUTHORITY\\NetworkService\n", time.Now().Format("2006-01-02T15:04:05"), appCurrent, appPort)
+	_ = os.WriteFile(filepath.Join(*dataDir, "install-ok.txt"), []byte(ok), 0o644)
+	fmt.Println("Instalación completada")
+	return nil
+}
+
+func httpHealth() bool {
+	client := &http.Client{Timeout: 3 * time.Second}
+	resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", appPort))
+	if err != nil {
+		return false
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == 200
+}

@@ -64,6 +64,8 @@ func main() {
 		err = cmdVerify(os.Args[2:])
 	case "stage":
 		err = cmdStage(os.Args[2:])
+	case "install":
+		err = cmdInstall(os.Args[2:])
 	case "uninstall":
 		err = cmdUninstall(os.Args[2:])
 	case "version":
@@ -89,6 +91,7 @@ func usage() {
   db apply [--env-file F] [--schema F] [--seed F]
   verify [--app-dir DIR]
   stage --payload DIR --version V [--app-dir DIR]
+  install --payload DIR [--version V] [--fresh] [--app-dir DIR] [--data-dir DIR]
   uninstall [--keep-data] [--app-dir DIR]`)
 }
 

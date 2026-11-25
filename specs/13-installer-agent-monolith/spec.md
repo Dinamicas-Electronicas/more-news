@@ -1,9 +1,9 @@
 # RSS2 2.0 — Esquema monolítico, instalador nativo y agente de bandeja
 
-**Estado**: F1 completada (2026-11-24). F2 tiene el motor base `rss2ctl`
-(preflight, servicios, limpieza, DB monolítica, verify, stage y uninstall);
-falta el comando `install` completo (initdb, `rss2.env`, WinSW y accesos) y F3
-(UI nativa). La instalación actual sigue funcionando con 12 servicios.
+**Estado**: F1 completada (2026-11-24). F2 completada y probada desde cero
+(2026-11-25): `rss2ctl install` crea la instalación versionada, PostgreSQL,
+esquema, semillas y 12 servicios sin PowerShell. Queda F3 (UI nativa, accesos
+directos y registro de desinstalación).
 **Sustituye**: `specs/11-windows-desktop/spec.md` §WIN-05 (migraciones) y la
 parte de actualización incremental de §WIN-07. El resto de WIN sigue vigente.
 
@@ -45,17 +45,16 @@ servicios, configuración de workers y GPU.
   esquema monolítico.
 - Commit `efef7ed`.
 
-### F2 base ejecutada (2026-11-24)
+### F2 ejecutada (2026-11-25)
 
 - `backend/cmd/rss2ctl` compila y funciona en Windows:
-  `preflight`, `services list/start/stop/restart`, `cleanup`, `db reset/apply`,
-  `verify`, `stage` y `uninstall`.
-- `db reset` probado sobre una base limpia: aplica `database/schema.sql` +
-  `database/seed/core.sql`; `verify` devuelve esquema `1.0.0` y 12 servicios.
-- `stage` copia el payload a `versions\<v>` y crea el junction `current`.
+  `preflight`, `install --fresh`, `services list/start/stop/restart`, `cleanup`,
+  `db reset/apply`, `verify`, `stage` y `uninstall`.
+- Probado `install --fresh` desde cero: esquema 1.0.0, sin migraciones,
+  56 tablas, 12 topics, 182 tags, 7 flags (3 activas), 195 países,
+  1.655 feeds, 12/12 servicios y `/health` 200.
 - `windows/build.ps1` compila `bin/rss2ctl.exe`.
-- Pendiente de F2: comando `install` completo (initdb, `rss2.env`, WinSW,
-  accesos directos y registro de desinstalación). Después F3 (UI nativa).
+- Queda F3: UI nativa, accesos directos y registro de desinstalación.
 
 ## 2. Problemas observados (línea base)
 
@@ -365,7 +364,7 @@ rss2ctl agent-token
 |---|---|---|---|
 | F0 | Aprobar esta spec y congelar la línea base (instalación actual 12/12) | Spec aprobada | 0,5 día |
 | F1 | Generar `database/schema.sql`, `seed/`, `app.schema`; borrar migraciones y runners; adaptar Docker/Windows/check-schema/verify | Base creada desde un solo archivo | 1–2 días |
-| F2 | `rss2ctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | 🟡 base CLI probada; falta `install` completo | 3–4 días |
+| F2 | `rss2ctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | ✅ instalación desde cero probada | 3–4 días |
 | F3 | UI nativa: logo centrado/grande, explicación, 8 pasos, componentes, progreso, cancelar | `rss2-setup.exe` | 2–3 días |
 | F4 | Instalación versionada + limpieza de procesos + reintentos (DLL) | Reinstalación sin diálogos de DLL | 1–2 días |
 | F5 | Agente de bandeja + API `/api/agent` + token + notificaciones + menú | Icono, globos y toggles | 3–4 días |

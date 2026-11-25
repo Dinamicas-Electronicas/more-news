@@ -7,6 +7,7 @@
 
 ```powershell
 rss2ctl preflight [--app-dir DIR]
+rss2ctl install --payload DIR [--version V] [--fresh] [--app-dir DIR] [--data-dir DIR]
 rss2ctl services list
 rss2ctl services start|stop|restart RSS2Translator
 rss2ctl cleanup [--app-dir DIR] [--dry-run]
@@ -14,20 +15,28 @@ rss2ctl db reset --yes [--env-file F] [--schema F] [--seed F]
 rss2ctl db apply [--env-file F] [--schema F] [--seed F]
 rss2ctl verify [--app-dir DIR] [--json]
 rss2ctl stage --payload DIR --version 1.0.0 [--app-dir DIR]
+rss2ctl uninstall [--keep-data] [--app-dir DIR]
 ```
 
-- `db reset` borra y recrea la base y aplica `database/schema.sql` +
-  `database/seed/core.sql`. Requiere `--yes`.
+- `install --fresh` borra datos previos, copia el payload a
+  `versions\<versión>`, activa el junction `current`, genera `rss2.env`,
+  inicializa PostgreSQL, aplica `database/schema.sql` + semilla, siembra
+  `feeds.csv`, registra los servicios WinSW y espera `/health`.
+- `db reset` borra y recrea la base y aplica el esquema monolítico. Requiere
+  `--yes`.
 - `cleanup` termina solo procesos cuya imagen está bajo `--app-dir`
   (`postgres.exe`, `python.exe`, `RSS2.exe`, etc.).
 - `stage` copia un payload a `versions\<versión>` y crea el junction `current`.
-  Es la base de la instalación versionada que evita los bloqueos de DLL.
 - `verify` comprueba `/health`, `app.schema` y cuántos servicios están
   `Running`.
 
-## Pendiente de F2
+## Probado (2026-11-25)
 
-El comando `install`/`uninstall` completo (initdb, `rss2.env`, servicios WinSW,
-accesos directos y registro de desinstalación) se construye sobre estos
-comandos. `stage` + `db` + `services` + `cleanup` ya están probados por
-separado.
+`rss2ctl install --fresh` completó una instalación desde cero sin PowerShell:
+
+- esquema **1.0.0**, 56 tablas, sin `app.schema_migrations`;
+- 12 topics, 182 tags, 7 feature flags (3 activas), 195 países;
+- 1.655 feeds, 12/12 servicios `Running`, `/health` 200;
+- `rss2ctl verify`: esquema 1.0.0 y 12 servicios.
+
+F3 añadirá la UI nativa, los accesos directos y el registro de desinstalación.
