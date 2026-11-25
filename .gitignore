@@ -123,8 +123,7 @@ monitoring/data/
 # Backup files
 # ==================================================================================
 *.sql
-!init-db/*.sql
-!migrations/*.sql
+!database/**/*.sql
 !windows/vendor/pgvector/sql/*.sql
 backup_*.sql
 *.rdb
