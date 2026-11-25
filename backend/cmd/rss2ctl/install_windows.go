@@ -364,6 +364,42 @@ func copyFile(src, dst string) error {
 	return out.Close()
 }
 
+func removeUninstallRegistry() {
+	keys := []string{
+		`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`,
+		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`,
+		`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}_is1`,
+		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}_is1`,
+	}
+	for _, key := range keys {
+		_ = exec.Command("reg.exe", "delete", key, "/f").Run()
+	}
+}
+
+func removeShortcuts() {
+	paths := []string{
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\RSS2`),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\RSS2.lnk`),
+		filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\RSS2.lnk`),
+		filepath.Join(os.Getenv("PUBLIC"), `Desktop\RSS2.lnk`),
+		filepath.Join(os.Getenv("USERPROFILE"), `Desktop\RSS2.lnk`),
+	}
+	for _, p := range paths {
+		_ = os.RemoveAll(p)
+	}
+}
+
+// cleanupArtifacts deja la máquina como si RSS2 no se hubiera instalado:
+// servicios (los llama el llamador), accesos, registro, app y datos.
+func cleanupArtifacts(appDir, dataDir string, keepData bool) {
+	removeUninstallRegistry()
+	removeShortcuts()
+	_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", appDir).Run()
+	if !keepData {
+		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", dataDir).Run()
+	}
+}
+
 func cmdInstall(args []string) error {
 	fs := flag.NewFlagSet("install", flag.ContinueOnError)
 	payload := fs.String("payload", "", "payload a instalar")
@@ -397,7 +433,13 @@ func cmdInstall(args []string) error {
 	}
 	_ = cmdCleanup([]string{"--app-dir", *appDir})
 	if *fresh {
-		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", *dataDir).Run()
+		payloadAbs, _ := filepath.Abs(*payload)
+		appAbs, _ := filepath.Abs(*appDir)
+		if strings.HasPrefix(strings.ToLower(payloadAbs), strings.ToLower(appAbs)+`\`) {
+			return fmt.Errorf("el payload no puede estar dentro de --app-dir al reinstalar")
+		}
+		fmt.Println("limpiando instalación anterior completa")
+		cleanupArtifacts(*appDir, *dataDir, false)
 	}
 	if err := os.MkdirAll(filepath.Join(*dataDir, "logs"), 0o755); err != nil {
 		return err

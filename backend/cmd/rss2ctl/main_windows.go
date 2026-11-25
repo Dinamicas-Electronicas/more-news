@@ -575,6 +575,27 @@ func cmdUninstall(args []string) error {
 	if !isAdmin() {
 		return fmt.Errorf("se requiere administrador")
 	}
+	// Si el desinstalador vive dentro de --app-dir no puede borrar su propio
+	// ejecutable: se copia a %TEMP% y se relanza desde allí.
+	self, _ := os.Executable()
+	appAbs, _ := filepath.Abs(*appDir)
+	if strings.HasPrefix(strings.ToLower(filepath.Clean(self)), strings.ToLower(appAbs)+`\`) {
+		temp := filepath.Join(os.TempDir(), "rss2ctl-uninstall.exe")
+		if err := copyFile(self, temp); err != nil {
+			return fmt.Errorf("no se pudo preparar el desinstalador temporal: %w", err)
+		}
+		childArgs := []string{"uninstall", "--app-dir", *appDir}
+		if *keepData {
+			childArgs = append(childArgs, "--keep-data")
+		}
+		cmd := exec.Command(temp, childArgs...)
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+		if err := cmd.Start(); err != nil {
+			return err
+		}
+		fmt.Println("Desinstalación iniciada desde", temp)
+		return nil
+	}
 	for _, n := range serviceNames {
 		if serviceState(n) != "not_installed" {
 			fmt.Println("eliminando servicio", n)
@@ -587,18 +608,12 @@ func cmdUninstall(args []string) error {
 		_ = os.Remove(current)
 		_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
 	}
-	_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", *appDir).Run()
+	_ = os.Remove(current)
+	_ = exec.Command("cmd.exe", "/c", "rmdir", current).Run()
+	data := filepath.Join(os.Getenv("ProgramData"), "RSS2")
+	cleanupArtifacts(*appDir, data, *keepData)
 	if !*keepData {
-		data := filepath.Join(os.Getenv("ProgramData"), "RSS2")
-		_ = exec.Command("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
 		fmt.Println("datos eliminados:", data)
-	}
-	for _, p := range []string{
-		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\RSS2`),
-		filepath.Join(os.Getenv("PUBLIC"), `Desktop\RSS2.lnk`),
-		filepath.Join(os.Getenv("USERPROFILE"), `Desktop\RSS2.lnk`),
-	} {
-		_ = os.RemoveAll(p)
 	}
 	fmt.Println("Desinstalación completada")
 	return nil
