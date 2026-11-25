@@ -2,8 +2,9 @@
 
 **Estado**: F1 completada (2026-11-24). F2 completada y probada desde cero
 (2026-11-25): `rss2ctl install` crea la instalación versionada, PostgreSQL,
-esquema, semillas y 12 servicios sin PowerShell. Queda F3 (UI nativa, accesos
-directos y registro de desinstalación).
+esquema, semillas y 12 servicios sin PowerShell. F3 tiene la ventana nativa
+compilada y revisada visualmente; falta la prueba de instalación completa desde
+la UI (requiere aceptar el UAC).
 **Sustituye**: `specs/11-windows-desktop/spec.md` §WIN-05 (migraciones) y la
 parte de actualización incremental de §WIN-07. El resto de WIN sigue vigente.
 
@@ -55,6 +56,18 @@ servicios, configuración de workers y GPU.
   1.655 feeds, 12/12 servicios y `/health` 200.
 - `windows/build.ps1` compila `bin/rss2ctl.exe`.
 - Queda F3: UI nativa, accesos directos y registro de desinstalación.
+
+### F3 ventana nativa (2026-11-25)
+
+- `windows/setup/main.cpp`: ventana Win32/GDI+ de 900×700 con el logo centrado
+  a 240 px, título, explicación y los 8 pasos con estado y barra de progreso.
+- Ejecuta `rss2ctl.exe install --progress-json` en un proceso hijo, lee los
+  eventos JSON y actualiza pasos/progreso. No usa PowerShell.
+- Al terminar crea accesos directos (menú Inicio y escritorio) y el registro de
+  desinstalación.
+- `--auto` inicia la instalación sin pulsar Instalar.
+- Compilado con MSVC (`windows/setup/build.ps1`). Revisado visualmente.
+- Pendiente: ejecución completa de la UI aceptando el UAC.
 
 ## 2. Problemas observados (línea base)
 
@@ -365,7 +378,7 @@ rss2ctl agent-token
 | F0 | Aprobar esta spec y congelar la línea base (instalación actual 12/12) | Spec aprobada | 0,5 día |
 | F1 | Generar `database/schema.sql`, `seed/`, `app.schema`; borrar migraciones y runners; adaptar Docker/Windows/check-schema/verify | Base creada desde un solo archivo | 1–2 días |
 | F2 | `rss2ctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | ✅ instalación desde cero probada | 3–4 días |
-| F3 | UI nativa: logo centrado/grande, explicación, 8 pasos, componentes, progreso, cancelar | `rss2-setup.exe` | 2–3 días |
+| F3 | UI nativa: logo centrado/grande, explicación, 8 pasos, componentes, progreso, cancelar | 🟡 UI compilada y revisada; instalación completa pendiente de UAC | 2-3 días |
 | F4 | Instalación versionada + limpieza de procesos + reintentos (DLL) | Reinstalación sin diálogos de DLL | 1–2 días |
 | F5 | Agente de bandeja + API `/api/agent` + token + notificaciones + menú | Icono, globos y toggles | 3–4 días |
 | F6 | Pruebas de aceptación en VM limpia y sobre instalación en marcha | Evidencia y logs | 1–2 días |

@@ -9,6 +9,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"net"
@@ -27,12 +28,13 @@ const (
 )
 
 type installOptions struct {
-	Payload  string
-	Version  string
-	AppDir   string
-	DataDir  string
-	Fresh    bool
-	SkipSeed bool
+	Payload      string
+	Version      string
+	AppDir       string
+	DataDir      string
+	Fresh        bool
+	SkipSeed     bool
+	ProgressJSON bool
 }
 
 type serviceSpec struct {
@@ -44,6 +46,17 @@ type serviceSpec struct {
 	ExtraEnv     map[string]string
 	HealthPort   int
 	AllowSecrets bool
+}
+
+func (o installOptions) report(step int, state, msg string) {
+	if !o.ProgressJSON {
+		fmt.Println(msg)
+		return
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"step": step, "state": state, "message": msg, "percent": step * 100 / 8,
+	})
+	fmt.Println(string(payload))
 }
 
 func randomAlpha(n int) string {
@@ -359,6 +372,7 @@ func cmdInstall(args []string) error {
 	dataDir := fs.String("data-dir", `C:\ProgramData\RSS2`, "datos")
 	fresh := fs.Bool("fresh", false, "borrar datos y base existentes")
 	skipSeed := fs.Bool("skip-seed", false, "no sembrar feeds")
+	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON por stdout")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -371,7 +385,9 @@ func cmdInstall(args []string) error {
 	if _, err := os.Stat(filepath.Join(*payload, "bin", "server.exe")); err != nil {
 		return fmt.Errorf("payload inválido: %w", err)
 	}
-	opt := installOptions{Payload: *payload, Version: *version, AppDir: *appDir, DataDir: *dataDir, Fresh: *fresh, SkipSeed: *skipSeed}
+	opt := installOptions{Payload: *payload, Version: *version, AppDir: *appDir, DataDir: *dataDir, Fresh: *fresh, SkipSeed: *skipSeed, ProgressJSON: *progressJSON}
+	opt.report(1, "running", "Comprobando requisitos")
+	opt.report(1, "done", "Requisitos comprobados")
 
 	// Detener y eliminar servicios previos; matar procesos con la app abierta.
 	for _, n := range serviceNames {
@@ -391,6 +407,7 @@ func cmdInstall(args []string) error {
 	}
 
 	// Versionado: copiar el payload y activar current.
+	opt.report(2, "running", "Copiando la aplicación")
 	versions := filepath.Join(*appDir, "versions")
 	dst := filepath.Join(versions, *version)
 	_ = os.RemoveAll(dst)
@@ -409,11 +426,13 @@ func cmdInstall(args []string) error {
 	if out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("mklink current: %v: %s", err, out)
 	}
+	opt.report(2, "done", "Aplicación copiada")
 
 	appCurrent := current
 	pgBin := filepath.Join(appCurrent, "pgsql", "bin")
 	pass := randomAlpha(24)
 	secret := randomHex(48)
+	opt.report(3, "running", "Generando configuración")
 	env := buildEnv(appCurrent, *dataDir, pass, secret)
 	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
 		env["TTS_API_KEY"] = randomHex(64)
@@ -423,11 +442,14 @@ func cmdInstall(args []string) error {
 	if err := writeEnv(envFile, env); err != nil {
 		return err
 	}
+	opt.report(3, "done", "Configuración generada")
 
+	opt.report(4, "running", "Inicializando PostgreSQL")
 	fmt.Println("inicializando PostgreSQL")
 	if err := ensurePostgres(opt, appCurrent, pgBin, pass, *fresh); err != nil {
 		return err
 	}
+	opt.report(4, "done", "PostgreSQL en marcha")
 	// Crear la base y aplicar el esquema monolítico.
 	envPG := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
 	existsOut := psqlOutput(pgBin, pass, "postgres", "SELECT 1 FROM pg_database WHERE datname='rss'")
@@ -436,6 +458,7 @@ func cmdInstall(args []string) error {
 			return fmt.Errorf("createdb: %w", err)
 		}
 	}
+	opt.report(5, "running", "Preparando la base de datos")
 	schema := filepath.Join(appCurrent, "database", "schema.sql")
 	seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
 	if _, err := os.Stat(schema); err != nil {
@@ -459,8 +482,10 @@ func cmdInstall(args []string) error {
 	}
 	_ = runEnv(envPG, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
 		"UPDATE app.feature_flags SET enabled=true WHERE key IN ("+flags+")")
+	opt.report(5, "done", "Base de datos preparada")
 
 	// Servicios.
+	opt.report(6, "running", "Registrando servicios")
 	winsw := filepath.Join(appCurrent, "bin", "winsw.exe")
 	logs := filepath.Join(*dataDir, "logs")
 	if _, err := os.Stat(winsw); err != nil {
@@ -489,13 +514,16 @@ func cmdInstall(args []string) error {
 		)
 	}
 	for _, s := range specs {
+		opt.report(6, "running", "Registrando "+s.ID)
 		fmt.Println("registrando", s.ID)
 		if err := installService(opt, appCurrent, winsw, logs, env, s); err != nil {
 			return err
 		}
 	}
+	opt.report(6, "done", "Servicios registrados")
 
 	// Health.
+	opt.report(7, "running", "Comprobando el API")
 	deadline := time.Now().Add(120 * time.Second)
 	for time.Now().Before(deadline) {
 		if httpHealth() {
@@ -506,8 +534,10 @@ func cmdInstall(args []string) error {
 	if !httpHealth() {
 		return fmt.Errorf("el API no responde en /health")
 	}
+	opt.report(7, "done", "API operativa")
 	ok := fmt.Sprintf("installed_at=%s\napp_dir=%s\nport=%d\nservice_account=NT AUTHORITY\\NetworkService\n", time.Now().Format("2006-01-02T15:04:05"), appCurrent, appPort)
 	_ = os.WriteFile(filepath.Join(*dataDir, "install-ok.txt"), []byte(ok), 0o644)
+	opt.report(8, "done", "Instalación completada")
 	fmt.Println("Instalación completada")
 	return nil
 }

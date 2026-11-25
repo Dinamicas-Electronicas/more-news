@@ -137,6 +137,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "go build rss2ctl fallo" }
 } finally { Pop-Location }
 
+# Ventana nativa del instalador (F3).
+$setupBuild = Join-Path $PSScriptRoot "setup\build.ps1"
+if (Test-Path $setupBuild) {
+    Step "Compilando la ventana del instalador"
+    & $setupBuild -OutDir (Join-Path $Root "dist\windows\setup") -Rss2Ctl (Join-Path $BinDir "rss2ctl.exe")
+    if ($LASTEXITCODE -ne 0) { throw "build del instalador nativo fallo" }
+}
+
 # --- 2b) WinSW: wrapper de servicios ----------------------------------------
 # Un .exe normal no se puede registrar con New-Service (error 1053: no
 # implementa el protocolo del SCM). WinSW lo envuelve, reinicia al fallar y
