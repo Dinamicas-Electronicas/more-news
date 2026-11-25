@@ -300,3 +300,22 @@ td {
 .tooltip {
   @apply absolute z-50 px-2 py-1 text-xs bg-rss-bg-secondary border border-rss-border rounded shadow-lg text-rss-text-primary;
 }
+
+/* Tema claro: los grises pensados para fondo oscuro se oscurecen en
+ * superficies claras. Dentro de paneles oscuros se mantienen claros. */
+.text-gray-50 { color: #1E2D26; }
+.text-gray-100 { color: #2C3B34; }
+.text-gray-200 { color: #43554C; }
+.text-gray-300 { color: #5C7268; }
+.text-gray-400 { color: #6B7F75; }
+
+[class*="bg-gray-7"] .text-gray-50, [class*="bg-gray-8"] .text-gray-50,
+[class*="bg-gray-9"] .text-gray-50, .bg-black .text-gray-50 { color: #F7FAF8; }
+[class*="bg-gray-7"] .text-gray-100, [class*="bg-gray-8"] .text-gray-100,
+[class*="bg-gray-9"] .text-gray-100, .bg-black .text-gray-100 { color: #EDF4F0; }
+[class*="bg-gray-7"] .text-gray-200, [class*="bg-gray-8"] .text-gray-200,
+[class*="bg-gray-9"] .text-gray-200, .bg-black .text-gray-200 { color: #DDE9E2; }
+[class*="bg-gray-7"] .text-gray-300, [class*="bg-gray-8"] .text-gray-300,
+[class*="bg-gray-9"] .text-gray-300, .bg-black .text-gray-300 { color: #C2D4CA; }
+[class*="bg-gray-7"] .text-gray-400, [class*="bg-gray-8"] .text-gray-400,
+[class*="bg-gray-9"] .text-gray-400, .bg-black .text-gray-400 { color: #9DB3A8; }

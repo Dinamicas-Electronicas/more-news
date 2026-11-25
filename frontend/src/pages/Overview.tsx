@@ -213,17 +213,22 @@ export function Overview() {
           <div className="space-y-3">
             {stats?.top_countries?.slice(0, 6).map((country, idx) => (
               <div key={country.pais_id} className="flex items-center gap-3">
-                <span className="w-6 text-xs font-mono text-gray-400">{idx + 1}</span>
+                <span className="w-6 text-xs font-mono text-rss-text-secondary">{idx + 1}</span>
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-medium text-gray-50 truncate">{country.pais_nombre}</p>
-                  <div className="mt-1 h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                  <p className="text-sm font-medium text-rss-text-primary truncate">{country.pais_nombre}</p>
+                  {country.sources?.length ? (
+                    <p className="text-[10px] text-rss-text-secondary truncate" title={country.sources.map(s => `${s.nombre} (${s.count})`).join(' · ')}>
+                      {country.sources.slice(0, 2).map(s => `${s.nombre} (${s.count})`).join(' · ')}
+                    </p>
+                  ) : null}
+                  <div className="mt-1 h-1.5 bg-rss-bg-secondary rounded-full overflow-hidden">
                     <div 
-                      className="h-full bg-primary-50 rounded-full"
+                      className="h-full bg-rss-green-bright rounded-full"
                       style={{ width: `${Math.min((country.count / (stats?.top_countries?.[0]?.count || 1)) * 100, 100)}%` }}
                     />
                   </div>
                 </div>
-                <span className="text-xs font-mono text-gray-400">{country.count}</span>
+                <span className="text-xs font-mono text-rss-text-secondary">{country.count}</span>
               </div>
             ))}
             {!stats?.top_countries?.length && (

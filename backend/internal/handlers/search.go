@@ -502,6 +502,26 @@ func GetStats(c *gin.Context) {
 				log.Error().Err(err).Msg("GetStats: scan top_countries")
 				break
 			}
+			// Fuentes (feeds) que más aportan a este país. Se limita a las 3
+			// primeras; el endpoint está cacheado.
+			if cs.Count > 0 {
+				srcRows, srcErr := db.GetPool().Query(ctx, `
+					SELECT fuente_nombre, COUNT(*) AS count
+					FROM noticias
+					WHERE pais_id = $1 AND fuente_nombre <> ''
+					GROUP BY fuente_nombre
+					ORDER BY count DESC
+					LIMIT 3`, cs.PaisID)
+				if srcErr == nil {
+					for srcRows.Next() {
+						var src models.CountrySource
+						if err := srcRows.Scan(&src.Nombre, &src.Count); err == nil {
+							cs.Sources = append(cs.Sources, src)
+						}
+					}
+					srcRows.Close()
+				}
+			}
 			stats.TopCountries = append(stats.TopCountries, cs)
 		}
 	} else {

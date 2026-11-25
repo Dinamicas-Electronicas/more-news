@@ -231,10 +231,17 @@ type CategoryStat struct {
 }
 
 type CountryStat struct {
-	PaisID    int64  `json:"pais_id"`
-	PaisName  string `json:"pais_nombre"`
-	FlagEmoji string `json:"flag_emoji"`
-	Count     int64  `json:"count"`
+	PaisID    int64           `json:"pais_id"`
+	PaisName  string          `json:"pais_nombre"`
+	FlagEmoji string          `json:"flag_emoji"`
+	Count     int64           `json:"count"`
+	Sources   []CountrySource `json:"sources,omitempty"`
+}
+
+// CountrySource es una de las fuentes (feeds) que más aportan noticias a un país.
+type CountrySource struct {
+	Nombre string `json:"nombre"`
+	Count  int64  `json:"count"`
 }
 
 type LanguageStat struct {

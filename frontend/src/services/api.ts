@@ -177,7 +177,7 @@ export interface Stats {
   translation_stats_4d: Array<{ hour: string; total: number; items: number }>
   translation_stats_5d: Array<{ hour: string; total: number; items: number }>
   top_categories: Array<{ categoria_id: number; categoria_nombre: string; count: number }>
-  top_countries: Array<{ pais_id: number; pais_nombre: string; flag_emoji: string; count: number }>
+  top_countries: Array<{ pais_id: number; pais_nombre: string; flag_emoji: string; count: number; sources?: Array<{ nombre: string; count: number }> }>
 }
 
 // ---------------------------------------------------------------------------
