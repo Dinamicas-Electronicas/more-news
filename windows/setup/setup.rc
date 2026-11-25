@@ -1,0 +1,35 @@
+#include <windows.h>
+
+// Icono de la ventana y del ejecutable (LoadIconW usa el ID 1).
+1 ICON "..\\assets\\rss2.ico"
+
+// Manifiesto: el instalador debe pedir elevación (UAC) al arrancar.
+1 RT_MANIFEST "setup.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 1,0,0,0
+ PRODUCTVERSION 1,0,0,0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_APP
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040a04b0"
+        BEGIN
+            VALUE "CompanyName", "Dinamicas Electronicas"
+            VALUE "FileDescription", "Instalador de RSS2"
+            VALUE "FileVersion", "1.0.0.0"
+            VALUE "InternalName", "rss2-setup"
+            VALUE "OriginalFilename", "rss2-setup.exe"
+            VALUE "ProductName", "RSS2"
+            VALUE "ProductVersion", "1.0.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x40a, 1200
+    END
+END

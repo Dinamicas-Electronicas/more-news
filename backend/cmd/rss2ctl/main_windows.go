@@ -404,6 +404,15 @@ func runPSQL(pgBin, user, pass, host, port, db string, args ...string) error {
 	return cmd.Run()
 }
 
+// currentDir devuelve <app>\current si existe (instalación versionada).
+func currentDir(appDir string) string {
+	current := filepath.Join(appDir, "current")
+	if _, err := os.Stat(current); err == nil {
+		return current
+	}
+	return appDir
+}
+
 func cmdDB(args []string) error {
 	if len(args) == 0 {
 		return fmt.Errorf("uso: rss2ctl db reset|apply")
@@ -420,13 +429,13 @@ func cmdDB(args []string) error {
 		return err
 	}
 	if *schema == "" {
-		*schema = filepath.Join(*appDir, "database", "schema.sql")
+		*schema = filepath.Join(currentDir(*appDir), "database", "schema.sql")
 	}
 	if *seed == "" {
-		*seed = filepath.Join(*appDir, "database", "seed", "core.sql")
+		*seed = filepath.Join(currentDir(*appDir), "database", "seed", "core.sql")
 	}
 	if *pgBin == "" {
-		*pgBin = filepath.Join(*appDir, "pgsql", "bin")
+		*pgBin = filepath.Join(currentDir(*appDir), "pgsql", "bin")
 	}
 	user, pass, host, port, db, err := readDBConfig(*envFile)
 	if err != nil {
@@ -480,7 +489,7 @@ func cmdVerify(args []string) error {
 	user, pass, host, port, db, dbErr := readDBConfig(*envFile)
 	schemaVersion := ""
 	if dbErr == nil {
-		psql := exec.Command(filepath.Join(*appDir, "pgsql", "bin", "psql.exe"),
+		psql := exec.Command(filepath.Join(currentDir(*appDir), "pgsql", "bin", "psql.exe"),
 			"-h", host, "-p", port, "-U", user, "-d", db, "-tA", "-c",
 			"SELECT version FROM app.schema WHERE id")
 		psql.Env = append(os.Environ(), "PGPASSWORD="+pass)
@@ -513,48 +522,101 @@ func cmdVerify(args []string) error {
 
 // --- stage versionado -------------------------------------------------------
 
-// copyTree copia un árbol de directorios. No usa filepath.Walk porque en
-// Windows trata la raíz de un junction como un symlink y no desciende en él
-// (el payload puede llegar como junction junto al instalador). os.Stat y
-// os.ReadDir sí siguen el enlace.
 func copyTree(src, dst string) error {
-	info, err := os.Stat(src)
+	return copyTreeProgress(src, dst, nil)
+}
+
+// copyTreeProgress copia y avisa del avance cada pocos segundos.
+func copyTreeProgress(src, dst string, progress func(done, total int64)) error {
+	total, _ := treeSize(src)
+	var done int64
+	last := time.Now()
+	notify := func(n int64) {
+		done += n
+		if progress == nil || time.Since(last) < 3*time.Second {
+			return
+		}
+		last = time.Now()
+		progress(done, total)
+	}
+	var walk func(string, string) error
+	walk = func(from, to string) error {
+		info, err := os.Stat(from)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			if err := copyFile(from, to); err != nil {
+				return err
+			}
+			notify(info.Size())
+			return nil
+		}
+		if err := os.MkdirAll(to, 0o755); err != nil {
+			return err
+		}
+		entries, err := os.ReadDir(from)
+		if err != nil {
+			return fmt.Errorf("leer %s: %w", from, err)
+		}
+		for _, entry := range entries {
+			childFrom := filepath.Join(from, entry.Name())
+			childTo := filepath.Join(to, entry.Name())
+			fi, err := os.Stat(childFrom)
+			if err != nil {
+				continue
+			}
+			if fi.IsDir() {
+				// No seguir enlaces dentro del payload: evita bucles y copias
+				// fuera del árbol.
+				if entry.Type()&os.ModeSymlink != 0 {
+					continue
+				}
+				if err := walk(childFrom, childTo); err != nil {
+					return err
+				}
+				continue
+			}
+			if err := copyFile(childFrom, childTo); err != nil {
+				return fmt.Errorf("copiar %s: %w", childFrom, err)
+			}
+			notify(fi.Size())
+		}
+		return nil
+	}
+	return walk(src, dst)
+}
+
+// treeSize suma el tamaño de los archivos regulares del árbol.
+func treeSize(root string) (int64, error) {
+	var total int64
+	info, err := os.Stat(root)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if !info.IsDir() {
-		return copyFile(src, dst)
+		return info.Size(), nil
 	}
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		return err
-	}
-	entries, err := os.ReadDir(src)
+	entries, err := os.ReadDir(root)
 	if err != nil {
-		return fmt.Errorf("leer %s: %w", src, err)
+		return 0, err
 	}
 	for _, entry := range entries {
-		from := filepath.Join(src, entry.Name())
-		to := filepath.Join(dst, entry.Name())
-		fi, err := os.Stat(from)
+		fi, err := os.Stat(filepath.Join(root, entry.Name()))
 		if err != nil {
 			continue
 		}
 		if fi.IsDir() {
-			// No seguir enlaces dentro del payload: evita bucles y copias
-			// fuera del árbol.
 			if entry.Type()&os.ModeSymlink != 0 {
 				continue
 			}
-			if err := copyTree(from, to); err != nil {
-				return err
-			}
+			sub, _ := treeSize(filepath.Join(root, entry.Name()))
+			total += sub
 			continue
 		}
-		if err := copyFile(from, to); err != nil {
-			return fmt.Errorf("copiar %s: %w", from, err)
-		}
+		total += fi.Size()
 	}
-	return nil
+	return total, nil
 }
 
 // --- desinstalación ---------------------------------------------------------

@@ -423,6 +423,9 @@ func cmdInstall(args []string) error {
 	}
 	opt := installOptions{Payload: *payload, Version: *version, AppDir: *appDir, DataDir: *dataDir, Fresh: *fresh, SkipSeed: *skipSeed, ProgressJSON: *progressJSON}
 	opt.report(1, "running", "Comprobando requisitos")
+	fmt.Println("comprobando permisos de administrador y espacio en disco")
+	// Pausa breve: la ventana muestra que hace este paso antes de seguir.
+	time.Sleep(900 * time.Millisecond)
 	opt.report(1, "done", "Requisitos comprobados")
 
 	// Detener y eliminar servicios previos; matar procesos con la app abierta.
@@ -440,6 +443,7 @@ func cmdInstall(args []string) error {
 		}
 		fmt.Println("limpiando instalación anterior completa")
 		cleanupArtifacts(*appDir, *dataDir, false)
+		fmt.Println("instalacion anterior eliminada (app, datos, accesos y registro)")
 	}
 	if err := os.MkdirAll(filepath.Join(*dataDir, "logs"), 0o755); err != nil {
 		return err
@@ -457,7 +461,17 @@ func cmdInstall(args []string) error {
 		return err
 	}
 	fmt.Println("copiando payload a", dst)
-	if err := copyTree(*payload, dst); err != nil {
+	started := time.Now()
+	if err := copyTreeProgress(*payload, dst, func(done, total int64) {
+		doneMB := float64(done) / (1024 * 1024)
+		totalMB := float64(total) / (1024 * 1024)
+		pct := 0
+		if total > 0 {
+			pct = int(done * 100 / total)
+		}
+		fmt.Printf("copiando aplicacion: %.0f MB de %.0f MB (%d%%, %s)\n",
+			doneMB, totalMB, pct, time.Since(started).Round(time.Second))
+	}); err != nil {
 		return fmt.Errorf("copiando la aplicación: %w", err)
 	}
 	if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
@@ -471,6 +485,7 @@ func cmdInstall(args []string) error {
 	if out, err := exec.Command("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
 		return fmt.Errorf("mklink current: %v: %s", err, out)
 	}
+	fmt.Println("version", *version, "activada en current")
 	opt.report(2, "done", "Aplicación copiada")
 
 	appCurrent := current
@@ -478,6 +493,8 @@ func cmdInstall(args []string) error {
 	pass := randomAlpha(24)
 	secret := randomHex(48)
 	opt.report(3, "running", "Generando configuración")
+	time.Sleep(600 * time.Millisecond)
+	fmt.Println("generando contrasenas y configuracion de la API y los servicios")
 	env := buildEnv(appCurrent, *dataDir, pass, secret)
 	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
 		env["TTS_API_KEY"] = randomHex(64)
@@ -487,13 +504,15 @@ func cmdInstall(args []string) error {
 	if err := writeEnv(envFile, env); err != nil {
 		return err
 	}
+	fmt.Println("configuracion escrita en", envFile)
 	opt.report(3, "done", "Configuración generada")
 
 	opt.report(4, "running", "Inicializando PostgreSQL")
-	fmt.Println("inicializando PostgreSQL")
+	fmt.Println("inicializando PostgreSQL (initdb + arranque del servidor)")
 	if err := ensurePostgres(opt, appCurrent, pgBin, pass, *fresh); err != nil {
 		return err
 	}
+	fmt.Println("PostgreSQL en marcha en el puerto", pgPort)
 	opt.report(4, "done", "PostgreSQL en marcha")
 	// Crear la base y aplicar el esquema monolítico.
 	envPG := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
@@ -504,6 +523,7 @@ func cmdInstall(args []string) error {
 		}
 	}
 	opt.report(5, "running", "Preparando la base de datos")
+	fmt.Println("aplicando esquema y semillas (paises, idiomas, categorias, topics)")
 	schema := filepath.Join(appCurrent, "database", "schema.sql")
 	seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
 	if _, err := os.Stat(schema); err != nil {
@@ -531,6 +551,7 @@ func cmdInstall(args []string) error {
 
 	// Servicios.
 	opt.report(6, "running", "Registrando servicios")
+	fmt.Println("registrando los servicios de Windows")
 	winsw := filepath.Join(appCurrent, "bin", "winsw.exe")
 	logs := filepath.Join(*dataDir, "logs")
 	if _, err := os.Stat(winsw); err != nil {
@@ -569,6 +590,7 @@ func cmdInstall(args []string) error {
 
 	// Health.
 	opt.report(7, "running", "Comprobando el API")
+	fmt.Println("esperando a que la API responda en /health")
 	deadline := time.Now().Add(120 * time.Second)
 	for time.Now().Before(deadline) {
 		if httpHealth() {

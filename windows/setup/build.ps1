@@ -24,20 +24,37 @@ if (Test-Path $vswhere) {
 }
 
 $exe = Join-Path $OutDir "rss2-setup.exe"
+$res = Join-Path $OutDir "setup.res"
+Push-Location $PSScriptRoot
+try {
+    & rc.exe /nologo /fo "$res" "setup.rc"
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar setup.rc (icono/manifiesto)" }
+} finally {
+    Pop-Location
+}
+
 Push-Location $OutDir
 try {
     & cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /DUNICODE /D_UNICODE `
-        (Join-Path $PSScriptRoot "main.cpp") `
-        /link /SUBSYSTEM:WINDOWS "/MANIFESTUAC:level='requireAdministrator' uiAccess='false'" `
-        "/OUT:$exe" gdiplus.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib advapi32.lib user32.lib gdi32.lib
+        (Join-Path $PSScriptRoot "main.cpp") "$res" `
+        /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
+        gdiplus.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib advapi32.lib user32.lib gdi32.lib
     if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar rss2-setup.exe" }
 } finally {
     Pop-Location
 }
 
 $assets = Join-Path $Root "windows\assets"
-Copy-Item (Join-Path $assets "rss2-logo.png") $OutDir -Force
-Copy-Item (Join-Path $assets "rss2.ico") $OutDir -Force
+foreach ($name in @("rss2-logo.png", "rss2.ico")) {
+    $dst = Join-Path $OutDir $name
+    try {
+        Copy-Item (Join-Path $assets $name) $dst -Force -ErrorAction Stop
+    } catch {
+        # Un instalador anterior puede tener el logo abierto; si ya existe, vale.
+        if (-not (Test-Path $dst)) { throw }
+        Write-Warning "No se pudo actualizar $name (en uso); se usa el existente."
+    }
+}
 if (-not $SkipCtl) {
     if (-not $Rss2Ctl) { $Rss2Ctl = Join-Path $Root "dist\windows\payload-desktop\bin\rss2ctl.exe" }
     if (-not (Test-Path $Rss2Ctl)) { throw "Falta rss2ctl.exe: $Rss2Ctl" }
@@ -46,4 +63,5 @@ if (-not $SkipCtl) {
 
 Write-Host "Instalador nativo: $exe"
 Remove-Item (Join-Path $OutDir 'main.obj') -Force -ErrorAction SilentlyContinue
+Remove-Item $res -Force -ErrorAction SilentlyContinue
 Get-ChildItem $OutDir | Select-Object Name, Length
