@@ -36,6 +36,12 @@ no hay Docker, Redis ni nginx. Las diferencias que afectan al código son:
   genera `windows/service-xml.ps1` (probado sin instalar nada con
   `windows\tests\service-xml.tests.ps1`). `SECRET_KEY` y `TTS_API_KEY` solo se
   pasan a `RSS2Server`/`RSS2TTS`; el resto corre como `NetworkService`.
+- **MSI**: `windows/build-msi.ps1` + `windows/installer-msi.wxs` (WiX 5/6)
+  son 100 % declarativos (sin custom actions): copian los ficheros y registran
+  el servicio `RSS2Bootstrap`, que en el primer arranque ejecuta
+  `bin\rss2ctl.exe install --in-place` (motor Go, sin PowerShell) para
+  PostgreSQL, el esquema y los servicios. `windows\build.ps1 -Msi
+  -SkipInstaller` genera `dist\windows\RSS2-{Core,Desktop}-<v>-x64.msi`.
 - **Esquema monolítico**: `database/schema.sql` es la única fuente de verdad y
   se aplica solo sobre una base vacía. `database/seed/core.sql` siembra países,
   categorías, idiomas y configuración. No hay migraciones incrementales,
@@ -112,7 +118,8 @@ npm run build                # tsc && vite build
 make windows          # solo binarios con la SPA embebida -> bin/windows/*.exe
 ```
 La aceptación completa (VM limpia, reinicio, upgrade, restore) está en
-`windows/VM-TEST.md`; el workflow `.github/workflows/windows.yml` es manual.
+`windows/VM-TEST.md`; el workflow `.github/workflows/windows.yml` se lanza a
+mano o con un tag `v*` (en ese caso publica el MSI como GitHub Release).
 
 
 ### Docker startup

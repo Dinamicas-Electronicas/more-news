@@ -103,6 +103,22 @@ func runEnv(env []string, name string, args ...string) error {
 	return cmd.Run()
 }
 
+// envValue lee una clave del rss2.env sin cargar todo el fichero.
+func envValue(path, key string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	prefix := key + "="
+	for _, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, prefix) {
+			return strings.TrimSpace(strings.TrimPrefix(line, prefix))
+		}
+	}
+	return ""
+}
+
 func writeEnv(path string, env map[string]string) error {
 	keys := make([]string, 0, len(env))
 	for k := range env {
@@ -245,10 +261,10 @@ func buildEnv(appCurrent, dataDir, pass, secret string) map[string]string {
 	return map[string]string{
 		"SERVER_HOST": "127.0.0.1", "SERVER_PORT": fmt.Sprint(appPort),
 		"DATABASE_URL": fmt.Sprintf("postgres://rss:%s@127.0.0.1:%d/rss?sslmode=disable", pass, pgPort),
-		"SECRET_KEY": secret, "REDIS_URL": "",
+		"SECRET_KEY":   secret, "REDIS_URL": "",
 		"RSS2_DATA_DIR": dataDir, "PG_BIN_DIR": filepath.Join(appCurrent, "pgsql", "bin"),
-		"WIKI_IMAGES_PATH": filepath.Join(dataDir, "wiki_images"),
-		"TTS_AUDIO_PATH": filepath.Join(dataDir, "tts_audio"),
+		"WIKI_IMAGES_PATH":       filepath.Join(dataDir, "wiki_images"),
+		"TTS_AUDIO_PATH":         filepath.Join(dataDir, "tts_audio"),
 		"DOCKER_CONTROL_ENABLED": "false", "SQL_JOBS_ENABLED": "true",
 		"DB_MAX_CONNS": "10", "RSS_POKE_INTERVAL_MIN": "15", "RSS_MAX_WORKERS": "20",
 		"RSS_MAX_FAILURES": "10", "RSS_FEED_TIMEOUT": "60",
@@ -259,20 +275,20 @@ func buildEnv(appCurrent, dataDir, pass, secret string) map[string]string {
 		"LANG_DETECT_BATCH": "1000", "LANG_DETECT_SLEEP": "60",
 		"NER_LANG": "es", "NER_BATCH": "64",
 		"ENTITY_CONFIG_PATH": filepath.Join(appCurrent, "entity_config.json"),
-		"EMB_MODEL": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
-		"EMB_BATCH": "128", "EMB_DEVICE": "cpu", "EMB_LANGS": "es",
+		"EMB_MODEL":          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+		"EMB_BATCH":          "128", "EMB_DEVICE": "cpu", "EMB_LANGS": "es",
 		"EMB_HOST": "127.0.0.1", "EMB_PORT": "6000",
-		"HF_HOME": filepath.Join(appCurrent, "ai", "models", "hf"),
-		"CT2_MODEL_PATH": filepath.Join(appCurrent, "ai", "models", "nllb-ct2"),
-		"UNIVERSAL_MODEL": "facebook/nllb-200-distilled-600M",
+		"HF_HOME":          filepath.Join(appCurrent, "ai", "models", "hf"),
+		"CT2_MODEL_PATH":   filepath.Join(appCurrent, "ai", "models", "nllb-ct2"),
+		"UNIVERSAL_MODEL":  "facebook/nllb-200-distilled-600M",
 		"CT2_COMPUTE_TYPE": "int8", "MAX_SEQ_PER_CALL": "8", "TRANSLATOR_BATCH": "16",
 		"EMBEDDINGS_URL": "http://127.0.0.1:6000", "TTS_URL": "http://127.0.0.1:7000",
 		"TTS_HOST": "127.0.0.1", "TTS_ENGINES": "chatterbox,melotts,openvoice",
-		"TTS_AUDIO_DIR": filepath.Join(dataDir, "tts_audio"),
-		"TTS_VOICES_DIR": filepath.Join(dataDir, "tts_voices"),
-		"TTS_TMP_DIR": filepath.Join(dataDir, "tts_tmp"),
+		"TTS_AUDIO_DIR":            filepath.Join(dataDir, "tts_audio"),
+		"TTS_VOICES_DIR":           filepath.Join(dataDir, "tts_voices"),
+		"TTS_TMP_DIR":              filepath.Join(dataDir, "tts_tmp"),
 		"TTS_CHATTERBOX_MODEL_DIR": filepath.Join(dataDir, "models", "chatterbox"),
-		"TTS_OPENVOICE_MODEL_DIR": filepath.Join(dataDir, "models", "openvoice"),
+		"TTS_OPENVOICE_MODEL_DIR":  filepath.Join(dataDir, "models", "openvoice"),
 	}
 }
 
@@ -409,16 +425,24 @@ func cmdInstall(args []string) error {
 	skipSeed := fs.Bool("skip-seed", false, "no sembrar feeds")
 	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON por stdout")
 	online := fs.String("online", "", "URL base o manifiesto para descargar los componentes")
+	inPlace := fs.Bool("in-place", false, "usar la aplicación ya copiada en --app-dir (la instala el MSI)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
-	if *online == "" && *payload == "" {
-		return fmt.Errorf("falta --payload o --online")
+	if *inPlace && *fresh {
+		return fmt.Errorf("--in-place no se puede combinar con --fresh")
+	}
+	if *online == "" && *payload == "" && !*inPlace {
+		return fmt.Errorf("falta --payload, --online o --in-place")
 	}
 	if !isAdmin() {
 		return fmt.Errorf("se requiere administrador")
 	}
-	if *online == "" {
+	if *inPlace {
+		if _, err := os.Stat(filepath.Join(*appDir, "bin", "server.exe")); err != nil {
+			return fmt.Errorf("instalación in-place inválida: %w", err)
+		}
+	} else if *online == "" {
 		if _, err := os.Stat(filepath.Join(*payload, "bin", "server.exe")); err != nil {
 			return fmt.Errorf("payload inválido: %w", err)
 		}
@@ -453,63 +477,103 @@ func cmdInstall(args []string) error {
 	if err := os.MkdirAll(filepath.Join(*dataDir, "services"), 0o755); err != nil {
 		return err
 	}
+	// Los servicios corren como NetworkService (S-1-5-20), que no pertenece a
+	// Usuarios: necesita leer el payload y escribir logs/servicios/datos.
+	_ = run("icacls.exe", *dataDir, "/inheritance:r", "/grant:r",
+		"*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-20:(OI)(CI)F")
+	_ = run("icacls.exe", filepath.Join(*dataDir, "logs"), "/grant:r", "*S-1-5-32-545:(OI)(CI)(RX)")
 
-	// Versionado: copiar el payload y activar current.
-	opt.report(2, "running", "Copiando la aplicación")
-	versions := filepath.Join(*appDir, "versions")
-	dst := filepath.Join(versions, *version)
-	_ = os.RemoveAll(dst)
-	if err := os.MkdirAll(versions, 0o755); err != nil {
-		return err
-	}
-	if *online != "" {
-		fmt.Println("descargando componentes desde", *online)
-		if err := fetchComponents(opt, *online, dst); err != nil {
-			return fmt.Errorf("descargando componentes: %w", err)
-		}
+	// Versionado: copiar el payload y activar current. Con --in-place (MSI) los
+	// ficheros ya están en --app-dir y no se copian ni se crea el junction.
+	appCurrent := ""
+	if *inPlace {
+		opt.report(2, "running", "Comprobando la aplicación instalada")
+		appCurrent, _ = filepath.Abs(*appDir)
+		fmt.Println("usando la aplicación instalada en", appCurrent)
+		opt.report(2, "done", "Aplicación en su sitio")
 	} else {
-		fmt.Println("copiando aplicación a", dst)
-		started := time.Now()
-		if err := copyTreeProgress(*payload, dst, func(done, total int64) {
-			doneMB := float64(done) / (1024 * 1024)
-			totalMB := float64(total) / (1024 * 1024)
-			pct := 0
-			if total > 0 {
-				pct = int(done * 100 / total)
-			}
-			fmt.Printf("copiando aplicación: %.0f MB de %.0f MB (%d%%, %s)\n",
-				doneMB, totalMB, pct, time.Since(started).Round(time.Second))
-		}); err != nil {
-			return fmt.Errorf("copiando la aplicación: %w", err)
+		opt.report(2, "running", "Copiando la aplicación")
+		versions := filepath.Join(*appDir, "versions")
+		dst := filepath.Join(versions, *version)
+		_ = os.RemoveAll(dst)
+		if err := os.MkdirAll(versions, 0o755); err != nil {
+			return err
 		}
+		if *online != "" {
+			fmt.Println("descargando componentes desde", *online)
+			if err := fetchComponents(opt, *online, dst); err != nil {
+				return fmt.Errorf("descargando componentes: %w", err)
+			}
+		} else {
+			fmt.Println("copiando aplicación a", dst)
+			started := time.Now()
+			if err := copyTreeProgress(*payload, dst, func(done, total int64) {
+				doneMB := float64(done) / (1024 * 1024)
+				totalMB := float64(total) / (1024 * 1024)
+				pct := 0
+				if total > 0 {
+					pct = int(done * 100 / total)
+				}
+				fmt.Printf("copiando aplicación: %.0f MB de %.0f MB (%d%%, %s)\n",
+					doneMB, totalMB, pct, time.Since(started).Round(time.Second))
+			}); err != nil {
+				return fmt.Errorf("copiando la aplicación: %w", err)
+			}
+		}
+		if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
+			return fmt.Errorf("la copia quedó incompleta (falta bin\\server.exe en %s): %w", dst, err)
+		}
+		current := filepath.Join(*appDir, "current")
+		if _, err := os.Lstat(current); err == nil {
+			_ = os.Remove(current)
+			_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
+		}
+		if out, err := hiddenCmd("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
+			return fmt.Errorf("mklink current: %v: %s", err, out)
+		}
+		fmt.Println("versión", *version, "activada en current")
+		opt.report(2, "done", "Aplicación copiada")
+		appCurrent = current
 	}
-	if _, err := os.Stat(filepath.Join(dst, "bin", "server.exe")); err != nil {
-		return fmt.Errorf("la copia quedó incompleta (falta bin\\server.exe en %s): %w", dst, err)
+	runPythonSelfTest(filepath.Join(appCurrent, "ai", "python.exe"))
+	// Read-only para los servicios; escritura solo en la caché de HuggingFace.
+	_ = run("icacls.exe", appCurrent, "/grant", "*S-1-5-20:(OI)(CI)(RX)")
+	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "models")); err == nil {
+		_ = os.MkdirAll(filepath.Join(appCurrent, "ai", "models", "hf"), 0o755)
+		_ = run("icacls.exe", filepath.Join(appCurrent, "ai", "models"), "/grant", "*S-1-5-20:(OI)(CI)(M)")
 	}
-	runPythonSelfTest(filepath.Join(dst, "ai", "python.exe"))
-	current := filepath.Join(*appDir, "current")
-	if _, err := os.Lstat(current); err == nil {
-		_ = os.Remove(current)
-		_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
-	}
-	if out, err := hiddenCmd("cmd.exe", "/c", "mklink", "/J", current, dst).CombinedOutput(); err != nil {
-		return fmt.Errorf("mklink current: %v: %s", err, out)
-	}
-	fmt.Println("versión", *version, "activada en current")
-	opt.report(2, "done", "Aplicación copiada")
-
-	appCurrent := current
 	pgBin := filepath.Join(appCurrent, "pgsql", "bin")
+	envFile := filepath.Join(*dataDir, "rss2.env")
 	pass := randomAlpha(24)
 	secret := randomHex(48)
+	// Reinstalar sobre datos existentes (MSI: upgrade/reparación) debe conservar
+	// la contraseña del clúster y SECRET_KEY; si se regeneran, la API no puede
+	// conectarse a la base que ya existe.
+	if !*fresh {
+		if _, err := os.Stat(filepath.Join(*dataDir, "pgdata", "PG_VERSION")); err == nil {
+			if _, oldPass, _, _, _, err := readDBConfig(envFile); err != nil || oldPass == "" {
+				return fmt.Errorf("hay una base de datos en %s pero no se puede leer su contraseña de %s; usa --fresh para reinstalar desde cero", filepath.Join(*dataDir, "pgdata"), envFile)
+			}
+		}
+		if _, oldPass, _, _, _, err := readDBConfig(envFile); err == nil && oldPass != "" {
+			pass = oldPass
+		}
+		if oldSecret := envValue(envFile, "SECRET_KEY"); oldSecret != "" {
+			secret = oldSecret
+		}
+	}
 	opt.report(3, "running", "Generando configuración")
 	time.Sleep(600 * time.Millisecond)
 	fmt.Println("generando contraseñas y configuración de la API y los servicios")
 	env := buildEnv(appCurrent, *dataDir, pass, secret)
-	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
-		env["TTS_API_KEY"] = randomHex(64)
+	if oldKey := envValue(envFile, "TTS_API_KEY"); oldKey != "" {
+		env["TTS_API_KEY"] = oldKey
 	}
-	envFile := filepath.Join(*dataDir, "rss2.env")
+	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "TTS_INSTALLED")); err == nil {
+		if env["TTS_API_KEY"] == "" {
+			env["TTS_API_KEY"] = randomHex(64)
+		}
+	}
 	env["RSS2_ENV_FILE"] = envFile
 	if err := writeEnv(envFile, env); err != nil {
 		return err
@@ -533,14 +597,24 @@ func cmdInstall(args []string) error {
 		}
 	}
 	opt.report(5, "running", "Preparando la base de datos")
-	fmt.Println("aplicando esquema y semillas (países, idiomas, categorías, topics)")
-	schema := filepath.Join(appCurrent, "database", "schema.sql")
-	seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
-	if _, err := os.Stat(schema); err != nil {
-		return fmt.Errorf("falta database/schema.sql en el payload")
-	}
-	if err := applySchema(pgBin, pass, schema, seed); err != nil {
-		return err
+	// schema.sql es un dump: solo se aplica sobre una base vacía. En una
+	// reinstalación/upgrade (MSI) el esquema existente se conserva.
+	hasSchema := psqlOutput(pgBin, pass, "rss", "SELECT to_regclass('app.schema') IS NOT NULL")
+	if hasSchema != "t" {
+		if existsOut == "1" {
+			return fmt.Errorf("la base de datos existente no usa el esquema monolítico; instala desde cero (install --fresh)")
+		}
+		fmt.Println("aplicando esquema y semillas (países, idiomas, categorías, topics)")
+		schema := filepath.Join(appCurrent, "database", "schema.sql")
+		seed := filepath.Join(appCurrent, "database", "seed", "core.sql")
+		if _, err := os.Stat(schema); err != nil {
+			return fmt.Errorf("falta database/schema.sql en el payload")
+		}
+		if err := applySchema(pgBin, pass, schema, seed); err != nil {
+			return err
+		}
+	} else {
+		fmt.Println("esquema monolítico existente; se conserva")
 	}
 	if !*skipSeed {
 		countOut := psqlOutput(pgBin, pass, "rss", "SELECT count(*) FROM feeds")
@@ -614,6 +688,12 @@ func cmdInstall(args []string) error {
 	opt.report(7, "done", "API operativa")
 	ok := fmt.Sprintf("installed_at=%s\napp_dir=%s\nport=%d\nservice_account=NT AUTHORITY\\NetworkService\n", time.Now().Format("2006-01-02T15:04:05"), appCurrent, appPort)
 	_ = os.WriteFile(filepath.Join(*dataDir, "install-ok.txt"), []byte(ok), 0o644)
+	// El servicio de arranque ya cumplió: los servicios de la aplicación son
+	// Automatic y arrancan solos en los siguientes reinicios. Dejarlo en
+	// Manual evita repetir la instalación en cada boot.
+	if serviceState("RSS2Bootstrap") != "not_installed" {
+		_ = run("sc.exe", "config", "RSS2Bootstrap", "start=", "demand")
+	}
 	opt.report(8, "done", "Instalación completada")
 	fmt.Println("Instalación completada")
 	return nil

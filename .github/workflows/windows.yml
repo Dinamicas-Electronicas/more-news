@@ -1,14 +1,23 @@
-# RSS2 — instalador Windows todo-en-uno.
+# RSS2 — instalador Windows (MSI) todo-en-uno.
 #
 # Construye binarios Go nativos (con la SPA embebida), PostgreSQL portable,
-# pgvector compilado con MSVC e Inno Setup. Sube el .exe como artefacto.
+# pgvector compilado con MSVC y el MSI con WiX. El MSI es 100 % declarativo:
+# instala los ficheros y el servicio RSS2Bootstrap, que en el primer arranque
+# ejecuta bin\rss2ctl.exe (motor Go) para inicializar la base y los servicios.
 #
-# Nota: no se ejecuta en cada push (descarga PostgreSQL y compila pgvector).
-# Se lanza a mano para validar el instalador en un runner desechable.
+# Al empujar un tag `v*` (o a mano con publish_release) el MSI se publica como
+# GitHub Release junto a su SHA-256. Con un certificado configurado en los
+# secretos se firma el MSI (Authenticode); sin él Windows puede mostrar el
+# aviso de SmartScreen.
+#
+# No se ejecuta en cada push: descarga PostgreSQL, compila pgvector y
+# (opcionalmente) el pack de IA.
 
 name: Windows Installer
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       with_desktop:
@@ -23,15 +32,31 @@ on:
         description: "Incluir TTS (experimental)"
         type: boolean
         default: false
+      version:
+        description: "Versión X.Y.Z (vacío = la del tag, o 1.0.0 si no es un tag)"
+        type: string
+        default: ""
+      publish_release:
+        description: "Crear un GitHub Release con el MSI"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
+# Un tag no debe cancelar la ejecución de otro tag; las validaciones manuales
+# del mismo ref sí se pueden solapar sin riesgo.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   installer:
-    name: Instalador Windows x64
+    name: Instalador Windows x64 (MSI)
     runs-on: windows-latest
-    timeout-minutes: 120
+    timeout-minutes: 180
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
 
     steps:
       - uses: actions/checkout@v4
@@ -49,22 +74,41 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Inno Setup
-        run: choco install innosetup --no-progress -y
-
       - name: Version desde el tag
         id: ver
         shell: pwsh
         env:
           RSS2_BUILD_REF: ${{ github.ref_name }}
+          RSS2_REF_TYPE: ${{ github.ref_type }}
+          RSS2_INPUT_VERSION: ${{ inputs.version }}
+          RSS2_PUBLISH: ${{ inputs.publish_release }}
         run: |
-          $v = if ($env:RSS2_BUILD_REF -match '^v(\d+\.\d+\.\d+)$') { $Matches[1] } else { '1.0.0' }
+          # El ProductVersion de un MSI solo admite X.Y.Z: los tags con sufijo
+          # (-rc1) se rechazan para que la versión del release y la del MSI no
+          # se desincronicen.
+          $v = ''
+          if ($env:RSS2_REF_TYPE -eq 'tag') {
+            if ($env:RSS2_BUILD_REF -notmatch '^v(\d+\.\d+\.\d+)$') {
+              throw "El tag $($env:RSS2_BUILD_REF) debe ser vX.Y.Z (sin sufijos) para generar el MSI."
+            }
+            $v = $Matches[1]
+          }
+          if (-not $v -and $env:RSS2_INPUT_VERSION) {
+            if ($env:RSS2_INPUT_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+              throw "version debe ser X.Y.Z (recibido: $($env:RSS2_INPUT_VERSION))."
+            }
+            $v = $env:RSS2_INPUT_VERSION
+          }
+          if (-not $v -and $env:RSS2_PUBLISH -eq 'true' -and $env:RSS2_REF_TYPE -ne 'tag') {
+            throw 'publish_release requiere un tag v* o el campo version (X.Y.Z).'
+          }
+          if (-not $v) { $v = '1.0.0' }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       - name: Paridad de textclean
         shell: pwsh
         run: |
-          # make parity no existe en Windows y los dos copias del paquete no
+          # make parity no existe en Windows y las dos copias del paquete no
           # pueden divergir (se compilan en contextos Docker distintos).
           $left = @(Get-ChildItem backend/internal/textclean -File -Filter *.go |
             ForEach-Object { (Get-FileHash -Algorithm SHA256 $_.FullName).Hash } | Sort-Object)
@@ -88,8 +132,8 @@ jobs:
       - name: Comprobar la SPA embebida
         shell: pwsh
         run: |
-          # El job del instalador compila con -tags webui, pero eso solo se
-          # ejercita alli: aqui se compila y se prueba antes de empaquetar.
+          # El payload se compila con -tags webui, pero eso solo se ejercita
+          # alli: aqui se compila y se prueba antes de empaquetar.
           Push-Location frontend
           try {
             & npm.cmd ci
@@ -110,59 +154,217 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'go test -tags webui fallo' }
           } finally { Pop-Location }
 
-      - name: Construir instalador
+      - name: Construir el MSI
         shell: pwsh
         env:
           RSS2_BUILD_VERSION: ${{ steps.ver.outputs.version }}
           RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
           RSS2_BUILD_AI: ${{ inputs.with_ai }}
           RSS2_BUILD_TTS: ${{ inputs.with_tts }}
+          RSS2_REF_TYPE: ${{ github.ref_type }}
           RSS2_WEBVIEW2_CAB: ${{ vars.RSS2_WEBVIEW2_CAB }}
           RSS2_WEBVIEW2_SHA256: ${{ vars.RSS2_WEBVIEW2_SHA256 }}
         run: |
           $desktop = $env:RSS2_BUILD_DESKTOP -eq 'true'
+          # En un tag, si el repositorio tiene configurada la CAB de WebView2,
+          # se publica la edición de escritorio; si no, el núcleo (SPA en el
+          # navegador), que no necesita la CAB. Las ejecuciones manuales
+          # respetan el input with_desktop.
+          $hasCab = $env:RSS2_WEBVIEW2_CAB -and $env:RSS2_WEBVIEW2_SHA256
+          if (-not $desktop -and $env:RSS2_REF_TYPE -eq 'tag' -and $hasCab) {
+            $desktop = $true
+          }
           $tts = $env:RSS2_BUILD_TTS -eq 'true'
           $ai = $tts -or ($env:RSS2_BUILD_AI -eq 'true')
-          .\windows\build.ps1 -Version $env:RSS2_BUILD_VERSION -WithAI:$ai -WithTTS:$tts -CoreOnly:(-not $desktop)
+          # -SkipInstaller omite el .exe de Inno: aquí solo se publica el MSI.
+          .\windows\build.ps1 -Version $env:RSS2_BUILD_VERSION -WithAI:$ai -WithTTS:$tts `
+            -CoreOnly:(-not $desktop) -Msi -SkipInstaller
 
-      - name: Instalar y verificar en el runner
+      - name: Instalar y verificar el MSI en el runner
         shell: pwsh
         env:
           RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
+          RSS2_REF_TYPE: ${{ github.ref_type }}
+          RSS2_WEBVIEW2_CAB: ${{ vars.RSS2_WEBVIEW2_CAB }}
+          RSS2_WEBVIEW2_SHA256: ${{ vars.RSS2_WEBVIEW2_SHA256 }}
         run: |
-          $setup = Get-ChildItem dist/windows -Filter 'RSS2-Setup-*.exe' | Select-Object -First 1
+          $desktop = $env:RSS2_BUILD_DESKTOP -eq 'true'
+          $hasCab = $env:RSS2_WEBVIEW2_CAB -and $env:RSS2_WEBVIEW2_SHA256
+          if (-not $desktop -and $env:RSS2_REF_TYPE -eq 'tag' -and $hasCab) {
+            $desktop = $true
+          }
+          $msi = Get-ChildItem dist/windows -Filter 'RSS2-*.msi' | Select-Object -First 1
+          if (-not $msi) { throw 'No se generó ningún MSI.' }
           $appDir = Join-Path $env:ProgramFiles 'RSS2'
-          $logPath = Join-Path $env:RUNNER_TEMP 'rss2-setup.log'
-          $process = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$logPath`"" -Wait -PassThru -WindowStyle Hidden
-          if ($process.ExitCode -ne 0) { throw "Setup terminó con código $($process.ExitCode)." }
-          & (Join-Path $appDir 'verify.ps1') -AppDir $appDir -RequireDesktop:($env:RSS2_BUILD_DESKTOP -eq 'true')
-          if ($LASTEXITCODE -ne 0) { throw 'La comprobación de RSS2 ha fallado.' }
-          if ($env:RSS2_BUILD_DESKTOP -eq 'true') {
-            $desktop = Start-Process -FilePath (Join-Path $appDir 'RSS2.exe') -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
-            if (-not $desktop.WaitForExit(75000)) {
-              Stop-Process -InputObject $desktop -Force
+          $logPath = Join-Path $env:RUNNER_TEMP 'rss2-msi.log'
+
+          $install = Start-Process msiexec.exe -Wait -PassThru -WindowStyle Hidden `
+            -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v `"$logPath`""
+          if ($install.ExitCode -ne 0) {
+            Get-Content $logPath -Tail 120 | Write-Host
+            throw "msiexec /i terminó con código $($install.ExitCode)."
+          }
+
+          # El MSI no ejecuta nada: arranca el servicio RSS2Bootstrap, que
+          # inicializa PostgreSQL/servicios en segundo plano. Hay que esperar.
+          $ready = $false
+          $deadline = (Get-Date).AddMinutes(15)
+          while ((Get-Date) -lt $deadline) {
+            try {
+              $health = Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8080/health' -TimeoutSec 3
+              if ($health.StatusCode -eq 200) { $ready = $true; break }
+            } catch { }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $ready) {
+            foreach ($dir in @((Join-Path $appDir 'bootstrap'), (Join-Path $env:ProgramData 'RSS2\logs'))) {
+              Get-ChildItem $dir -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
+                Write-Host "--- $($_.FullName)"
+                Get-Content $_.FullName -Tail 80 | Write-Host
+              }
+            }
+            throw 'RSS2 no respondió en /health: la inicialización del primer arranque falló.'
+          }
+
+          # /health aparece antes de que rss2ctl termine de escribir el marcador
+          # y de dejar el bootstrap en Manual; se espera para que la prueba sea
+          # determinista.
+          $okFile = Join-Path $env:ProgramData 'RSS2\install-ok.txt'
+          $okDeadline = (Get-Date).AddMinutes(5)
+          while (-not (Test-Path $okFile) -and (Get-Date) -lt $okDeadline) { Start-Sleep -Seconds 2 }
+          if (-not (Test-Path $okFile)) { throw 'rss2ctl no escribió install-ok.txt.' }
+
+          # El motor Go verifica /health, el esquema y los servicios.
+          & (Join-Path $appDir 'bin\rss2ctl.exe') verify --app-dir $appDir
+          if ($LASTEXITCODE -ne 0) { throw 'rss2ctl verify falló.' }
+
+          if ($desktop) {
+            $app = Start-Process -FilePath (Join-Path $appDir 'RSS2.exe') -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
+            if (-not $app.WaitForExit(75000)) {
+              Stop-Process -InputObject $app -Force
               throw 'RSS2 Desktop superó el tiempo de espera.'
             }
-            if ($desktop.ExitCode -ne 0) { throw "RSS2 Desktop terminó con código $($desktop.ExitCode)." }
+            if ($app.ExitCode -ne 0) { throw "RSS2 Desktop terminó con código $($app.ExitCode)." }
           }
+
+          # Desinstalar también se prueba: servicios fuera y ficheros borrados,
+          # conservando C:\ProgramData\RSS2.
+          $uninstallLog = Join-Path $env:RUNNER_TEMP 'rss2-msi-uninstall.log'
+          $uninstall = Start-Process msiexec.exe -Wait -PassThru -WindowStyle Hidden `
+            -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart /l*v `"$uninstallLog`""
+          if ($uninstall.ExitCode -ne 0) {
+            Get-Content $uninstallLog -Tail 120 | Write-Host
+            throw "msiexec /x terminó con código $($uninstall.ExitCode)."
+          }
+          $left = @(Get-Service -Name 'RSS2*' -ErrorAction SilentlyContinue)
+          if ($left.Count -gt 0) { throw "Quedaron servicios: $($left.Name -join ', ')" }
+          if (Test-Path (Join-Path $appDir 'bin\server.exe')) { throw 'Quedaron ficheros de la aplicación.' }
+          if (-not (Test-Path (Join-Path $env:ProgramData 'RSS2\rss2.env'))) {
+            throw 'La desinstalación borró los datos (debe conservarlos).'
+          }
+
+      # Authenticode. Sin certificado, Windows puede mostrar "Windows protegió
+      # su PC" al descargar el MSI: es una decisión de reputación/firma, no del
+      # formato del instalador.
+      - name: Firmar el MSI (opcional)
+        shell: pwsh
+        env:
+          RSS2_SIGN_PFX_BASE64: ${{ secrets.RSS2_SIGN_PFX_BASE64 }}
+          RSS2_SIGN_PFX_PASSWORD: ${{ secrets.RSS2_SIGN_PFX_PASSWORD }}
+        run: |
+          if (-not $env:RSS2_SIGN_PFX_BASE64) {
+            Write-Warning 'Sin certificado de firma: el MSI se publica sin firmar y SmartScreen puede avisar.'
+            exit 0
+          }
+          $signtool = (Get-Command signtool.exe -ErrorAction SilentlyContinue).Source
+          if (-not $signtool) {
+            $signtool = Get-ChildItem "$env:ProgramFiles(x86)\Windows Kits\10\bin\*\x64\signtool.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $signtool) { throw 'No se encontró signtool.exe.' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'rss2-sign.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:RSS2_SIGN_PFX_BASE64))
+            Get-ChildItem dist/windows -Filter 'RSS2-*.msi' | ForEach-Object {
+              & $signtool sign /fd SHA256 /f $pfx /p $env:RSS2_SIGN_PFX_PASSWORD `
+                /tr http://timestamp.digicert.com /td SHA256 $_.FullName
+              if ($LASTEXITCODE -ne 0) { throw "No se pudo firmar $($_.Name)." }
+            }
+          } finally {
+            Remove-Item -LiteralPath $pfx -Force -ErrorAction SilentlyContinue
+          }
+
+      # El checksum se calcula antes de subir el artefacto para que viaje con
+      # el MSI.
+      - name: Checksum
+        shell: pwsh
+        run: |
+          $msis = @(Get-ChildItem dist/windows/RSS2-*.msi)
+          if (-not $msis) { throw 'No se generó ningún MSI.' }
+          $lines = foreach ($msi in $msis) {
+            $h = (Get-FileHash -Algorithm SHA256 $msi.FullName).Hash.ToLower()
+            "$h  $($msi.Name)"
+          }
+          Set-Content -Path dist/windows/SHA256SUMS.txt -Value $lines -Encoding ascii
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: RSS2-Windows-Setup-Internal
-          path: dist/windows/RSS2-Setup-*.exe
+          name: RSS2-Windows-MSI
+          path: dist/windows/RSS2-*.msi
           if-no-files-found: error
-
-      - name: Checksum
-        shell: pwsh
-        run: |
-          Get-ChildItem dist/windows/RSS2-Setup-*.exe | ForEach-Object {
-            $h = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
-            "$h  $($_.Name)" | Tee-Object -FilePath dist/windows/SHA256SUMS.txt
-          }
 
       - name: Subir checksums
         uses: actions/upload-artifact@v4
         with:
           name: RSS2-Windows-SHA256
           path: dist/windows/SHA256SUMS.txt
+          if-no-files-found: error
+
+  # Publica el MSI como GitHub Release. Se ejecuta con un tag v* o a mano
+  # marcando publish_release; necesita permiso de escritura, que este job pide
+  # aparte del `contents: read` global.
+  publish:
+    name: Publicar release
+    needs: installer
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RSS2-Windows-MSI
+          path: release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: RSS2-Windows-SHA256
+          path: release
+
+      - name: Comprobar el límite de GitHub Releases
+        run: |
+          # GitHub rechaza assets de 2 GiB o más. La variante con IA supera ese
+          # tamaño: hay que publicarla en otro host.
+          for f in release/RSS2-*.msi; do
+            size=$(stat -c%s "$f")
+            if [ "$size" -ge 2147483648 ]; then
+              echo "::error::$f pesa $size bytes; GitHub Releases admite como máximo 2 GiB por asset."
+              exit 1
+            fi
+          done
+
+      - name: Publicar en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          # En un tag se reutiliza el tag que disparó el workflow; en una
+          # ejecución manual se crea v<versión> desde el commit actual.
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.installer.outputs.version) }}
+          name: RSS2 ${{ needs.installer.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/RSS2-*.msi
+            release/SHA256SUMS.txt

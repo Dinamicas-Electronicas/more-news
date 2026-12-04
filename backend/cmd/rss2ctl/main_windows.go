@@ -369,6 +369,9 @@ func cmdCleanup(args []string) error {
 		return err
 	}
 	prefix := strings.ToLower(filepath.Clean(*appDir)) + `\`
+	// El servicio de arranque vive bajo appDir\bootstrap y es el proceso padre
+	// de rss2ctl; si se matara, el SCM daría la instalación por fallida.
+	bootstrap := strings.ToLower(filepath.Join(filepath.Clean(*appDir), "bootstrap")) + `\`
 	procs, err := listProcesses()
 	if err != nil {
 		return err
@@ -377,7 +380,7 @@ func cmdCleanup(args []string) error {
 	killed := 0
 	for _, p := range procs {
 		lp := strings.ToLower(p.Path)
-		if p.PID == self || !strings.HasPrefix(lp, prefix) {
+		if p.PID == self || !strings.HasPrefix(lp, prefix) || strings.HasPrefix(lp, bootstrap) {
 			continue
 		}
 		fmt.Printf("proceso %s (PID %d)\n", p.Path, p.PID)
@@ -670,6 +673,7 @@ func cmdUninstall(args []string) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
 	keepData := fs.Bool("keep-data", false, "conservar C:\\ProgramData\\RSS2")
+	keepApp := fs.Bool("keep-app", false, "no borrar el directorio de la aplicación (lo hace el MSI)")
 	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -694,7 +698,7 @@ func cmdUninstall(args []string) error {
 	// ejecutable: se copia a %TEMP% y se relanza desde allí.
 	self, _ := os.Executable()
 	appAbs, _ := filepath.Abs(*appDir)
-	if strings.HasPrefix(strings.ToLower(filepath.Clean(self)), strings.ToLower(appAbs)+`\`) {
+	if !*keepApp && strings.HasPrefix(strings.ToLower(filepath.Clean(self)), strings.ToLower(appAbs)+`\`) {
 		temp := filepath.Join(os.TempDir(), "rss2ctl-uninstall.exe")
 		if err := copyFile(self, temp); err != nil {
 			return fmt.Errorf("no se pudo preparar el desinstalador temporal: %w", err)
@@ -739,14 +743,24 @@ func cmdUninstall(args []string) error {
 			deleteService(n)
 		}
 	}
+	// El servicio de arranque solo se usa en la primera instalación; si se
+	// desinstala a mano, hay que quitarlo también para no dejar un servicio
+	// apuntando a un binario inexistente.
+	if serviceState("RSS2Bootstrap") != "not_installed" {
+		deleteService("RSS2Bootstrap")
+	}
 	_ = cmdCleanup([]string{"--app-dir", *appDir})
 	current := filepath.Join(*appDir, "current")
 	if _, err := os.Lstat(current); err == nil {
 		_ = os.Remove(current)
 		_ = hiddenCmd("cmd.exe", "/c", "rmdir", current).Run()
 	}
-	_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", *appDir).Run()
-	report(13, "done", "Aplicación eliminada")
+	if *keepApp {
+		report(13, "done", "Aplicación detenida (los ficheros los elimina el MSI)")
+	} else {
+		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", *appDir).Run()
+		report(13, "done", "Aplicación eliminada")
+	}
 
 	data := filepath.Join(os.Getenv("ProgramData"), "RSS2")
 	if !*keepData {

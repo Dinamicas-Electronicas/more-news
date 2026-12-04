@@ -49,20 +49,25 @@ variable vacía (Docker) escucha en todas las interfaces.
 ## Construcción
 
 Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
-(`nmake`) y [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php).
+(`nmake`), [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php) (solo para el
+`.exe` legacy) y .NET SDK 8+ (el script instala el CLI de WiX 5/6 como herramienta
+global).
 
 ```powershell
 .\preparar-entorno.ps1              # comprueba el entorno de build
 .\preparar-entorno.ps1 -Instalar    # instala lo que falte con winget (admin)
 
-# Núcleo interno: SPA embebida + servicios, sin ventana propia
-.\windows\build.ps1 -CoreOnly -WithAI:$false
+# MSI (recomendado): núcleo interno, sin ventana propia
+.\windows\build.ps1 -Msi -SkipInstaller -CoreOnly -WithAI:$false
 
-# Edición de escritorio completa (CAB de WebView2 y su SHA-256)
-.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+# MSI de escritorio completo (CAB de WebView2 y su SHA-256)
+.\windows\build.ps1 -Msi -SkipInstaller -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
 
 # Alternativa sin CAB: runtime WebView2 ya instalado en el equipo
-.\windows\build.ps1 -WebViewDir "C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.33"
+.\windows\build.ps1 -Msi -SkipInstaller -WebViewDir "C:\Program Files (x86)\Microsoft\EdgeWebView\Application\158.0.4370.33"
+
+# Instalador .exe de Inno (legacy)
+.\windows\build.ps1 -CoreOnly -WithAI:$false
 
 # Instalador online (~2 MB) con componentes descargables y manifiesto
 .\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
@@ -73,9 +78,54 @@ Requiere Windows 11 x64 con Go 1.26+, Node 24+, Visual Studio Build Tools
 > regenéralo con `windows\build-online.ps1` antes de publicar. `dist\` no se
 > versiona: es salida de build.
 
-Salidas: `dist\windows\RSS2-Setup-<versión>.exe` (escritorio),
-`dist\windows\RSS2-Setup-Core-<versión>.exe` (núcleo interno) y
-`dist\windows\RSS2-Setup-Online-<versión>.exe` + `components\*.zip`.
+Salidas: `dist\windows\RSS2-Desktop-<versión>-x64.msi` (escritorio),
+`dist\windows\RSS2-Core-<versión>-x64.msi` (núcleo interno), además de los
+`RSS2-Setup-*.exe` de Inno si no se pasa `-SkipInstaller`.
+
+### Instalación del MSI
+
+El MSI copia los ficheros de forma declarativa en `C:\Program Files\RSS2`; no
+ejecuta `install.ps1`. Un *custom action* lanza `bin\rss2ctl.exe` (motor Go,
+sin PowerShell), que genera `rss2.env`, inicializa PostgreSQL, aplica
+`database\schema.sql` + semilla, registra los servicios WinSW y espera a
+`/health`. Al desinstalar, `rss2ctl` para y elimina los servicios y el MSI
+borra los ficheros; `C:\ProgramData\RSS2` se conserva.
+
+### Publicación automática (GitHub Actions)
+
+`.github/workflows/windows.yml` compila el MSI en un runner de Windows y lo
+publica como **GitHub Release**:
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+El tag debe ser `vX.Y.Z` (el `ProductVersion` de un MSI no admite sufijos como
+`-rc1`). El release recibe `RSS2-*.msi` + `SHA256SUMS.txt` como assets. Si el
+repositorio tiene configuradas las variables `RSS2_WEBVIEW2_CAB` y
+`RSS2_WEBVIEW2_SHA256` (Settings → Secrets and variables → Actions →
+Variables) se construye la edición de escritorio; si no, el núcleo con la SPA
+en el navegador.
+
+Para publicar sin crear un tag se lanza a mano (Actions → Windows Installer →
+Run workflow) con `version` y `publish_release`, o con `with_desktop`,
+`with_ai` y `with_tts` para variantes completas.
+
+### Aviso de SmartScreen y firma
+
+Cambiar de `.exe` a `.msi` **no elimina** el aviso «Windows protegió su PC»:
+SmartScreen decide por reputación y firma del binario descargado, no por el
+formato. Para que un MSI descargado no muestre el aviso hay que firmarlo con un
+certificado de firma de código (Authenticode); uno EV da reputación inmediata.
+El workflow firma el MSI automáticamente si existen los secretos
+`RSS2_SIGN_PFX_BASE64` (PFX en base64) y `RSS2_SIGN_PFX_PASSWORD`; sin ellos el
+release se publica sin firmar.
+
+> Un MSI con el pack de IA completo pesa ~2,2-2,6 GB y **supera el límite de
+> 2 GiB por asset de GitHub Releases**. Por eso el release de un tag es el
+> núcleo (o escritorio sin IA); para distribuir la variante con IA usa otro
+> host o el instalador online por componentes.
 
 Para compilar solo los binarios, sin MSVC ni Inno Setup:
 
@@ -91,32 +141,58 @@ Pruebas que no necesitan instalar nada:
 cd backend; go test ./...               # incluye la SPA embebida (-tags webui en CI)
 ```
 
-El workflow `.github/workflows/windows.yml` es manual: comprueba paridad de
-`textclean`, pruebas de los dos módulos Go, la SPA embebida, construye el
-instalador, lo instala en el runner, ejecuta `verify.ps1` y `RSS2.exe
---smoke-test`, y publica el `.exe` con su SHA-256.
+El workflow `.github/workflows/windows.yml` se lanza a mano o con un tag `v*`:
+comprueba paridad de `textclean`, pruebas de los dos módulos Go y la SPA
+embebida, construye el MSI, lo instala en el runner, ejecuta
+`rss2ctl verify` (y `RSS2.exe --smoke-test` en la edición de escritorio),
+lo desinstala para comprobar servicios/ficheros y publica el `.msi` con su
+SHA-256.
 
 ## Instalación, actualización y desinstalación
 
-El `.exe` copia los ficheros, para los servicios anteriores y ejecuta
-`install.ps1`, que:
+El MSI es **100 % declarativo**: no contiene *custom actions* ni ejecuta
+scripts. Copia los ficheros en `C:\Program Files\RSS2`, crea los accesos
+directos y registra el servicio **`RSS2Bootstrap`** (WinSW, LocalSystem,
+Automático). Windows Installer lo arranca al terminar (`ServiceControl
+Start="install"`) y ese servicio ejecuta `bin\rss2ctl.exe` (motor Go, sin
+PowerShell), que:
 
-1. crea `%ProgramData%\RSS2` con ACL restringida y genera contraseña de
-   PostgreSQL y `SECRET_KEY` (`rss2.env`);
-2. `initdb` con `scram-sha-256`, UTF-8, locale ICU `es` (con reintento en `C`),
-   `listen_addresses=127.0.0.1` y puerto 55432;
+1. crea `%ProgramData%\RSS2` con ACL restringida (SYSTEM, Administradores y
+   NetworkService) y genera contraseña de PostgreSQL y `SECRET_KEY`
+   (`rss2.env`); en una reinstalación conserva las credenciales existentes;
+2. `initdb` con `scram-sha-256`, UTF-8 y locale `C`, `listen_addresses=127.0.0.1`
+   y puerto 55432;
 3. registra `RSS2Postgres` y espera a que acepte conexiones;
 4. crea la base `rss` y aplica el **esquema monolítico** (`database\schema.sql` + semilla)
-   en una base vacía (`app.schema` guarda versión y hash);
-5. siembra `feeds.csv` si la tabla `feeds` está vacía y aún no se sembró;
+   solo si `app.schema` no existe (en upgrades se conserva);
+5. siembra `feeds.csv` si la tabla `feeds` está vacía;
 6. activa las feature flags de los trabajos SQL disponibles;
 7. escribe `rss2.env` y registra cada servicio con WinSW;
-8. espera `http://127.0.0.1:8080/health` y **aborta con el código de error**
-   (la ruta del log aparece en el mensaje) si el API no responde.
+8. espera `http://127.0.0.1:8080/health`, escribe `install-ok.txt` y deja
+   `RSS2Bootstrap` en **Manual** para no repetir la inicialización en cada
+   arranque (los servicios de la aplicación son Automáticos).
+
+El MSI no espera a que termine la inicialización: `Start="install"` solo pide
+al SCM que arranque el servicio. Si falla, el diagnóstico queda en
+`bootstrap\RSS2Bootstrap.*.log` y en `%ProgramData%\RSS2\logs`. Al
+desinstalar, el propio MSI para y elimina los servicios (`ServiceControl`) y
+borra los ficheros; `C:\ProgramData\RSS2` se conserva.
+
+Si quieres que el instalador **ni siquiera pida arrancar** el servicio de
+bootstrap (cero ejecución durante la instalación), compila con
+`windows\build-msi.ps1 -NoStart`: la inicialización ocurrirá en el siguiente
+arranque del equipo.
+
+El `.exe` legacy de Inno Setup copia los ficheros y ejecuta `install.ps1`, que
+hace el mismo trabajo con PowerShell.
 
 Reparar o actualizar sin instalador (como administrador):
 
 ```powershell
+# Instalación MSI (motor Go)
+& "C:\Program Files\RSS2\bin\rss2ctl.exe" install --in-place --app-dir "C:\Program Files\RSS2"
+
+# Instalación legacy de Inno Setup
 powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" -AppDir "C:\Program Files\RSS2"
 ```
 
@@ -242,16 +318,18 @@ descubrimiento de feeds.
   su SHA-256 (`-WebViewCab`/`-WebViewSha256`), o la carpeta de un runtime
   instalado (`-WebViewDir`). Sin ninguno solo se puede construir `-CoreOnly`
   (abre la SPA en el navegador).
-- **Firma de código**: el `.exe` no está firmado; Windows puede mostrar avisos
-  de SmartScreen.
+- **Firma de código**: el MSI se firma solo si el workflow tiene los secretos
+  `RSS2_SIGN_PFX_BASE64`/`RSS2_SIGN_PFX_PASSWORD`; sin certificado, Windows
+  puede mostrar el aviso de SmartScreen al descargarlo.
 - **TTS**: experimental en Windows (MeloTTS/Chatterbox/OpenVoice necesitan
   toolchain C++ y alguna rueda no oficial). Si falla, el build continúa sin TTS.
 - **PDF**: `weasyprint` requiere GTK/Pango y queda fuera de la edición nativa.
 - **Traducción**: `NLLB-200 distilled 600M` está bajo CC BY-NC 4.0; una
   distribución comercial necesita derechos compatibles o un modelo sustituto
   (ver §redistribución de la spec).
-- **Sin MSI**: solo se genera un instalador `.exe` (Inno Setup). Para GPO/Intune
-  hace falta un wrapper MSI.
+- **Assets de GitHub**: el MSI con el pack de IA completo supera el límite de
+  2 GiB por asset de GitHub Releases; el release de un tag es el núcleo o la
+  edición de escritorio sin IA. Para GPO/Intune el `.msi` sirve directamente.
 - **Un solo equipo**: la caché es en memoria (`internal/cache/memory.go`), no
   hay Redis ni varias réplicas. `remote-worker` y los perfiles de
   monitorización/GPU son de la edición servidor.

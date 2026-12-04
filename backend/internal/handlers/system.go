@@ -313,11 +313,11 @@ func GetSystemInfo(c *gin.Context) {
 			Pending: pending, Done: done, Error: failed,
 			Last5Min: last5, RatePerMin: float64(int(rate*10)) / 10,
 		},
-		"news":    gin.H{"total": newsTotal, "feeds": feedsTotal},
-		"workers": systemWorkers{Type: wType, Workers: wWorkers, Status: wStatus, Mode: mode},
-		"system":  getHardware(),
+		"news":     gin.H{"total": newsTotal, "feeds": feedsTotal},
+		"workers":  systemWorkers{Type: wType, Workers: wWorkers, Status: wStatus, Mode: mode},
+		"system":   getHardware(),
 		"services": services,
-		"gpu":     readGPUInfo(),
+		"gpu":      readGPUInfo(),
 	})
 }
 

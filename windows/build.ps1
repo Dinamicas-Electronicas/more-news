@@ -2,6 +2,11 @@
 #
 #   powershell -ExecutionPolicy Bypass -File windows\build.ps1
 #   powershell ... -File windows\build.ps1 -PgVersion 16.6 -SkipInstaller
+#   powershell ... -File windows\build.ps1 -Msi -SkipInstaller   # solo MSI
+#
+# -Msi genera dist\windows\RSS2-*.msi con WiX; -MsiNoStart no pide al SCM
+# arrancar RSS2Bootstrap durante la instalación (se inicializa al reiniciar).
+# -SkipInstaller omite Inno Setup.
 #
 # Requisitos: Go 1.26+, Node 24+, Visual Studio Build Tools (nmake) e Inno Setup 6 o 7.
 # Ver windows\README.md.
@@ -19,6 +24,8 @@ param(
     [bool]$WithAI        = $true,
     [switch]$WithTTS,
     [switch]$CoreOnly,
+    [switch]$Msi,
+    [switch]$MsiNoStart,
     [switch]$SkipInstaller
 )
 
@@ -284,6 +291,13 @@ URL=http://127.0.0.1:8080
 }
 
 # --- 6) instalador ------------------------------------------------------------
+if ($Msi) {
+    Step "Compilando el instalador MSI"
+    & (Join-Path $PSScriptRoot "build-msi.ps1") -Payload $Payload -Version $Version `
+        -OutDir (Join-Path $Root "dist\windows") -NoStart:$MsiNoStart
+    if ($LASTEXITCODE -ne 0) { throw "El instalador MSI falló" }
+}
+
 if ($SkipInstaller) {
     Step "Payload listo en $Payload (sin Inno Setup)"
     exit 0

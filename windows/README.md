@@ -1,9 +1,14 @@
 # Instalador Windows (todo-en-uno)
 
-Este directorio construye `RSS2-Setup-x.y.z.exe` para Windows 11 x64. El programa
+Este directorio construye `RSS2-Core-x.y.z-x64.msi` /
+`RSS2-Desktop-x.y.z-x64.msi` para Windows 11 x64 (WiX 5/6). El programa
 `RSS2.exe` abre una ventana Win32 con WebView2 privado. El backend sirve la SPA
-en `http://127.0.0.1:8080`. Setup instala los servicios y sus dependencias.
-`-CoreOnly` genera una variante interna que abre la SPA en el navegador.
+en `http://127.0.0.1:8080`. El MSI es 100 % declarativo (sin custom actions):
+copia el payload y registra el servicio `RSS2Bootstrap`, que en el primer
+arranque ejecuta `bin\rss2ctl.exe` (motor Go, sin PowerShell) para instalar
+los servicios, PostgreSQL y el esquema. `-CoreOnly` genera una variante interna
+que abre la SPA en el navegador. El `.exe` de Inno Setup se conserva como
+alternativa legacy.
 
 > Estado: el paquete y los scripts estan preparados y validados de sintaxis,
 > pero **el build real (MSVC + Inno + VM) esta pendiente** de ejecutarse en
@@ -94,12 +99,13 @@ inventario de este README en el mismo cambio.
 
 | Variante | Comando | Tamaño orientativo |
 |---|---|---|
-| Núcleo sin IA | `build.ps1 -CoreOnly -WithAI:$false` | ~65 MB |
-| Núcleo + IA | `build.ps1 -CoreOnly` | ~2,2 GB |
-| Escritorio + IA | `build.ps1 -WebViewCab ... -WebViewSha256 ...` | ~2,6 GB |
-| Escritorio + IA (runtime instalado) | `build.ps1 -WebViewDir $runtimeDir` | ~2,6 GB |
+| Núcleo sin IA | `build.ps1 -Msi -SkipInstaller -CoreOnly -WithAI:$false` | ~65 MB |
+| Núcleo + IA | `build.ps1 -Msi -SkipInstaller -CoreOnly` | ~2,2 GB |
+| Escritorio + IA | añade `-WebViewCab ... -WebViewSha256 ...` | ~2,6 GB |
+| Escritorio + IA (runtime instalado) | añade `-WebViewDir $runtimeDir` | ~2,6 GB |
 | Escritorio + IA + TTS | añade `-WithTTS` | ~5,5-7 GB |
 
+Sin `-Msi` se genera el `.exe` de Inno Setup (`build.ps1 -CoreOnly -WithAI:$false`).
 El pack de IA (langdetect, NER, embeddings y traductor NLLB) entra por defecto;
 `-WithAI:$false` lo omite. TTS es opcional y experimental. La variante
 escritorio + IA se instaló y verificó el 2026-11-24 (12 servicios,
@@ -125,6 +131,31 @@ servicios. El bootstrap (`bootstrap.ps1`) queda para modo silencioso y para
 `-Offline -LocalDir`. Detalles y resultados de la prueba en
 [`docs/INSTALACION-COMPLETA.md`](../docs/INSTALACION-COMPLETA.md).
 
+## Release desde GitHub Actions
+
+`.github/workflows/windows.yml` construye y prueba el MSI en
+`windows-latest`. Al empujar un tag `vX.Y.Z` publica un GitHub Release con el
+`.msi` y `SHA256SUMS.txt`:
+
+```bash
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+Un tag usa la edición de escritorio si existen las variables
+`RSS2_WEBVIEW2_CAB`/`RSS2_WEBVIEW2_SHA256`; si no, el núcleo.
+`workflow_dispatch` permite publicar a mano (`version` + `publish_release`) y
+elegir `with_desktop`, `with_ai` y `with_tts`.
+
+El MSI se firma si existen los secretos `RSS2_SIGN_PFX_BASE64` y
+`RSS2_SIGN_PFX_PASSWORD`; sin firma, Windows puede mostrar el aviso de
+SmartScreen al descargarlo (el formato `.msi` no lo evita por sí solo).
+
+El MSI no contiene custom actions: instala ficheros y el servicio
+`RSS2Bootstrap`, que inicializa PostgreSQL y el resto de servicios al
+arrancar. Con `windows\build-msi.ps1 -NoStart` no se pide al SCM que lo
+arranque durante la instalación; la inicialización ocurre al reiniciar.
+
 ---
 
 ## Construir
@@ -133,20 +164,21 @@ Requisitos en el equipo Windows de build:
 
 - Go 1.26+ y Node 24+
 - Visual Studio Build Tools (para compilar pgvector con `nmake`)
-- [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php) (`iscc`; probado con 7.1.1)
+- .NET SDK 8+ (WiX se instala como herramienta global con `dotnet tool`)
+- [Inno Setup 6 o 7](https://jrsoftware.org/isinfo.php) (`iscc`; solo para el `.exe` legacy)
 - Conexion a Internet (PostgreSQL, WinSW y modelos se descargan en el build)
 
 ```powershell
-# Variante de escritorio, con IA y TTS
-.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
+# MSI de escritorio, con IA y TTS
+.\windows\build.ps1 -Msi -SkipInstaller -WebViewCab $cab -WebViewSha256 $sha256 -WithTTS
 
-# Build de núcleo para diagnóstico
-.\windows\build.ps1 -CoreOnly -WithAI:$false
+# MSI de núcleo para diagnóstico
+.\windows\build.ps1 -Msi -SkipInstaller -CoreOnly -WithAI:$false
 
 # Edición de escritorio con detección de idioma y traducción CPU
 .\windows\build-translation.ps1 -Output $translationPack -PythonArchive $pythonZip `
   -BuildPython $buildPython -ModelDirectory $preparedModels
-.\windows\build.ps1 -WebViewCab $cab -WebViewSha256 $sha256 -TranslationPayload $translationPack
+.\windows\build.ps1 -Msi -SkipInstaller -WebViewCab $cab -WebViewSha256 $sha256 -TranslationPayload $translationPack
 ```
 
 Para la edición de traducción, `$translationPack` debe ser una ruta nueva.

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  RSS2 — instalador MSI (WiX 5/6), 100 % declarativo.
+
+  El MSI no ejecuta ningún custom action ni script: copia los ficheros, crea
+  los accesos directos y registra el servicio RSS2Bootstrap. Ese servicio
+  arranca bin\rss2ctl.exe (motor Go) la primera vez para inicializar
+  PostgreSQL, el esquema y el resto de servicios; después se pone en manual.
+
+  Variables (-d en wix build):
+    PayloadDir      carpeta del payload ya construido por build.ps1
+    BootstrapDir    carpeta con RSS2Bootstrap.exe (copia de WinSW) y su XML
+    ProductVersion  X.Y.Z (MSI no admite sufijos)
+    Launcher        RSS2.exe (escritorio) o RSS2.url (núcleo)
+    BootstrapStart  install (arrancar al instalar) o none (solo al reiniciar)
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="RSS2"
+           Manufacturer="Dinámicas Electrónicas"
+           Version="$(var.ProductVersion)"
+           UpgradeCode="8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C"
+           Scope="perMachine"
+           InstallerVersion="500">
+
+    <MajorUpgrade Schedule="afterInstallValidate"
+                  DowngradeErrorMessage="Ya hay instalada una versión más reciente de RSS2." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="Rss2Icon" SourceFile="$(var.PayloadDir)\rss2.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Rss2Icon" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/Dinamicas-Electronicas/rss2" />
+    <Property Id="ARPCOMMENTS" Value="Agregador multilingüe de noticias RSS con traducción local" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="RSS2">
+        <Directory Id="BOOTSTRAPFOLDER" Name="bootstrap" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="RSS2MenuFolder" Name="RSS2" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="Main" Title="RSS2" Level="1">
+      <ComponentGroupRef Id="PayloadFiles" />
+      <ComponentRef Id="Bootstrap" />
+      <ComponentRef Id="AppServices" />
+      <ComponentRef Id="Shortcuts" />
+    </Feature>
+
+    <!-- Todo el payload: binarios, PostgreSQL portable, SPA, esquema y AI. -->
+    <ComponentGroup Id="PayloadFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PayloadDir)\**" />
+    </ComponentGroup>
+
+    <!--
+      Servicio de arranque: WinSW ejecuta rss2ctl install en modo in-place. Es el
+      único programa que arranca el producto antes de que existan los demás
+      servicios, y no lo lanza el instalador mediante un custom action.
+    -->
+    <Component Id="Bootstrap" Directory="BOOTSTRAPFOLDER"
+               Guid="{7B4E2C19-6A3F-4D58-8E21-9C0B5D7A1F42}">
+      <File Id="BootstrapExe" Source="$(var.BootstrapDir)\RSS2Bootstrap.exe" KeyPath="yes" />
+      <File Id="BootstrapXml" Source="$(var.BootstrapDir)\RSS2Bootstrap.xml" />
+      <ServiceInstall Id="BootstrapServiceInstall"
+                      Name="RSS2Bootstrap"
+                      DisplayName="RSS2 Bootstrap"
+                      Description="Inicializa PostgreSQL y los servicios de RSS2 la primera vez"
+                      Type="ownProcess"
+                      Start="auto"
+                      ErrorControl="normal"
+                      Account="LocalSystem" />
+      <!-- Start pide al SCM que lo arranque al terminar la instalación. -->
+      <ServiceControl Id="BootstrapServiceControl"
+                      Name="RSS2Bootstrap"
+                      Start="$(var.BootstrapStart)"
+                      Stop="both"
+                      Remove="uninstall"
+                      Wait="no" />
+    </Component>
+
+    <!--
+      Los servicios de la aplicación los crea rss2ctl en el primer arranque,
+      así que el MSI no los instala; solo los para antes de copiar ficheros y
+      los elimina al desinstalar.
+    -->
+    <Component Id="AppServices" Directory="INSTALLFOLDER"
+               Guid="{3D8A1F52-9C47-4E6B-A0D3-5B2E7C9F4A16}">
+      <RegistryValue Root="HKLM"
+                     Key="SOFTWARE\DinamicasElectronicas\RSS2"
+                     Name="Services"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+      <ServiceControl Id="ControlServer" Name="RSS2Server" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlIngestor" Name="RSS2Ingestor" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlScraper" Name="RSS2Scraper" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlDiscovery" Name="RSS2Discovery" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlTopics" Name="RSS2Topics" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlWiki" Name="RSS2Wiki" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlEventClustering" Name="RSS2EventClustering" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlLangdetect" Name="RSS2Langdetect" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlNER" Name="RSS2NER" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlEmbeddings" Name="RSS2Embeddings" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlTranslator" Name="RSS2Translator" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="ControlTTS" Name="RSS2TTS" Stop="both" Remove="uninstall" Wait="yes" />
+      <!-- PostgreSQL al final: los demás servicios dependen de él. -->
+      <ServiceControl Id="ControlPostgres" Name="RSS2Postgres" Stop="both" Remove="uninstall" Wait="yes" />
+    </Component>
+
+    <Component Id="Shortcuts" Directory="RSS2MenuFolder"
+               Guid="{2F7A6E11-4C5D-4E39-9B2A-7A1C3D5E8F01}">
+      <Shortcut Id="StartMenuShortcut"
+                Name="RSS2"
+                Description="RSS2 — agregador de noticias RSS"
+                Target="[INSTALLFOLDER]$(var.Launcher)"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="Rss2Icon" />
+      <Shortcut Id="DesktopShortcut"
+                Directory="DesktopFolder"
+                Name="RSS2"
+                Description="RSS2 — agregador de noticias RSS"
+                Target="[INSTALLFOLDER]$(var.Launcher)"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="Rss2Icon" />
+      <RegistryValue Root="HKLM"
+                     Key="SOFTWARE\DinamicasElectronicas\RSS2"
+                     Name="Shortcuts"
+                     Type="integer"
+                     Value="1"
+                     KeyPath="yes" />
+      <RemoveFolder Id="RemoveRSS2MenuFolder" Directory="RSS2MenuFolder" On="uninstall" />
+    </Component>
+  </Package>
+</Wix>
