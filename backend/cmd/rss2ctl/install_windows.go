@@ -6,12 +6,14 @@
 package main
 
 import (
+	"bufio"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -135,14 +137,77 @@ func writeEnv(path string, env map[string]string) error {
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
+// sqlWithoutRestrict copia un dump de pg_dump a un temporal sin las
+// meta-órdenes \restrict/\unrestrict que PostgreSQL añadió en 16.4: el psql
+// portable de Windows puede ser anterior y aborta con "invalid command
+// \restrict". El fichero original no se toca; el temporal se borra al salir.
+func sqlWithoutRestrict(path string) (string, func(), error) {
+	in, err := os.Open(path)
+	if err != nil {
+		return "", func() {}, err
+	}
+	defer in.Close()
+
+	tmp, err := os.CreateTemp("", "rss2-sql-*.sql")
+	if err != nil {
+		return "", func() {}, err
+	}
+	cleanup := func() { _ = os.Remove(tmp.Name()) }
+
+	reader := bufio.NewReaderSize(in, 1<<20)
+	writer := bufio.NewWriter(tmp)
+	for {
+		line, readErr := reader.ReadString('\n')
+		trimmed := strings.TrimSpace(line)
+		if !strings.HasPrefix(trimmed, `\restrict `) && !strings.HasPrefix(trimmed, `\unrestrict `) {
+			if _, err := writer.WriteString(line); err != nil {
+				_ = tmp.Close()
+				cleanup()
+				return "", func() {}, err
+			}
+		}
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			_ = tmp.Close()
+			cleanup()
+			return "", func() {}, readErr
+		}
+	}
+	if err := writer.Flush(); err != nil {
+		_ = tmp.Close()
+		cleanup()
+		return "", func() {}, err
+	}
+	if err := tmp.Close(); err != nil {
+		cleanup()
+		return "", func() {}, err
+	}
+	return tmp.Name(), cleanup, nil
+}
+
 func applySchema(pgBin, pass, schema, seed string) error {
 	env := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
-	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", schema); err != nil {
+
+	schemaRun, cleanupSchema, err := sqlWithoutRestrict(schema)
+	if err != nil {
 		return fmt.Errorf("schema.sql: %w", err)
 	}
-	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", seed); err != nil {
+	defer cleanupSchema()
+	seedRun, cleanupSeed, err := sqlWithoutRestrict(seed)
+	if err != nil {
 		return fmt.Errorf("seed/core.sql: %w", err)
 	}
+	defer cleanupSeed()
+
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", schemaRun); err != nil {
+		return fmt.Errorf("schema.sql: %w", err)
+	}
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", seedRun); err != nil {
+		return fmt.Errorf("seed/core.sql: %w", err)
+	}
+	// El hash es el del fichero distribuido, no el del temporal filtrado.
 	sum := ""
 	if b, err := os.ReadFile(schema); err == nil {
 		sum = sha256Hex(b)
