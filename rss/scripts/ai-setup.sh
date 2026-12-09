@@ -212,6 +212,63 @@ PYCODE
     status_pack
 }
 
+# nvidia_check comprueba que CTranslate2 puede ejecutar en la GPU e imprime el
+# mejor compute_type soportado (stdout). Todo lo demás va a stderr para que el
+# llamador pueda capturar solo el tipo.
+nvidia_check() {
+    [ -x "$PY" ] || rss2_die "el pack de IA no está instalado (sudo rss2ctl ai install)"
+    [ -f "$MODELS/nllb-ct2/model.bin" ] || rss2_die "falta el modelo NLLB (sudo rss2ctl ai install)"
+    local libs
+    libs="$(nvidia_lib_path)"
+    [ -n "$libs" ] || rss2_die "faltan las librerías CUDA en el venv (nvidia-cublas-cu12, nvidia-cudnn-cu12)"
+    LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
+    CT2_MODEL_PATH="$MODELS/nllb-ct2" \
+    CT2_TOKENIZER_PATH="$MODELS/nllb-tokenizer" \
+    "$PY" - <<'PYCODE'
+import os
+import sys
+
+import ctranslate2
+from transformers import AutoTokenizer
+
+PREF = ["int8_float16", "int8_bfloat16", "float16", "bfloat16", "int8", "float32"]
+
+try:
+    supported = ctranslate2.get_supported_compute_types("cuda")
+except Exception as exc:  # noqa: BLE001
+    sys.exit(f"CTranslate2 no puede usar CUDA: {exc}")
+if not supported:
+    sys.exit("CTranslate2 no ve ningún dispositivo CUDA")
+
+compute_type = next((c for c in PREF if c in supported), None)
+if not compute_type:
+    sys.exit(f"la GPU no admite ningún tipo de cálculo de CTranslate2 (soporta: {sorted(supported)})")
+
+print(f"tipos soportados por la GPU: {sorted(supported)}", file=sys.stderr)
+print(f"probando device=cuda compute_type={compute_type}", file=sys.stderr)
+
+tokenizer = AutoTokenizer.from_pretrained(os.environ["CT2_TOKENIZER_PATH"])
+tokenizer.src_lang = "eng_Latn"
+translator = ctranslate2.Translator(
+    os.environ["CT2_MODEL_PATH"], device="cuda", compute_type=compute_type,
+    inter_threads=1, intra_threads=1,
+)
+tokens = [tokenizer.convert_ids_to_tokens(
+    tokenizer.encode("The government announced a new energy plan."))]
+try:
+    out = translator.translate_batch(tokens, target_prefix=[["spa_Latn"]], max_decoding_length=32)
+except Exception as exc:  # noqa: BLE001
+    sys.exit(
+        "la traducción de prueba en la GPU ha fallado: "
+        f"{exc}\n  (si dice 'no kernel image is available', la GPU es demasiado "
+        "antigua para CTranslate2; el traductor debe quedarse en CPU)"
+    )
+sample = tokenizer.decode(tokenizer.convert_tokens_to_ids(out[0].hypotheses[0][1:]))
+print(f"traducción de prueba: {sample}", file=sys.stderr)
+print(compute_type)
+PYCODE
+}
+
 status_pack() {
     if [ -x "$PY" ]; then
         ok_line "venv: $VENV ($(pyver "$PY"))"
@@ -226,6 +283,9 @@ status_pack() {
     else
         warn_line "spaCy es_core_news_lg no disponible"
     fi
+    if [ -n "$(nvidia_lib_path)" ]; then
+        info_line "librerías CUDA (pip): $(nvidia_lib_path | tr ':' ' ')"
+    fi
 }
 
 ok_line() { printf '  [ok]    %s\n' "$*"; }
@@ -234,6 +294,7 @@ info_line() { printf '  [info]  %s\n' "$*"; }
 
 case "${1:-status}" in
     install) install_pack ;;
+    nvidia-check) nvidia_check ;;
     status) status_pack ;;
     *)
         printf 'Uso: ai-setup.sh install|status\n' >&2

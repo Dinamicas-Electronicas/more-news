@@ -164,6 +164,18 @@ if rss2_have_systemd; then
         systemctl restart rss2-postgres.service
         systemctl restart $RSS2_APP_UNITS
     fi
+    # Los workers de IA solo se reinician si ya estaban activos: si falta el
+    # pack, la unidad se salta por ConditionPathExists y no hay nada que hacer.
+    for _u in $RSS2_AI_UNITS; do
+        if systemctl is-active --quiet "$_u.service"; then
+            systemctl restart "$_u.service" >/dev/null 2>&1 || true
+        fi
+    done
+    # Instancias extra del traductor (rss2-translator@N), si las hay.
+    for _u in $(systemctl list-units --type=service --state=active --no-legend --plain \
+            'rss2-translator@*' 2>/dev/null | awk '{print $1}'); do
+        systemctl restart "$_u" >/dev/null 2>&1 || true
+    done
     if ! wait_for_http 90; then
         rss2_log "el API no responde en http://127.0.0.1:${SERVER_PORT:-8080}/health"
         rss2_log "revisa: journalctl -u rss2-server -n 100"

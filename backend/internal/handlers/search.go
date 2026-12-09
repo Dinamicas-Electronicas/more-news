@@ -486,22 +486,48 @@ func GetStats(c *gin.Context) {
 	// paises no tiene columna flag_emoji (esquema init-db/ manda): se agrupa
 	// solo por id+nombre y se loguea el error, que antes quedaba silenciado
 	// por el `if err == nil` y devolvía top_countries en null.
+	//
+	// Se piden TODOS los países con noticias (no LIMIT 10): el mapa mundial de
+	// Global Coverage necesita el recuento completo y el ranking se recorta en
+	// memoria. La consulta está cacheada con el resto de stats.
 	rows, err = db.GetPool().Query(ctx, `
-		SELECT p.id, p.nombre, COUNT(n.id) as count
+		SELECT p.id, p.nombre, COALESCE(NULLIF(TRIM(p.iso2), ''), '') AS iso2, COUNT(n.id) as count
 		FROM paises p
 		LEFT JOIN noticias n ON n.pais_id = p.id
-		GROUP BY p.id, p.nombre
+		GROUP BY p.id, p.nombre, p.iso2
 		ORDER BY count DESC
-		LIMIT 10
 	`)
 	if err == nil {
 		defer rows.Close()
+		type countryRow struct {
+			models.CountryStat
+			count int64
+		}
+		var all []countryRow
 		for rows.Next() {
-			var cs models.CountryStat
-			if err := rows.Scan(&cs.PaisID, &cs.PaisName, &cs.Count); err != nil {
+			var r countryRow
+			if err := rows.Scan(&r.PaisID, &r.PaisName, &r.Iso2, &r.count); err != nil {
 				log.Error().Err(err).Msg("GetStats: scan top_countries")
 				break
 			}
+			r.Count = r.count
+			all = append(all, r)
+		}
+		for _, r := range all {
+			// El mapa solo necesita los países con cobertura; mandar los 195
+			// con count=0 engorda la respuesta sin aportar nada.
+			if r.count > 0 {
+				stats.MapCountries = append(stats.MapCountries, models.CountryStat{
+					PaisID: r.PaisID, PaisName: r.PaisName, Iso2: r.Iso2, Count: r.count,
+				})
+			}
+		}
+		top := all
+		if len(top) > 10 {
+			top = top[:10]
+		}
+		for _, r := range top {
+			cs := r.CountryStat
 			// Fuentes (feeds) que más aportan a este país. Se limita a las 3
 			// primeras; el endpoint está cacheado.
 			if cs.Count > 0 {

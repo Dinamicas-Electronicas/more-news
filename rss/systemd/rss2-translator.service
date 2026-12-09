@@ -4,7 +4,13 @@ Documentation=file:/usr/share/doc/rss2/README.md
 After=network-online.target rss2-postgres.service
 Wants=network-online.target
 Requires=rss2-postgres.service
+# El pack de IA es opcional: si no está instalado (rss2ctl ai install) la
+# unidad se salta sin marcar error.
 ConditionPathExists=/var/lib/rss2/ai/models/nllb-ct2/model.bin
+
+# Worker 1 del traductor. Los workers 2..N son instancias de
+# rss2-translator@.service que arranca rss2-server según
+# config.translator_workers (panel System o `rss2ctl workers N`).
 
 [Service]
 Type=simple
@@ -25,7 +31,7 @@ Environment=CT2_INTER_THREADS=1
 # 8 secuencias por llamada ≈ 1,8 GiB de pico (KV cache de CTranslate2).
 Environment=MAX_SEQ_PER_CALL=8
 Environment=TRANSLATOR_TOTAL=1
-Environment=TRANSLATOR_ID=0
+Environment=TRANSLATOR_ID=1
 WorkingDirectory=/usr/lib/rss2/ai/translator
 ExecStart=/var/lib/rss2/ai/venv/bin/python -m workers.ctranslator_worker
 Restart=always

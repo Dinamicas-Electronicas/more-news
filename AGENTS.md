@@ -56,6 +56,49 @@ no hay Docker, Redis ni nginx. Las diferencias que afectan al código son:
   `bootstrap.ps1` admite `-Offline -LocalDir`. Ver
   `docs/INSTALACION-COMPLETA.md`.
 
+### Tercera edición: Linux nativo (`.deb`, systemd)
+
+`rss/` empaqueta la misma aplicación para Ubuntu sin Docker, Redis ni nginx
+(`docs/LINUX.md`, `rss/README.md`). Particularidades que afectan al código:
+
+- **Overlay**: `rss/build-deb.sh` copia `backend/` a `rss/build/src` y encima
+  aplica `rss/overlay/` (control de unidades systemd, RAM/disco de
+  `/proc/meminfo`). `service_other.go` **sustituye** al stub de Docker, así que
+  cada plataforma define el mismo juego de símbolos:
+  `queryServiceState`, `controlService`, `translatorInstances`,
+  `ensureTranslatorInstances`, `translatorCapacity` y `packReady`
+  (Docker: `backend/internal/handlers/service_other.go`; Windows:
+  `service_windows.go`; Linux: `rss/overlay/.../service_other.go`).
+- **Workers del traductor**: `rss2-translator.service` es el worker 1 y
+  `rss2-translator@N.service` (plantilla) los 2..N. El número vive en
+  `config.translator_workers` y `StartTranslatorReconciler` (en
+  `workers_live.go`) lo reconcilia cada 30 s; no se hace `systemctl enable` por
+  instancia porque polkit solo autoriza `manage-units`. `ensureTranslatorInstances`
+  nunca supera lo que cabe en RAM (`translatorCapacity`, 1,9 GB por worker).
+- **Mapa mundial**: `frontend/src/components/ui/worldMapPaths.ts` está
+  **generado** por `scripts/gen-world-map.py` (Natural Earth 110m, dominio
+  público). No editarlo a mano. El backend manda `map_countries` (todos los
+  países con noticias) además del top 10, y cada país lleva `iso2` para que el
+  mapa no dependa de los nombres.
+- **GPU NVIDIA**: `sudo rss2ctl ai install-nvidia` instala `nvidia-cublas-cu12` +
+  `nvidia-cudnn-cu12` en el venv (CTranslate2 los dlopen()ea) y escribe drop-ins
+  en `/etc/systemd/system/rss2-translator{,@.}service.d/nvidia.conf`; antes hace
+  una traducción de prueba real con el modelo, así que una GPU sin kernels
+  (Maxwell/CC 5.0) se rechaza sin tocar nada. El panel System detecta la GPU con
+  `nvidia-smi` en Linux y muestra el comando (`install_hint`).
+- **Tienda de Ubuntu**: la ficha AppStream vive en
+  `rss/debian/rss2.metainfo.xml.in` (se instala en `/usr/share/metainfo/`);
+  las capturas reales, en `rss/screenshots/`, se regeneran con
+  `rss/tools/screenshots.mjs` + `frontend/tools/preview-server.py`. El aviso
+  «potencialmente inseguro» de la App Center no se puede quitar desde el
+  paquete: solo publicando en un repositorio APT firmado
+  (`rss/build-apt-repo.sh`).
+- **Tema claro**: el frontend migró a fondo claro, pero quedan clases del tema
+  oscuro. `frontend/src/index.css` re-mapea `.text-gray-*` y `.text-primary-50/100`
+  sobre superficies claras (y mantiene los tonos claros dentro de `bg-gray-7/8/9`).
+  Al escribir UI nueva, usa `text-rss-text-primary/secondary` y
+  `bg-rss-bg-secondary`, no `text-gray-50`.
+
 
 ## Developer Commands
 

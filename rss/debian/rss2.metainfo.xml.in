@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ficha de la aplicación para la tienda de Ubuntu (App Center / GNOME
+     Software). Se instala en /usr/share/metainfo/rss2.metainfo.xml y es lo que
+     hace que la tienda muestre nombre, icono, resumen, capturas y descripción
+     en vez de los datos crudos del paquete .deb.
+
+     @VERSION@ y @DATE@ los sustituye rss/build-deb.sh al ensamblar.
+     Las capturas se publican en el repositorio del proyecto. -->
+<component type="desktop-application">
+  <id>com.dinamicas.rss2.desktop</id>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <name>RSS2</name>
+  <summary>Agregador multilingüe de noticias RSS con traducción local</summary>
+
+  <developer id="com.dinamicas-electronicas">
+    <name>Dinámicas Electrónicas</name>
+  </developer>
+
+  <description>
+    <p>
+      RSS2 reúne cientos de fuentes RSS y Atom en un solo panel, detecta el
+      idioma de cada noticia y la traduce al español en el propio equipo.
+    </p>
+    <p>Con RSS2 puedes:</p>
+    <ul>
+      <li>Monitorizar miles de fuentes y ver la cobertura por país en un mapa mundial.</li>
+      <li>Traducir noticias con NLLB en local: nada sale del equipo.</li>
+      <li>Buscar por texto o de forma semántica sobre todo el archivo histórico.</li>
+      <li>Seguir entidades (personas, lugares, organizaciones y temas) y recibir alertas cuando su cobertura se dispara.</li>
+      <li>Agrupar noticias en eventos, descargar el contenido completo y resumir con Wikipedia.</li>
+    </ul>
+    <p>
+      Funciona sin Docker ni servicios en la nube: PostgreSQL con pgvector, el
+      API Go con la interfaz web embebida y los workers corren como servicios
+      systemd. Arranca solo en la primera instalación y queda escuchando en
+      127.0.0.1.
+    </p>
+    <p>
+      El pack de IA (detección de idioma, NER, embeddings y traducción NLLB) se
+      instala aparte con «sudo rss2ctl ai install» porque ocupa varios GB.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">rss2.desktop</launchable>
+  <icon type="stock">rss2</icon>
+
+  <url type="homepage">https://github.com/Dinamicas-Electronicas/rss2</url>
+  <url type="bugtracker">https://github.com/Dinamicas-Electronicas/rss2/issues</url>
+  <url type="vcs-browser">https://github.com/Dinamicas-Electronicas/rss2</url>
+
+  <screenshots>
+    <screenshot type="default">
+      <caption>Monitorización global: noticias, fuentes, traducciones y países con cobertura</caption>
+      <image type="source">https://raw.githubusercontent.com/Dinamicas-Electronicas/rss2/main/rss/screenshots/rss2-01-monitor.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Mapa mundial de cobertura con filtro por país</caption>
+      <image type="source">https://raw.githubusercontent.com/Dinamicas-Electronicas/rss2/main/rss/screenshots/rss2-02-mapa.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Buscador con filtros por país, idioma, categoría y búsqueda semántica</caption>
+      <image type="source">https://raw.githubusercontent.com/Dinamicas-Electronicas/rss2/main/rss/screenshots/rss2-03-busqueda.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Estado del sistema: workers en tiempo real, servicios y GPU</caption>
+      <image type="source">https://raw.githubusercontent.com/Dinamicas-Electronicas/rss2/main/rss/screenshots/rss2-04-sistema.png</image>
+    </screenshot>
+  </screenshots>
+
+  <categories>
+    <category>Network</category>
+    <category>News</category>
+  </categories>
+
+  <keywords>
+    <keyword>noticias</keyword>
+    <keyword>rss</keyword>
+    <keyword>agregador</keyword>
+    <keyword>traducción</keyword>
+    <keyword>prensa</keyword>
+    <keyword>news</keyword>
+    <keyword>feed</keyword>
+  </keywords>
+
+  <provides>
+    <binary>rss2-desktop</binary>
+  </provides>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="@VERSION@" date="@DATE@"/>
+  </releases>
+</component>

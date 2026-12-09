@@ -302,7 +302,9 @@ SELECT pg_catalog.setval('public.paises_id_seq', 195, true);
 -- Configuracion inicial (antes en init-db/00 y 73)
 --
 INSERT INTO public.config (key, value) VALUES ('translator_type', 'cpu') ON CONFLICT (key) DO NOTHING;
-INSERT INTO public.config (key, value) VALUES ('translator_workers', '2') ON CONFLICT (key) DO NOTHING;
+-- Un worker por defecto: cada instancia de NLLB reserva ~1,8 GiB de pico.
+-- Se sube desde System Status (panel) o con `rss2ctl workers N`.
+INSERT INTO public.config (key, value) VALUES ('translator_workers', '1') ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.config (key, value) VALUES ('translator_status', 'stopped') ON CONFLICT (key) DO NOTHING;
 
 -- RSS2 — Agregador multilingüe de noticias RSS

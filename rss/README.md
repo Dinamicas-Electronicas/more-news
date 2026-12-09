@@ -27,7 +27,11 @@ propio), compila allí y ensambla el paquete.
 | `/usr/lib/rss2/ai/` | código de los workers Python y `requirements-linux.txt` (los modelos se bajan aparte) |
 | `/usr/lib/rss2/scripts/` | `install-db.sh`, `apply-schema.sh`, `seed-feeds.sh`, `ai-setup.sh`, `postgres-start` |
 | `/usr/bin/` | `rss2ctl` (control), `rss2-desktop` (ventana WebKitGTK) |
-| `/lib/systemd/system/` | unidades `rss2-*.service` |
+| `/usr/share/applications/rss2.desktop` | entrada del menú de aplicaciones |
+| `/usr/share/metainfo/rss2.metainfo.xml` | ficha de la tienda (App Center / GNOME Software) |
+| `/usr/share/icons/hicolor/*/apps/rss2.png` | icono (16–512 px) del menú y de la tienda |
+| `/usr/share/doc/rss2/screenshots/` | capturas que usa la ficha de la tienda |
+| `/usr/lib/systemd/system/` | unidades `rss2-*.service` |
 | `/etc/rss2/rss2.env` | configuración; se genera con contraseña y `SECRET_KEY` aleatorias |
 | `/etc/rss2/rss2.url` | URL local escrita por el instalador (legible sin privilegios) |
 | `/etc/polkit-1/rules.d/49-rss2.rules` | permite al usuario `rss2` gestionar solo sus unidades desde el panel System |
@@ -46,6 +50,7 @@ Servicios (`systemctl status 'rss2-*'`):
 | `rss2-wiki` | resúmenes e imágenes de Wikipedia |
 | `rss2-event-clustering` | agrupación de eventos |
 | `rss2-langdetect`, `rss2-ner`, `rss2-embeddings`, `rss2-translator` | pack de IA (se saltan si no está instalado) |
+| `rss2-translator@N` | workers 2..N del traductor (instancias de la plantilla) |
 
 `related` y `cooccurrences` no son servicios: son trabajos SQL que ejecuta
 `rss2-server` cuando su feature flag está encendida (viene activada).
@@ -64,7 +69,7 @@ No se abre ningún puerto en la LAN.
 ## Instalación
 
 ```bash
-sudo apt install ./rss2_1.0.8_amd64.deb
+sudo apt install ./rss2_1.2.0_amd64.deb
 ```
 
 `apt` instala las dependencias (`postgresql`, `postgresql-client` y el paquete
@@ -91,6 +96,32 @@ Abre la aplicación en **RSS2** (menú de aplicaciones) o en
 `rss2ctl url`. **El primer usuario que se registre será
 administrador.**
 
+### Instalar desde la tienda de Ubuntu
+
+Si abres el `.deb` con la **App Center** (doble clic), Ubuntu lo marca como
+*«potencialmente inseguro»*. Ese aviso no se puede quitar editando el paquete:
+la tienda lo pone a **cualquier** `.deb` instalado a mano, porque no puede
+verificar de dónde viene (no hay repositorio ni firma detrás). El paquete sí
+lleva ya la ficha de AppStream (icono, resumen, descripción y capturas), así
+que la página de la tienda se ve bien; lo único que falta es la procedencia.
+
+Para que desaparezca el aviso hay que servir el paquete desde un **repositorio
+APT firmado** y añadirlo al sistema:
+
+```bash
+./rss/build-apt-repo.sh --url https://tu-dominio/rss2/apt   # genera dist/apt
+# publica dist/apt/ en esa URL y en el equipo cliente:
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo install -m 0644 rss2-archive-keyring.gpg /etc/apt/keyrings/
+echo "deb [signed-by=/etc/apt/keyrings/rss2-archive-keyring.gpg] \
+  https://tu-dominio/rss2/apt stable main" | sudo tee /etc/apt/sources.list.d/rss2.list
+sudo apt update && sudo apt install rss2
+```
+
+Con el repositorio firmado, `apt` verifica la firma y la App Center reconoce la
+procedencia. Las capturas de la ficha (`rss/screenshots/`) se referencian desde
+el repositorio del proyecto, que es lo que espera AppStream.
+
 ### Comprobar la instalación
 
 ```bash
@@ -107,7 +138,7 @@ noticias, traducciones y audios. Los servicios se reinician con los binarios
 nuevos.
 
 ```bash
-sudo apt install ./rss2_1.1.0_amd64.deb
+sudo apt install ./rss2_1.2.0_amd64.deb
 ```
 
 Si el `schema.version` del paquete no coincide con el de la base, `postinst`
@@ -149,7 +180,63 @@ para usar una copia propia.
 El pack vive en `/var/lib/rss2/ai` (`venv/`, `models/`). Mientras no exista, las
 unidades `rss2-langdetect`, `rss2-ner`, `rss2-embeddings` y `rss2-translator` se
 saltan por `ConditionPathExists` y el resto de la aplicación funciona igual
-(sin traducción automática, sin búsqueda semántica y sin NER).
+(sin traducción automática, sin búsqueda semántica y sin NER). En el panel
+**System → Estado del sistema** esas cuatro aparecen como «Parado» y la
+cabecera avisa de que falta el pack; no es un fallo.
+
+### Worker NVIDIA (GPU)
+
+El traductor puede correr en una GPU NVIDIA en vez de en CPU:
+
+```bash
+sudo rss2ctl ai install-nvidia     # requiere el pack de IA ya instalado
+sudo rss2ctl ai uninstall-nvidia   # vuelve a CPU sin desinstalar nada
+```
+
+Qué hace `install-nvidia`:
+
+1. Comprueba el driver con `nvidia-smi` (si no está, indica cómo instalarlo).
+2. Rechaza GPUs Maxwell o anteriores (compute < 6.0): los kernels de
+   CTranslate2 4.x no existen para ellas.
+3. Instala `nvidia-cublas-cu12` y `nvidia-cudnn-cu12` **en el venv** (~2 GB):
+   CTranslate2 no enlaza CUDA, las carga en tiempo de ejecución, así que no
+   hace falta instalar el toolkit de CUDA en el sistema.
+4. Elige el mejor `compute_type` que soporte la tarjeta
+   (`int8_float16` → `float16` → `int8` → `float32`) y **hace una traducción de
+   prueba real** con el modelo. Si falla, no toca nada y el traductor sigue en
+   CPU.
+5. Escribe un drop-in de systemd
+   (`/etc/systemd/system/rss2-translator.service.d/nvidia.conf` y el de la
+   plantilla `rss2-translator@.service.d/`) con `CT2_DEVICE=cuda`,
+   `CT2_COMPUTE_TYPE`, `LD_LIBRARY_PATH` y un `MAX_SEQ_PER_CALL` acorde a la
+   VRAM (4 secuencias hasta 8 GB, 8 hasta 12 GB, 16 por encima; el KV cache en
+   GPU crece con la VRAM), y reinicia las instancias que estén activas.
+
+Con GPU lo normal es **un solo worker**: cada instancia carga su copia del
+modelo en la VRAM. Si hay más de una, el comando avisa:
+`sudo rss2ctl workers 1`.
+
+### Workers del traductor
+
+Cada worker es un proceso independiente con su propia copia de NLLB en memoria
+(~1,9 GB de pico con `MAX_SEQ_PER_CALL=8`). La instancia 1 es
+`rss2-translator.service` y las siguientes son instancias de
+`rss2-translator@N.service` (plantilla `rss2-translator@.service`).
+
+Se ajustan de tres formas, todas equivalentes (el número se guarda en
+`config.translator_workers`):
+
+- **Panel System → Estado del sistema**: botones − / + y la tabla *Workers del
+  traductor en tiempo real*, que enseña cuántas instancias hay, el ritmo de cada
+  una y el de la cola.
+- **CLI**: `sudo rss2ctl workers 3` (o `sudo rss2ctl workers status`).
+- **systemd**: `sudo systemctl start rss2-translator@2`.
+
+`rss2-server` reconcilia cada 30 s el número de instancias con la configuración,
+así que el ajuste sobrevive a reinicios sin `systemctl enable` por instancia.
+El API nunca arranca más workers de los que caben en la RAM libre (lee
+`/proc/meminfo`, deja 2 GB de margen y reserva 1,9 GB por worker), y avisa
+cuando recorta.
 
 ### Rendimiento de la traducción
 
@@ -172,6 +259,12 @@ sudo systemctl restart rss2-translator
 Cada hilo extra consume CPU y memoria (el KV cache de CTranslate2 crece con
 `MAX_SEQ_PER_CALL`, fijado en 8 ≈ 1,8 GiB de pico). En portátiles conviene
 dejarlo en 2.
+
+`TRANSLATOR_BATCH` (24 por defecto) es cuántas noticias procesa un worker antes
+de apuntar su métrica en `translation_stats`, que es lo que alimenta la tabla
+en tiempo real del panel. Lotes grandes (128) tardaban ~10 minutos en reportar y
+en el panel parecía que no había ningún worker trabajando; con 24 reporta cada
+~30-60 s. Se puede subir por instancia con `systemctl edit rss2-translator`.
 
 ## Copias de seguridad, restauración y reset
 
@@ -229,9 +322,38 @@ descarga las versiones fijadas en `rss/.toolchain/` y verifica su SHA-256.
 
 Pasos: compila el frontend con Vite, copia las fuentes a `rss/build/src`,
 incrusta la SPA, aplica el overlay de Linux, compila los binarios con
-`-tags webui`, ensambla el árbol Debian y ejecuta `dpkg-deb --build`.
+`-tags webui`, genera el icono y la **ficha AppStream** (con la versión real;
+si `appstreamcli` está instalado, la valida), ensambla el árbol Debian y
+ejecuta `dpkg-deb --build`.
 
 Salidas en `rss/dist/`: `rss2_<versión>_amd64.deb` y `SHA256SUMS`.
+
+### Repositorio APT firmado
+
+Para que la App Center deje de marcar el paquete como «potencialmente
+inseguro», sírvelo desde un repositorio firmado:
+
+```bash
+./rss/build-apt-repo.sh                       # firma con tu clave GPG
+./rss/build-apt-repo.sh --key 0xABCD --url https://tu-dominio/rss2/apt
+./rss/build-apt-repo.sh --unsigned            # sin firma (la tienda seguirá avisando)
+```
+
+Genera `rss/dist/apt/` con `pool/`, `dists/stable/{Release,InRelease,Release.gpg}`,
+la clave pública y un `rss2.list` con las instrucciones para el cliente.
+
+### Ficha y capturas de la tienda
+
+- `rss/debian/rss2.metainfo.xml.in` es la ficha (AppStream): resumen,
+  descripción, categorías y capturas. `build-deb.sh` sustituye `@VERSION@` y
+  `@DATE@` y la instala en `/usr/share/metainfo/`.
+- `rss/screenshots/*.png` son las capturas reales del producto (1600×900) que
+  referencia la ficha. Se regeneran con `rss/tools/screenshots.mjs`:
+  `python3 frontend/tools/preview-server.py` sirve el `dist/` y hace proxy al
+  API, y el script entra con un usuario demo y captura Overview, el mapa, el
+  buscador y System Status.
+- El icono sale de `windows/assets/rss2-logo.png` a 16–512 px (hicolor y
+  pixmaps) en `make_icons`.
 
 ### Prueba de humo sin root
 
@@ -303,3 +425,6 @@ Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
 | La SPA carga en blanco | Borra la caché del navegador; el binario sirve `index.html` para rutas de React Router |
 | Error al aplicar el esquema | `/var/lib/rss2/logs/schema.log`; casi siempre falta `pgvector` |
 | Quiero ver los logs de un worker | `sudo rss2ctl logs rss2-scraper -f` |
+| Detección de idioma, NER, embeddings y traductor en «Parado» | Falta el pack de IA: `sudo rss2ctl ai install` (las unidades se saltan por `ConditionPathExists`) |
+| La App Center dice «potencialmente inseguro» | Es el aviso que pone a cualquier `.deb` instalado a mano; publica el paquete en un repositorio APT firmado (`rss/build-apt-repo.sh`) |
+| El panel dice que caben menos workers de los configurados | El límite lo pone la RAM libre (1,9 GB por worker); se recorta solo y se avisa |

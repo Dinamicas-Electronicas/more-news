@@ -1,7 +1,7 @@
 Package: rss2
 Version: @VERSION@
 Architecture: @ARCH@
-Section: net
+Section: news
 Priority: optional
 Maintainer: Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 Homepage: https://github.com/Dinamicas-Electronicas/rss2
@@ -15,15 +15,27 @@ Depends: postgresql (>= 16),
 Recommends: python3, python3-gi, gir1.2-gtk-3.0,
  gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0 | gir1.2-webkit-6.0
 Suggests: python3-venv
-Description: agregador multilingüe de noticias RSS (edición nativa Linux)
- RSS2 ingesta fuentes RSS/Atom, detecta el idioma, traduce a español,
- extrae entidades, calcula noticias relacionadas y ofrece búsqueda textual
- y semántica sobre el corpus local.
+Description: agregador multilingüe de noticias RSS con traducción local
+ RSS2 reúne cientos de fuentes RSS/Atom, detecta el idioma de cada noticia,
+ la traduce al español con NLLB, extrae entidades (personas, lugares,
+ organizaciones y temas), agrupa las noticias en eventos y ofrece búsqueda
+ textual y semántica sobre el corpus local.
  .
- Esta edición nativa no usa Docker: PostgreSQL, el API Go con la SPA
- embebida y los workers corren como servicios systemd en el propio equipo.
- Escucha solo en 127.0.0.1 (API en 8080, PostgreSQL en 55432) y guarda los
+ Esta edición nativa no necesita Docker ni servicios externos: PostgreSQL
+ (con pgvector), el API Go con la interfaz web embebida y los workers corren
+ como servicios systemd en el propio equipo.
+ .
+ Lo que incluye:
+  * Ingesta y monitorización de feeds, con descubrimiento automático.
+  * Detección de idioma, traducción local (NLLB + CTranslate2) y búsqueda
+    semántica con embeddings.
+  * NER con spaCy, red de entidades y alertas por picos de cobertura.
+  * Scraper de contenido completo, resúmenes de Wikipedia y agrupación de
+    eventos.
+  * Copias de seguridad y restauración desde el panel o con rss2ctl.
+ .
+ Solo escucha en 127.0.0.1 (API en 8080, PostgreSQL en 55432) y guarda los
  datos en /var/lib/rss2.
  .
- El pack de IA opcional (detección de idioma, NER, embeddings y traducción
- NLLB) se instala después con: sudo rss2ctl ai install.
+ El pack de IA no se incluye porque ocupa varios GB; se instala aparte con:
+ sudo rss2ctl ai install

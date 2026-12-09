@@ -319,3 +319,13 @@ td {
 [class*="bg-gray-9"] .text-gray-300, .bg-black .text-gray-300 { color: #C2D4CA; }
 [class*="bg-gray-7"] .text-gray-400, [class*="bg-gray-8"] .text-gray-400,
 [class*="bg-gray-9"] .text-gray-400, .bg-black .text-gray-400 { color: #9DB3A8; }
+
+/* primary-50/100 se usaban como "texto de acento" del tema oscuro: sobre el
+ * fondo claro quedaban casi blancos y desaparecían (contadores, iconos,
+ * enlaces). Se mapean al verde de marca legible; dentro de cajas oscuras se
+ * mantiene el tono claro. */
+.text-primary-50, .text-primary-100 { color: #237554; }
+[class*="bg-gray-7"] .text-primary-50, [class*="bg-gray-8"] .text-primary-50,
+[class*="bg-gray-9"] .text-primary-50, .bg-black .text-primary-50,
+[class*="bg-gray-7"] .text-primary-100, [class*="bg-gray-8"] .text-primary-100,
+[class*="bg-gray-9"] .text-primary-100, .bg-black .text-primary-100 { color: #8FD0B3; }

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/rss2/backend/internal/config"
 	"github.com/rss2/backend/internal/db"
 )
 
@@ -80,6 +81,7 @@ type systemGPU struct {
 	PackInstalled  bool   `json:"pack_installed"`
 	PackVersion    string `json:"pack_version"`
 	PackConfigured bool   `json:"pack_configured"`
+	InstallHint    string `json:"install_hint"`
 	PackStatus     string `json:"pack_status"`
 	PackProgress   int    `json:"pack_progress"`
 	PackError      string `json:"pack_error"`
@@ -198,6 +200,31 @@ func readGPUInfo() systemGPU {
 				g.Reason = "No se detecta NVIDIA; adaptador: " + strings.TrimSpace(string(out))
 			}
 		}
+	} else if runtime.GOOS == "linux" {
+		// Edición nativa Linux: basta con el driver (nvidia-smi); cuBLAS y
+		// cuDNN los pone `rss2ctl ai install-nvidia` en el venv del pack.
+		out, err := exec.Command("nvidia-smi", "--query-gpu=name,driver_version,memory.total",
+			"--format=csv,noheader,nounits").Output()
+		if err == nil && strings.TrimSpace(string(out)) != "" {
+			line := strings.Split(strings.TrimSpace(string(out)), "\n")[0]
+			parts := strings.Split(line, ",")
+			if len(parts) >= 3 {
+				g.Detected = true
+				g.Name = strings.TrimSpace(parts[0])
+				g.Driver = strings.TrimSpace(parts[1])
+				g.MemoryMB, _ = strconv.Atoi(strings.TrimSpace(parts[2]))
+				g.Compatible = g.MemoryMB >= 3000
+				g.PackConfigured = true
+				g.InstallHint = "sudo rss2ctl ai install-nvidia"
+				g.PackInstalled = translatorGPUConfigured()
+				if g.PackInstalled {
+					g.PackVersion = "cuda"
+					g.Reason = "Worker NVIDIA activo (device=cuda)"
+				} else {
+					g.Reason = "GPU detectada; el traductor sigue en CPU"
+				}
+			}
+		}
 	}
 
 	marker := gpuPackMarkerPath()
@@ -220,6 +247,13 @@ func readGPUInfo() systemGPU {
 // jsonUnmarshal evita arrastrar encoding/json solo para el marcador.
 func jsonUnmarshal(data []byte, v any) error {
 	return json.Unmarshal(data, v)
+}
+
+// translatorGPUConfigured indica si el traductor tiene el drop-in de systemd
+// que lo pasa a CUDA (lo escribe `rss2ctl ai install-nvidia`).
+func translatorGPUConfigured() bool {
+	_, err := os.Stat("/etc/systemd/system/rss2-translator.service.d/nvidia.conf")
+	return err == nil
 }
 
 func gpuRoot() string {
@@ -413,6 +447,14 @@ func PostSystemWorkers(c *gin.Context) {
 			}
 		} else {
 			warning = "Configuración guardada, pero no se pudo reiniciar el traductor: " + err.Error()
+		}
+	} else if !config.Get().DockerControl {
+		// Edición nativa Linux: el tipo (CPU/GPU) se cambia con un drop-in de
+		// systemd; aquí solo se puede ajustar el número de instancias.
+		if _, _, err := ensureTranslatorInstances(req.Workers); err != nil {
+			warning = "Se guardó el número de workers, pero no se pudo aplicar: " + err.Error()
+		} else if req.Type == "gpu" {
+			warning = "Para usar la GPU en Linux ejecuta: sudo rss2ctl ai install-nvidia"
 		}
 	}
 

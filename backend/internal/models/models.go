@@ -210,7 +210,10 @@ type Stats struct {
 	NewsThisMonth   int64          `json:"news_this_month"`
 	TopCategories   []CategoryStat `json:"top_categories"`
 	TopCountries    []CountryStat  `json:"top_countries"`
-	TopLanguages    []LanguageStat `json:"top_languages"`
+	// MapCountries es la cobertura completa (todos los países con noticias) que
+	// pinta el mapa mundial; TopCountries es solo el ranking de 10.
+	MapCountries []CountryStat  `json:"map_countries"`
+	TopLanguages []LanguageStat `json:"top_languages"`
 	// Translation breakdown
 	TranslationsPending int64 `json:"translations_pending"`
 	TranslationsDone    int64 `json:"translations_done"`
@@ -233,6 +236,7 @@ type CategoryStat struct {
 type CountryStat struct {
 	PaisID    int64           `json:"pais_id"`
 	PaisName  string          `json:"pais_nombre"`
+	Iso2      string          `json:"iso2"`
 	FlagEmoji string          `json:"flag_emoji"`
 	Count     int64           `json:"count"`
 	Sources   []CountrySource `json:"sources,omitempty"`

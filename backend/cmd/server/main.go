@@ -517,6 +517,8 @@ func Main() {
 			admin.POST("/alerts/scan", handlers.ScanAlertasAdmin)
 			admin.GET("/workers/status", handlers.GetWorkerStatus)
 			admin.GET("/workers/stats", handlers.GetTranslationStats)
+			admin.GET("/workers/live", handlers.GetWorkersLive)
+			admin.POST("/workers/scale", handlers.ScaleWorkers)
 			admin.POST("/workers/config", handlers.SetWorkerConfig)
 			admin.POST("/workers/start", handlers.StartWorkers)
 			admin.POST("/workers/stop", handlers.StopWorkers)
@@ -635,6 +637,9 @@ func Main() {
 	handlers.StartAlertScanner()
 	handlers.StartStaleJobCleanup() // Cleanup stuck jobs from disconnected workers
 	handlers.StartEntityStatsRefresher()
+	// Escalado del traductor en la edición nativa: mantiene el número de
+	// instancias igual a config.translator_workers (en Docker no hace nada).
+	handlers.StartTranslatorReconciler(context.Background())
 
 	// Adaptador Go del planificador SQL (ADR-003): ejecuta las funciones SQL
 	// cuya feature flag este encendida. Con todas las flags OFF no hace nada.

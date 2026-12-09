@@ -88,7 +88,7 @@ export function Overview() {
   })
 
   const totalCountries = allCountries?.length || 0
-  const activeCountriesWithNews = stats?.top_countries?.length || 0
+  const activeCountriesWithNews = stats?.map_countries?.length || stats?.top_countries?.length || 0
 
   const recentNews: News[] = newsData?.news || []
 

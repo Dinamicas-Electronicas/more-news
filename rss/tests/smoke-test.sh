@@ -56,6 +56,22 @@ dpkg-deb -I "$DEB" | sed -n '1,12p'
 dpkg-deb -x "$DEB" "$WORK/root"
 [ -x "$WORK/root/usr/lib/rss2/bin/server" ] || fail "el paquete no trae usr/lib/rss2/bin/server"
 
+# --- Ficha de la tienda e icono -------------------------------------------
+[ -f "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" ] \
+    || fail "el paquete no trae la ficha AppStream (usr/share/metainfo/rss2.metainfo.xml)"
+grep -q '<id>com.dinamicas.rss2.desktop</id>' "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
+    || fail "la ficha AppStream no declara el id esperado"
+grep -q '<launchable type="desktop-id">rss2.desktop</launchable>' \
+    "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
+    || fail "la ficha AppStream no apunta al .desktop de la aplicación"
+[ -f "$WORK/root/usr/share/icons/hicolor/512x512/apps/rss2.png" ] \
+    || fail "falta el icono de 512 px (usr/share/icons/hicolor/512x512/apps/rss2.png)"
+[ -f "$WORK/root/usr/share/applications/rss2.desktop" ] \
+    || fail "falta la entrada del menú (usr/share/applications/rss2.desktop)"
+[ -f "$WORK/root/usr/lib/systemd/system/rss2-translator@.service" ] \
+    || fail "falta la plantilla rss2-translator@.service (workers del traductor)"
+ok "ficha de la tienda, icono y unidades"
+
 # --- PostgreSQL desechable -------------------------------------------------
 for d in /usr/lib/postgresql/*/bin; do
     [ -x "$d/initdb" ] && PGBIN="$d"
@@ -156,11 +172,33 @@ cat >"$WORK/www/feed.xml" <<'XML'
 </item>
 </channel></rss>
 XML
-FEED_PORT=$((HTTP_PORT + 1))
+FEED_PORT="$(python3 - "$((HTTP_PORT + 1))" <<'PY'
+import socket
+import sys
+
+start = int(sys.argv[1])
+for port in range(start, start + 40):
+    sock = socket.socket()
+    try:
+        sock.bind(("127.0.0.1", port))
+    except OSError:
+        continue
+    finally:
+        sock.close()
+    print(port)
+    break
+PY
+)"
+[ -n "$FEED_PORT" ] || fail "no hay puerto libre para el feed local (a partir de $((HTTP_PORT + 1)))"
 ( cd "$WORK/www" && exec python3 -m http.server "$FEED_PORT" --bind 127.0.0.1 ) \
     >"$WORK/http.log" 2>&1 &
 HTTP_PID=$!
-sleep 1
+for _ in $(seq 1 20); do
+    curl -fsS --max-time 2 "http://127.0.0.1:$FEED_PORT/feed.xml" >/dev/null 2>&1 && break
+    sleep 0.5
+done
+curl -fsS --max-time 3 "http://127.0.0.1:$FEED_PORT/feed.xml" >/dev/null 2>&1 \
+    || { tail -10 "$WORK/http.log"; fail "el servidor del feed local no responde en 127.0.0.1:$FEED_PORT"; }
 PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -q \
     -c "DELETE FROM feeds" \
     -c "INSERT INTO feeds (nombre, url, activo) VALUES ('Prueba local', 'http://127.0.0.1:$FEED_PORT/feed.xml', true)" \

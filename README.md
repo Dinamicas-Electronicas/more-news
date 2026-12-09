@@ -106,7 +106,7 @@ de Ubuntu.
 2. Instálalo con `apt` (no con `dpkg -i`, para que descargue lo que le falta):
 
    ```bash
-   sudo apt install ./rss2_1.0.8_amd64.deb
+   sudo apt install ./rss2_1.2.0_amd64.deb
    ```
 
 3. Al terminar, abre **RSS2** desde el menú de aplicaciones o entra en

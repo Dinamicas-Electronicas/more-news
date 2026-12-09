@@ -30,7 +30,7 @@ NODE_VERSION="${NODE_VERSION:-22.22.1}"
 NO_FRONTEND=0
 CLEAN=0
 
-log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 usage() {
@@ -202,6 +202,31 @@ build_go() {
     )
 }
 
+# --- Ficha de la aplicación (App Center / GNOME Software) -------------------
+make_metainfo() {
+    local src="$EDITION_DIR/debian/rss2.metainfo.xml.in"
+    local dst="$STAGE/usr/share/metainfo/rss2.metainfo.xml"
+    [ -f "$src" ] || die "falta $src"
+    install -d "$STAGE/usr/share/metainfo" "$STAGE/usr/share/doc/rss2/screenshots"
+    # @VERSION@/@DATE@ los rellena el build: la ficha enseña la versión real del
+    # paquete en la tienda.
+    sed -e "s|@VERSION@|$VERSION|g" \
+        -e "s|@DATE@|$(date -u +%Y-%m-%d)|g" "$src" >"$dst"
+    chmod 0644 "$dst"
+    cp "$EDITION_DIR"/screenshots/*.png "$STAGE/usr/share/doc/rss2/screenshots/" 2>/dev/null || true
+    # Validación de la ficha si el equipo de build tiene appstreamcli
+    # (paquete appstream). No aborta: versiones antiguas del validador son más
+    # estrictas con etiquetas nuevas (developer, releases…).
+    if command -v appstreamcli >/dev/null 2>&1; then
+        if appstreamcli validate --no-net "$dst" >/dev/null 2>&1; then
+            log "ficha AppStream válida"
+        else
+            log "aviso: appstreamcli marca problemas en la ficha:"
+            appstreamcli validate --no-net "$dst" || true
+        fi
+    fi
+}
+
 # --- Iconos ----------------------------------------------------------------
 make_icons() {
     local logo="$SOURCE_DIR/windows/assets/rss2-logo.png"
@@ -306,6 +331,7 @@ assemble() {
     install -m 0644 "$SOURCE_DIR/LICENSE" "$STAGE/usr/share/doc/rss2/copyright"
 
     make_icons
+    make_metainfo
 
     # Normaliza permisos: dpkg espera ficheros 0644/0755 y directorios 0755.
     find "$STAGE" -type d -exec chmod 0755 {} +

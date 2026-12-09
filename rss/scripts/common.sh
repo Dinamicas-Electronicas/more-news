@@ -98,3 +98,37 @@ wait_for_http() {
 strip_pg_restrict() {
     sed -E '/^\\(un)?restrict /d' "$1"
 }
+
+# --- GPU / NVIDIA ----------------------------------------------------------
+#
+# CTranslate2 no enlaza CUDA en el binario: dlopen()ea libcublas y libcudnn en
+# tiempo de ejecución. La forma portátil de tenerlas (sin instalar el toolkit
+# de CUDA entero) es los wheels `nvidia-*-cu12` dentro del venv del pack de IA,
+# y poner sus carpetas en LD_LIBRARY_PATH. Esta función imprime esa lista
+# (separada por ":") o nada si no están instaladas.
+
+nvidia_lib_path() {
+    _site="${RSS2_STATE:-/var/lib/rss2}/ai/venv/lib/python3.12/site-packages/nvidia"
+    [ -d "$_site" ] || return 0
+    _paths=""
+    for _d in "$_site"/*/lib; do
+        [ -d "$_d" ] || continue
+        if [ -z "$_paths" ]; then _paths="$_d"; else _paths="$_paths:$_d"; fi
+    done
+    [ -n "$_paths" ] && printf '%s\n' "$_paths"
+}
+
+# gpu_info imprime "nombre|vram_mb|compute_cap|driver" del primer GPU NVIDIA.
+# nvidia-smi solo separa por comas y el nombre puede llevarlas, así que el
+# nombre va al final de la consulta y se reconstruye con los campos restantes.
+gpu_info() {
+    command -v nvidia-smi >/dev/null 2>&1 || return 1
+    _gpu_line="$(nvidia-smi --query-gpu=memory.total,compute_cap,driver_version,name \
+        --format=csv,noheader,nounits 2>/dev/null | head -n1)"
+    [ -n "$_gpu_line" ] || return 1
+    printf '%s\n' "$_gpu_line" | awk -F', *' '{
+        name = $4
+        for (i = 5; i <= NF; i++) name = name ", " $i
+        print name "|" $1 "|" $2 "|" $3
+    }'
+}

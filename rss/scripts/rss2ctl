@@ -10,7 +10,10 @@
 #   rss2ctl db backup [fichero]    copia lógica con pg_dump (root)
 #   rss2ctl db restore <fichero>   restaura una copia lógica (root)
 #   rss2ctl ai install             instala el pack de IA (root, descarga GB)
+#   rss2ctl ai install-nvidia      activa el traductor en la GPU NVIDIA
+#   rss2ctl ai uninstall-nvidia    vuelve a CPU (conserva las librerías)
 #   rss2ctl ai status|disable      estado / desactivación del pack de IA
+#   rss2ctl workers [N|status]     instancias del traductor (2..N = rss2-translator@N)
 #   rss2ctl url                    URL local de la aplicación
 #   rss2ctl credentials            datos de acceso (sin secretos)
 #
@@ -86,6 +89,9 @@ cmd_status() {
             *) warn "$u: $state" ;;
         esac
     done
+    # Instancias del traductor (1 = rss2-translator, 2..N = rss2-translator@N).
+    _tw="$(translator_units_running | wc -l | tr -d '[:space:]')"
+    info "traductor: ${_tw:-0} worker(s) activos (ajusta con: rss2ctl workers N)"
     echo
     if wait_for_http 3 "$url/health"; then
         ok "API: $url"
@@ -122,6 +128,58 @@ cmd_logs() {
         exec journalctl -u "$unit" -n 200 -f
     fi
     journalctl -u "$unit" -n 200 --no-pager
+}
+
+# Escalado del traductor: workers 2..N son instancias de rss2-translator@.
+translator_units_running() {
+    systemctl list-units --type=service --state=active --no-legend --plain \
+        'rss2-translator*' 2>/dev/null | awk '{print $1}' | grep -v '^rss2-translator@\.service$' || true
+}
+
+translator_unit_n() {
+    if [ "$1" -le 1 ]; then
+        printf 'rss2-translator.service\n'
+    else
+        printf 'rss2-translator@%s.service\n' "$1"
+    fi
+}
+
+cmd_workers() {
+    local want="${1:-}"
+    if [ -z "$want" ] || [ "$want" = "status" ]; then
+        need_env
+        local configured running
+        configured="$(psql_app -tAc "SELECT value FROM config WHERE key='translator_workers'" 2>/dev/null | tr -d '[:space:]')"
+        running="$(translator_units_running | wc -l | tr -d '[:space:]')"
+        printf 'workers configurados: %s\n' "${configured:-?}"
+        printf 'instancias activas:  %s\n' "$running"
+        translator_units_running | sed 's/^/  /'
+        return 0
+    fi
+    need_root "workers"
+    need_env
+    case "$want" in
+        ''|*[!0-9]*) printf 'Uso: rss2ctl workers [N|status]\n' >&2; exit 2 ;;
+    esac
+    if [ "$want" -lt 1 ] || [ "$want" -gt 16 ]; then
+        printf 'El número de workers debe estar entre 1 y 16.\n' >&2
+        exit 2
+    fi
+    if [ "$want" -gt 1 ] && [ ! -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ]; then
+        printf 'Falta el modelo NLLB: sudo rss2ctl ai install\n' >&2
+        exit 1
+    fi
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do
+        if [ "$i" -le "$want" ]; then
+            systemctl start "$(translator_unit_n "$i")" 2>/dev/null || true
+        else
+            systemctl stop "$(translator_unit_n "$i")" 2>/dev/null || true
+        fi
+    done
+    psql_app -q -c "UPDATE config SET value='$want', updated_at=NOW() WHERE key='translator_workers'" >/dev/null 2>&1 || true
+    printf 'Traductor con %s worker(s). Estado: rss2ctl status\n' "$want"
+    printf 'Cada worker extra reserva ~1,8 GiB de pico (MAX_SEQ_PER_CALL=8).\n'
 }
 
 cmd_verify() {
@@ -249,10 +307,147 @@ cmd_db() {
     esac
 }
 
+# --- Worker NVIDIA del traductor ------------------------------------------
+#
+# CTranslate2 no enlaza CUDA: dlopen()ea libcublas/libcudnn. El camino
+# portátil (sin instalar el toolkit de CUDA) son los wheels nvidia-*-cu12 en
+# el venv, con sus carpetas en LD_LIBRARY_PATH. Todo eso se aplica con un
+# drop-in de systemd, así que revertir es borrar dos ficheros.
+
+TRANSLATOR_DROPIN_DIR="/etc/systemd/system/rss2-translator.service.d"
+TRANSLATOR_TMPL_DROPIN_DIR="/etc/systemd/system/rss2-translator@.service.d"
+
+translator_try_restart() {
+    rss2_have_systemd || return 0
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart rss2-translator.service >/dev/null 2>&1 || true
+    local u
+    for u in $(systemctl list-units --type=service --state=active --no-legend --plain \
+            'rss2-translator@*' 2>/dev/null | awk '{print $1}'); do
+        systemctl try-restart "$u" >/dev/null 2>&1 || true
+    done
+}
+
+ai_install_nvidia() {
+    need_root "ai install-nvidia"
+    need_env
+    local venv="$RSS2_STATE/ai/venv" py="$RSS2_STATE/ai/venv/bin/python"
+
+    if [ ! -x "$py" ]; then
+        printf 'Instala primero el pack de IA: sudo rss2ctl ai install\n' >&2
+        exit 1
+    fi
+    [ -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ] || {
+        printf 'Falta el modelo NLLB: sudo rss2ctl ai install\n' >&2
+        exit 1
+    }
+
+    local info name vram cc driver
+    info="$(gpu_info || true)"
+    if [ -z "$info" ]; then
+        printf 'No se detecta ninguna GPU NVIDIA (nvidia-smi no responde).\n' >&2
+        printf 'Instala el driver propietario y reinicia; luego repite la orden.\n' >&2
+        printf '  sudo ubuntu-drivers install   # o: apt install nvidia-driver-XXX\n' >&2
+        exit 1
+    fi
+    IFS='|' read -r name vram cc driver <<EOF
+$info
+EOF
+    printf 'GPU: %s (%s MB de VRAM, compute %s, driver %s)\n' \
+        "${name:-?}" "${vram:-?}" "${cc:-?}" "${driver:-?}"
+
+    case "$cc" in
+        ""|*[!0-9.]*) printf 'aviso: no se pudo leer la compute capability; se probará igualmente\n' >&2 ;;
+        *)
+            if ! awk "BEGIN{exit !($cc >= 6.0)}"; then
+                printf '\nEsta GPU (compute %s) es Maxwell o anterior: CTranslate2 4.x no\n' "$cc" >&2
+                printf 'incluye kernels para ella, así que el traductor debe quedarse en CPU.\n' >&2
+                printf 'No se ha cambiado nada.\n' >&2
+                exit 1
+            fi
+            ;;
+    esac
+    if [ -n "$vram" ] && [ "$vram" -lt 3000 ] 2>/dev/null; then
+        printf 'aviso: %s MB de VRAM es poco para NLLB-600M; puede quedarse sin memoria\n' "$vram" >&2
+    fi
+
+    if [ -z "$(nvidia_lib_path)" ]; then
+        printf 'Instalando cuBLAS y cuDNN en el venv (~2 GB, una sola vez)…\n'
+        if ! runuser -u rss2 -- "$venv/bin/pip" install --quiet --upgrade \
+                nvidia-cublas-cu12 nvidia-cudnn-cu12; then
+            printf 'No se pudieron instalar nvidia-cublas-cu12 / nvidia-cudnn-cu12.\n' >&2
+            exit 1
+        fi
+    fi
+
+    printf 'Probando la GPU con el modelo real (carga y traduce una frase)…\n'
+    local ct
+    if ! ct="$(runuser -u rss2 -- "$RSS2_LIB/scripts/ai-setup.sh" nvidia-check)"; then
+        printf '\nLa GPU no ha pasado la prueba: el traductor sigue en CPU.\n' >&2
+        printf 'No se ha cambiado nada.\n' >&2
+        exit 1
+    fi
+    ct="$(printf '%s' "$ct" | tail -n1 | tr -d '[:space:]')"
+    [ -n "$ct" ] || { printf 'No se pudo determinar el compute_type de la GPU.\n' >&2; exit 1; }
+
+    # Secuencias por llamada según la VRAM: el KV cache en GPU ocupa ~50 KB por
+    # token y secuencia (fp16), y MAX_SRC+MAX_NEW son 2048+2048. Un valor
+    # alto en una tarjeta pequeña se lleva la VRAM y el worker muere por OOM.
+    local seqs=4
+    if [ -n "$vram" ] && [ "$vram" -ge 12000 ] 2>/dev/null; then
+        seqs=16
+    elif [ -n "$vram" ] && [ "$vram" -ge 8000 ] 2>/dev/null; then
+        seqs=8
+    fi
+
+    local libs
+    libs="$(nvidia_lib_path)"
+    install -d "$TRANSLATOR_DROPIN_DIR" "$TRANSLATOR_TMPL_DROPIN_DIR"
+    local f
+    for f in "$TRANSLATOR_DROPIN_DIR/nvidia.conf" "$TRANSLATOR_TMPL_DROPIN_DIR/nvidia.conf"; do
+        cat >"$f" <<EOF
+# Generado por: sudo rss2ctl ai install-nvidia
+# Revierte con: sudo rss2ctl ai uninstall-nvidia
+[Service]
+Environment=CT2_DEVICE=cuda
+Environment=CT2_COMPUTE_TYPE=$ct
+Environment=CT2_INTRA_THREADS=1
+Environment=CT2_INTER_THREADS=1
+Environment=MAX_SEQ_PER_CALL=$seqs
+Environment=LD_LIBRARY_PATH=$libs
+EOF
+        chmod 0644 "$f"
+    done
+
+    psql_app -q -c "UPDATE config SET value='gpu', updated_at=NOW() WHERE key='translator_type'" >/dev/null 2>&1 || true
+    translator_try_restart
+
+    printf '\nWorker NVIDIA activado: device=cuda, compute_type=%s, MAX_SEQ_PER_CALL=%s\n' "$ct" "$seqs"
+    local workers
+    workers="$(psql_app -tAc "SELECT value FROM config WHERE key='translator_workers'" 2>/dev/null | tr -d '[:space:]')"
+    if [ -n "$workers" ] && [ "$workers" -gt 1 ] 2>/dev/null; then
+        printf 'aviso: hay %s workers y cada uno carga su copia del modelo en la VRAM.\n' "$workers" >&2
+        printf 'Con GPU lo normal es uno: sudo rss2ctl workers 1\n' >&2
+    fi
+    printf 'Comprueba: rss2ctl status · journalctl -u rss2-translator -n 20\n'
+}
+
+ai_uninstall_nvidia() {
+    need_root "ai uninstall-nvidia"
+    need_env
+    rm -f "$TRANSLATOR_DROPIN_DIR/nvidia.conf" "$TRANSLATOR_TMPL_DROPIN_DIR/nvidia.conf"
+    rmdir "$TRANSLATOR_DROPIN_DIR" "$TRANSLATOR_TMPL_DROPIN_DIR" 2>/dev/null || true
+    psql_app -q -c "UPDATE config SET value='cpu', updated_at=NOW() WHERE key='translator_type'" >/dev/null 2>&1 || true
+    translator_try_restart
+    printf 'Traductor de vuelta a CPU (las librerías CUDA siguen en el venv).\n'
+}
+
 cmd_ai() {
     local sub="${1:-status}"
     shift || true
     case "$sub" in
+        install-nvidia) ai_install_nvidia ;;
+        uninstall-nvidia) ai_uninstall_nvidia ;;
         install)
             need_root "ai install"
             need_env
@@ -280,6 +475,16 @@ cmd_ai() {
             fi
             [ -d "$RSS2_STATE/ai/models/embeddings" ] && ok "modelo de embeddings" || warn "faltan embeddings"
             [ -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ] && ok "modelo NLLB" || warn "falta NLLB"
+            if [ -f "$TRANSLATOR_DROPIN_DIR/nvidia.conf" ]; then
+                ok "worker NVIDIA configurado ($(sed -n 's/^Environment=CT2_COMPUTE_TYPE=//p' "$TRANSLATOR_DROPIN_DIR/nvidia.conf" | head -n1))"
+            else
+                info "worker NVIDIA no configurado (sudo rss2ctl ai install-nvidia)"
+            fi
+            if _gpu="$(gpu_info)"; then
+                info "GPU: $(printf '%s' "$_gpu" | awk -F'|' '{print $1" ("$2" MB)"}')"
+            else
+                info "GPU: ninguna detectada"
+            fi
             for u in $RSS2_AI_UNITS; do
                 info "$u: $(unit_state "$u.service")"
             done
@@ -295,7 +500,7 @@ cmd_ai() {
             printf 'Pack de IA desactivado (los ficheros se conservan).\n'
             ;;
         *)
-            printf 'Uso: rss2ctl ai install|status|disable\n' >&2
+            printf 'Uso: rss2ctl ai install|install-nvidia|uninstall-nvidia|status|disable\n' >&2
             exit 2
             ;;
     esac
@@ -324,6 +529,7 @@ case "${1:-}" in
     verify) cmd_verify ;;
     db) shift; cmd_db "$@" ;;
     ai) shift; cmd_ai "$@" ;;
+    workers) shift; cmd_workers "$@" ;;
     url) cmd_url ;;
     credentials|creds) shift; cmd_credentials "$@" ;;
     version|--version|-V) printf 'rss2ctl %s\n' "$VERSION" ;;

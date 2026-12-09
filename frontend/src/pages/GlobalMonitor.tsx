@@ -17,16 +17,21 @@ function MiniBarChart({ data, color }: { data: Array<{ hour: string; total: numb
   if (!data || data.length === 0) return <div className="h-full flex items-center justify-center text-gray-500 text-xs">No data</div>
   
   const max = Math.max(...data.map(d => d.total), 1)
-  
+  // Con pocos puntos una barra flex-1 ocupa todo el ancho y parece un bloque;
+  // se limita el ancho para que siga leyéndose como un gráfico de barras.
+  const maxWidth = data.length < 24 ? 36 : undefined
+
   return (
-    <div className="flex items-end gap-0.5 h-full">
+    <div className="flex items-end gap-1 h-full">
       {data.map((d, i) => {
         const height = (d.total / max) * 100
         return (
           <div 
             key={i} 
-            className="flex-1 rounded-t transition-all hover:opacity-80"
+            className="rounded-t transition-all hover:opacity-80"
             style={{ 
+              flex: maxWidth ? '0 0 auto' : '1 1 0%',
+              width: maxWidth,
               height: `${Math.max(height, 4)}%`,
               backgroundColor: color,
               opacity: 0.7 + (i / data.length) * 0.3
@@ -44,9 +49,9 @@ function LanguageBar({ lang, count, max, flag }: { lang: string; count: number; 
   const width = (count / max) * 100
   return (
     <div className="flex items-center gap-2">
-      <span className="text-lg w-6">{flag}</span>
+      <span className="text-lg w-7 shrink-0 leading-none">{flag}</span>
       <span className="w-12 text-xs font-mono text-gray-400">{lang.toUpperCase()}</span>
-      <div className="flex-1 h-2 bg-gray-800 rounded-full overflow-hidden">
+      <div className="flex-1 h-2 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
         <div 
           className="h-full rounded-full transition-all duration-500"
           style={{ width: `${width}%`, backgroundColor: '#72FF8A' }}
@@ -64,7 +69,7 @@ function CategoryBar({ name, count, max, color }: { name: string; count: number;
     <div className="flex items-center gap-2">
       <span className="w-4 h-4 rounded" style={{ backgroundColor: color }} />
       <span className="flex-1 text-sm text-gray-300 truncate">{name}</span>
-      <div className="w-24 h-2 bg-gray-800 rounded-full overflow-hidden">
+      <div className="w-24 h-2 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
         <div 
           className="h-full rounded-full transition-all duration-500"
           style={{ width: `${width}%`, backgroundColor: color }}
@@ -116,9 +121,15 @@ export function GlobalMonitor() {
     Math.max(...(stats?.top_categories?.map(c => c.count) || [1]), 1),
   [stats])
 
-  const maxCountryCount = useMemo(() => 
-    Math.max(...(stats?.top_countries?.map(c => c.count) || [1]), 1),
-  [stats])
+  // Cobertura completa para el mapa; si el API es antiguo, cae al top 10.
+  const mapCountries = useMemo(
+    () => stats?.map_countries ?? stats?.top_countries ?? [],
+    [stats],
+  )
+
+  const maxCountryCount = useMemo(() =>
+    Math.max(...(mapCountries.map(c => c.count) || [1]), 1),
+  [mapCountries])
 
   // Calculate totals
   const totalActivity = useMemo(() => 
@@ -230,8 +241,8 @@ export function GlobalMonitor() {
                 onClick={() => setTimeRange(range)}
                 className={`px-3 py-1.5 text-xs font-mono rounded transition-all ${
                   timeRange === range
-                    ? 'bg-primary-50 text-gray-900'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                    ? 'bg-emerald-600 text-white'
+                    : 'bg-rss-bg-secondary text-rss-text-secondary hover:bg-rss-green-dim'
                 }`}
               >
                 {range}
@@ -250,8 +261,71 @@ export function GlobalMonitor() {
         </div>
       </div>
 
-      {/* Main Content Grid */}
+      {/* Main Content Grid: mapa mundial + ranking de países */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="panel lg:col-span-2">
+          <div className="flex items-start justify-between mb-4">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-primary-50" />
+                Cobertura global
+              </h2>
+              <p className="text-xs text-gray-400 mt-1">
+                Distribución geográfica de las noticias indexadas. Pasa el cursor por un país y
+                pulsa para filtrar el buscador.
+              </p>
+            </div>
+            <Link
+              to="/feeds"
+              className="text-xs text-primary-300 hover:text-primary-50 whitespace-nowrap"
+            >
+              Ver fuentes →
+            </Link>
+          </div>
+          <div className="h-72 sm:h-80 xl:h-[26rem]">
+            <WorldMap
+              countries={mapCountries}
+              selectedCountry={selectedCountry}
+              onCountryClick={handleCountryClick}
+              maxCount={maxCountryCount}
+            />
+          </div>
+        </div>
+
+        <div className="panel">
+          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
+            <MapPin className="h-5 w-5 text-primary-50" />
+            Países con más cobertura
+          </h2>
+          <div className="space-y-2">
+            {(stats?.top_countries || []).slice(0, 10).map((country, idx) => (
+              <button
+                key={country.pais_id}
+                onClick={() => handleCountryClick(country.pais_id)}
+                className="w-full flex items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-rss-bg-secondary transition-colors"
+              >
+                <span className="w-4 text-xs font-mono text-gray-500">{idx + 1}</span>
+                <span className="flex-1 truncate text-sm text-gray-300">{country.pais_nombre}</span>
+                <span className="w-20 h-1.5 shrink-0 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
+                  <span
+                    className="block h-full rounded-full bg-emerald-600"
+                    style={{ width: `${Math.max(3, (country.count / maxCountryCount) * 100)}%` }}
+                  />
+                </span>
+                <span className="w-16 text-right text-xs font-mono text-gray-400">
+                  {country.count.toLocaleString('es-ES')}
+                </span>
+              </button>
+            ))}
+            {(!stats?.top_countries || stats.top_countries.length === 0) && (
+              <p className="text-xs text-gray-500 py-6 text-center">Sin datos de cobertura todavía</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Languages */}
         <div className="panel">
           <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
@@ -300,27 +374,7 @@ export function GlobalMonitor() {
           )}
         </div>
 
-        {/* Countries Map */}
-        <div className="panel">
-          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
-            <MapPin className="h-5 w-5 text-primary-50" />
-            Global Coverage
-          </h2>
-          <div className="h-64">
-            <WorldMap 
-              countries={stats?.top_countries || []}
-              selectedCountry={selectedCountry}
-              onCountryClick={handleCountryClick}
-              maxCount={maxCountryCount}
-            />
-          </div>
-          <Link 
-            to="/feeds"
-            className="block mt-3 text-center text-xs text-primary-300 hover:text-primary-50"
-          >
-            View all countries →
-          </Link>
-        </div>
+        {/* Countries Map (eliminado: ahora ocupa el bloque superior) */}
       </div>
 
       {/* Bottom Row - Quick Stats */}
@@ -354,15 +408,25 @@ export function GlobalMonitor() {
   )
 }
 
-// Language flag emoji helper
+// Bandera del idioma como emoji (el país que lo representa). Si no se conoce,
+// se devuelve el propio código para no dejar un hueco.
+const LANGUAGE_COUNTRY: Record<string, string> = {
+  'es': 'ES', 'en': 'GB', 'fr': 'FR', 'de': 'DE', 'it': 'IT',
+  'pt': 'PT', 'ru': 'RU', 'zh': 'CN', 'ja': 'JP', 'ar': 'SA',
+  'ko': 'KR', 'hi': 'IN', 'tr': 'TR', 'pl': 'PL', 'nl': 'NL',
+  'sv': 'SE', 'da': 'DK', 'no': 'NO', 'fi': 'FI', 'cs': 'CZ',
+  'hu': 'HU', 'ro': 'RO', 'uk': 'UA', 'el': 'GR', 'he': 'IL',
+  'th': 'TH', 'vi': 'VN', 'id': 'ID', 'ms': 'MY', 'fa': 'IR',
+}
+
+function flagEmoji(code: string): string {
+  if (!/^[A-Za-z]{2}$/.test(code)) return code
+  return String.fromCodePoint(
+    ...code.toUpperCase().split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
+  )
+}
+
 function getLanguageFlag(lang: string): string {
-  const flags: Record<string, string> = {
-    'es': 'ES', 'en': 'GB', 'fr': 'FR', 'de': 'DE', 'it': 'IT',
-    'pt': 'PT', 'ru': 'RU', 'zh': 'CN', 'ja': 'JP', 'ar': 'SA',
-    'ko': 'KR', 'hi': 'IN', 'tr': 'TR', 'pl': 'PL', 'nl': 'NL',
-    'sv': 'SE', 'da': 'DK', 'no': 'NO', 'fi': 'FI', 'cs': 'CZ',
-    'hu': 'HU', 'ro': 'RO', 'uk': 'UA', 'el': 'GR', 'he': 'IL',
-    'th': 'TH', 'vi': 'VN', 'id': 'ID', 'ms': 'MY', 'fa': 'IR',
-  }
-  return flags[lang.toLowerCase()] || lang.toUpperCase()
+  const code = LANGUAGE_COUNTRY[lang.toLowerCase().split(/[-_]/)[0]]
+  return code ? flagEmoji(code) : lang.toUpperCase()
 }

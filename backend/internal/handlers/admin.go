@@ -526,12 +526,16 @@ func GetWorkerStatus(c *gin.Context) {
 			}
 		}
 	} else {
-		// Instalacion nativa (Windows): el traductor es un servicio, no un
-		// contenedor. No hay start/stop por API en este modo; la UI solo
-		// muestra el estado real del servicio.
+		// Instalación nativa (Windows y .deb de Linux): el traductor son
+		// servicios/unidades, no contenedores. Se informa del estado real.
 		mode = "native"
-		if runtime.GOOS == "windows" && queryServiceState("RSS2Translator") == "running" {
-			runningCount = workers
+		runningCount = 0
+		for _, inst := range translatorInstances() {
+			if inst.State == "running" {
+				runningCount++
+			}
+		}
+		if runningCount > 0 {
 			translatorStatus = "running"
 		} else {
 			translatorStatus = "stopped"

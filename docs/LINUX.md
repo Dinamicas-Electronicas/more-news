@@ -43,7 +43,8 @@ Servicios (`systemctl status 'rss2-*'`):
 | `rss2-langdetect` | detección de idioma (pack IA) |
 | `rss2-ner` | reconocimiento de entidades (pack IA) |
 | `rss2-embeddings` | vectores para búsqueda semántica (pack IA) |
-| `rss2-translator` | traducción NLLB (pack IA) |
+| `rss2-translator` | traducción NLLB, worker 1 (pack IA) |
+| `rss2-translator@N` | workers 2..N del traductor (pack IA) |
 
 `related` y `cooccurrences` **no** son servicios: son trabajos SQL que ejecuta
 `rss2-server` cuando su feature flag está encendida (viene activada).
@@ -65,7 +66,7 @@ Requisitos: Ubuntu 24.04 o posterior, x86_64, y conexión a internet para que
 `apt` descargue `postgresql` y `postgresql-<versión>-pgvector`.
 
 ```bash
-sudo apt install ./rss2_1.0.8_amd64.deb
+sudo apt install ./rss2_1.2.0_amd64.deb
 ```
 
 > Usa siempre `apt install ./fichero.deb`, no `dpkg -i`: apt resuelve las
@@ -158,7 +159,39 @@ Qué hace el instalador:
 
 Mientras no esté instalado, las unidades de IA se saltan por
 `ConditionPathExists` y el resto de la aplicación funciona igual (sin
-traducción automática, sin búsqueda semántica ni NER).
+traducción automática, sin búsqueda semántica ni NER). En **System → Estado del
+sistema** esas cuatro aparecen como «Parado» y una banda avisa de que falta el
+pack; no es un fallo.
+
+### Worker NVIDIA (GPU)
+
+```bash
+sudo rss2ctl ai install-nvidia     # traductor en la GPU (necesita el pack IA)
+sudo rss2ctl ai uninstall-nvidia   # vuelve a CPU
+```
+
+El comando comprueba el driver (`nvidia-smi`), instala cuBLAS y cuDNN en el
+venv, elige el mejor `compute_type` que soporte la tarjeta y **hace una
+traducción de prueba** con el modelo antes de tocar nada. Si la GPU no vale
+(Maxwell o anterior, sin kernels de CTranslate2) avisa y deja el traductor en
+CPU. Con GPU conviene un solo worker: `sudo rss2ctl workers 1`.
+
+### Workers del traductor
+
+Cada worker es un proceso con su propia copia de NLLB (~1,9 GB de pico). La
+instancia 1 es `rss2-translator.service`; las demás son
+`rss2-translator@N.service`. Se ajustan desde el panel (**System → Estado del
+sistema**, botones − / + y la tabla en tiempo real), desde la consola:
+
+```bash
+sudo rss2ctl workers 3        # 3 workers
+sudo rss2ctl workers status   # configurados vs. activos
+```
+
+o directamente con systemd (`sudo systemctl start rss2-translator@2`).
+`rss2-server` reconcilia el número cada 30 s, así que el ajuste sobrevive a
+reinicios. El API no arranca más de los que caben en la RAM libre (deja 2 GB de
+margen y cuenta 1,9 GB por worker) y avisa cuando recorta.
 
 ### Rendimiento de la traducción
 
@@ -180,6 +213,10 @@ sudo systemctl restart rss2-translator
 Cada hilo extra consume CPU y memoria (el KV cache de CTranslate2 crece con
 `MAX_SEQ_PER_CALL`, fijado en 8 ≈ 1,8 GiB de pico). En portátiles conviene
 dejarlo en 2.
+
+`TRANSLATOR_BATCH` (24 por defecto) es el número de noticias por lote: cada
+worker escribe su métrica en `translation_stats` al cerrar un lote, así que
+marca cada cuánto se refresca la tabla en tiempo real del panel (~30-60 s).
 
 ## Copias de seguridad, restauración y reset
 
@@ -280,6 +317,8 @@ Detalle del empaquetado y del overlay de Linux en
 | La SPA carga en blanco | Borra la caché del navegador; el binario sirve `index.html` para rutas de React Router |
 | Error al aplicar el esquema | `/var/lib/rss2/logs/schema.log`; casi siempre falta `pgvector` |
 | Quiero ver los logs de un worker | `sudo rss2ctl logs rss2-scraper -f` |
+| Detección de idioma, NER, embeddings y traductor en «Parado» | Falta el pack de IA: `sudo rss2ctl ai install` |
+| La App Center dice «potencialmente inseguro» | Es el aviso para cualquier `.deb` instalado a mano; publica el paquete en un repositorio APT firmado (`rss/build-apt-repo.sh`) |
 | Tras actualizar no arranca | `sudo dpkg --configure -a` y revisa `journalctl -u rss2-server` |
 | Falta pgvector | `sudo apt install postgresql-$(ls /usr/lib/postgresql \| sort -V \| tail -1)-pgvector` |
 

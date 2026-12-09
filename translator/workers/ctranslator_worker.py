@@ -18,6 +18,7 @@ Límites configurables via environment:
 
 import os
 import re
+import socket
 import time
 import logging
 import hashlib
@@ -42,6 +43,13 @@ LOG = logging.getLogger("translator_ct2")
 TRANSLATOR_ID = os.environ.get("TRANSLATOR_ID", "")
 TRANSLATOR_TOTAL = int(os.environ.get("TRANSLATOR_TOTAL", "1"))
 CACHE_TTL = int(os.environ.get("TRANSLATION_CACHE_TTL", str(30 * 24 * 3600)))
+
+# Noticias por lote. Cada lote escribe una fila en translation_stats al
+# terminar, que es lo que pinta el panel System: con lotes de 128 un worker
+# tardaba ~6 minutos en reportar y parecía parado (y con N workers los huecos
+# se juntaban: "ningún worker está reportando"). 24 deja el reporte en ~30-60 s
+# con el mismo trabajo total por noticia.
+TRANSLATOR_BATCH = int(os.environ.get("TRANSLATOR_BATCH", "24"))
 
 # Límites de traducción - aumentados para contenido completo
 MAX_SRC_TOKENS = int(os.environ.get("MAX_SRC_TOKENS", "2048"))
@@ -680,10 +688,25 @@ def translate_field(items: List[dict], field: str, lang_from: str, lang_to: str)
 # FETCH Y MAIN
 # =============================================================================
 
+def worker_identity():
+    """Identidad estable del worker para translation_stats.
+
+    Con varias instancias en el mismo equipo (rss2-translator@2, @3… o
+    `docker compose --scale`), HOSTNAME es el mismo para todas y el panel no
+    podía distinguirlas. TRANSLATOR_ID (que fija systemd) desempata.
+    """
+    host = socket.gethostname() or os.environ.get("HOSTNAME", "")
+    if TRANSLATOR_ID:
+        return f"{host}#{TRANSLATOR_ID}" if host else f"worker-{TRANSLATOR_ID}"
+    if host:
+        return host
+    return f"worker-{os.getpid()}"
+
+
 def fetch_pending_translations(conn):
     """Obtiene traducciones pendientes y las procesa."""
     cursor = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
-    worker_id = os.environ.get("HOSTNAME", f"worker-{os.getpid()}")
+    worker_id = worker_identity()
     total_found = 0
 
     target_langs = os.environ.get("TARGET_LANGS", "es").split(",")
@@ -709,9 +732,9 @@ def fetch_pending_translations(conn):
               AND (t.titulo_trad IS NULL OR t.resumen_trad IS NULL OR t.contenido_trad IS NULL)
               AND (t.locked_at IS NULL OR t.locked_at < NOW() - INTERVAL '10 minutes')
             ORDER BY n.fecha DESC
-            LIMIT 128
+            LIMIT %s
             FOR UPDATE OF t SKIP LOCKED
-        """, (lang,))
+        """, (lang, TRANSLATOR_BATCH))
 
         rows = cursor.fetchall()
         if rows:
