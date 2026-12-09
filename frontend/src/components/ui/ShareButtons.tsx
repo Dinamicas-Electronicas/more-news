@@ -12,6 +12,8 @@ interface ShareButtonsProps {
   size?: 'sm' | 'md' | 'lg'
   showLabel?: boolean
   className?: string
+  /** Nombre del país de la noticia, si se conoce. */
+  countryName?: string
 }
 
 // Helper to get API base URL
@@ -73,10 +75,53 @@ function shareToInstagram(news: News) {
 }
 
 // Share to Telegram - uses original URL so Telegram shows its preview
-function shareToTelegram(news: News) {
-  const { title, text } = getShareContent(news)
-  // Telegram will show a preview card with the URL's OG tags
-  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(news.url)}&text=${encodeURIComponent(title + '\n\n' + text)}`
+// Telegram no interpreta HTML/Markdown en el texto de t.me/share, así que el
+// titular se convierte a caracteres Unicode en negrita para que se vea así en
+// el compositor de Telegram.
+function boldUnicode(text: string): string {
+  return Array.from(text)
+    .map((ch) => {
+      const code = ch.codePointAt(0) ?? 0
+      if (code >= 65 && code <= 90) return String.fromCodePoint(0x1d5d4 + code - 65)
+      if (code >= 97 && code <= 122) return String.fromCodePoint(0x1d5ee + code - 97)
+      if (code >= 48 && code <= 57) return String.fromCodePoint(0x1d7ec + code - 48)
+      return ch
+    })
+    .join('')
+}
+
+function buildTelegramText(
+  news: News,
+  countryName: string | undefined,
+  formattedDate: string,
+  t: (text: string) => string,
+): string {
+  const title = boldUnicode(news.title_translated || news.titulo || '')
+  const summary = (news.summary_translated || news.resumen || '').trim()
+  const lines: string[] = [title]
+
+  if (summary) {
+    lines.push('', summary.length > 400 ? `${summary.slice(0, 399)}…` : summary)
+  }
+
+  lines.push('')
+  if (news.fuente_nombre) lines.push(`📰 ${t('Fuente')}: ${news.fuente_nombre}`)
+  if (countryName) lines.push(`🌍 ${t('País')}: ${countryName}`)
+  if (formattedDate) lines.push(`🕒 ${formattedDate}`)
+
+  lines.push('', news.url)
+  return lines.join('\n')
+}
+
+function shareToTelegram(
+  news: News,
+  countryName: string | undefined,
+  formattedDate: string,
+  t: (text: string) => string,
+) {
+  const text = buildTelegramText(news, countryName, formattedDate, t)
+  // Telegram mostrará la vista previa de la URL original.
+  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(news.url)}&text=${encodeURIComponent(text)}`
   window.open(telegramUrl, '_blank', 'width=600,height=400,noopener,noreferrer')
 }
 
@@ -116,8 +161,13 @@ const iconSizes = {
   lg: 'h-5 w-5',
 }
 
-export function ShareButtons({ news, size = 'md', showLabel = false, className = '' }: ShareButtonsProps) {
-  const { t } = useI18n()
+export function ShareButtons({ news, size = 'md', showLabel = false, className = '', countryName }: ShareButtonsProps) {
+  const { t, locale } = useI18n()
+  const formattedDate = news.fecha
+    ? new Intl.DateTimeFormat(locale, {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      }).format(new Date(news.fecha))
+    : ''
 
   return (
     <div className={`flex items-center gap-1 ${className}`}>
@@ -158,7 +208,7 @@ export function ShareButtons({ news, size = 'md', showLabel = false, className =
       </button>
       
       <button
-        onClick={() => shareToTelegram(news)}
+        onClick={() => shareToTelegram(news, countryName, formattedDate, t)}
         className={`rounded-full text-rss-text-secondary hover:text-[#0088cc] hover:bg-[#0088cc]/10 transition-colors ${sizeClasses[size]}`}
         title={t('Compartir en Telegram')}
       >
@@ -169,8 +219,13 @@ export function ShareButtons({ news, size = 'md', showLabel = false, className =
 }
 
 // Standalone share button that opens a dropdown
-export function ShareButton({ news, size = 'md' }: { news: News; size?: 'sm' | 'md' | 'lg' }) {
-  const { t } = useI18n()
+export function ShareButton({ news, size = 'md', countryName }: { news: News; size?: 'sm' | 'md' | 'lg'; countryName?: string }) {
+  const { t, locale } = useI18n()
+  const formattedDate = news.fecha
+    ? new Intl.DateTimeFormat(locale, {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+      }).format(new Date(news.fecha))
+    : ''
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   
@@ -225,7 +280,7 @@ export function ShareButton({ news, size = 'md' }: { news: News; size?: 'sm' | '
             Instagram
           </button>
           <button
-            onClick={() => { shareToTelegram(news); setShowMenu(false) }}
+            onClick={() => { shareToTelegram(news, countryName, formattedDate, t); setShowMenu(false) }}
             className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
           >
             <Send className="h-4 w-4 text-[#0088cc]" />

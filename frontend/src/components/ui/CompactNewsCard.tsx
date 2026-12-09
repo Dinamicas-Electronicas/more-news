@@ -108,7 +108,7 @@ export function CompactNewsCard({
               <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
             </button>
           )}
-          <ShareButtons news={news} size="sm" />
+          <ShareButtons news={news} size="sm" countryName={countryName} />
         </div>
       </Link>
 

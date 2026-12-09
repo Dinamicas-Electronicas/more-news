@@ -164,7 +164,7 @@ export function ExpandedNewsModal({
               <FolderPlus className="h-4 w-4" />
               {t('Añadir a lista')}
             </button>
-            <ShareButtons news={news} size="md" />
+            <ShareButtons news={news} size="md" countryName={countryName} />
             <Link
               to={`/news/${news.id}`}
               className="btn-primary flex items-center gap-2 ml-auto"

@@ -132,7 +132,7 @@ export function News() {
             <Heart className={`h-4 w-4 ${id && isFavorite(id) ? 'fill-current' : ''}`} />
             {id && isFavorite(id) ? t('Guardado') : t('Guardar')}
           </button>
-          <ShareButtons news={news} size="md" />
+          <ShareButtons news={news} size="md" countryName={countryName} />
         </div>
 
         {news.entities && news.entities.length > 0 && (

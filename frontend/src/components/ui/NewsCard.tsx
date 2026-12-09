@@ -134,7 +134,7 @@ export function NewsCard({
               </button>
             )}
             {showShareButtons && (
-              <ShareButtons news={news} size="sm" />
+              <ShareButtons news={news} size="sm" countryName={countryName} />
             )}
           </div>
         </div>

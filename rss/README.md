@@ -69,7 +69,7 @@ No se abre ningún puerto en la LAN.
 ## Instalación
 
 ```bash
-sudo apt install ./rss2_1.3.0_amd64.deb
+sudo apt install ./rss2_1.3.1_amd64.deb
 ```
 
 `apt` instala las dependencias (`postgresql`, `postgresql-client` y el paquete
@@ -138,7 +138,7 @@ noticias, traducciones y audios. Los servicios se reinician con los binarios
 nuevos.
 
 ```bash
-sudo apt install ./rss2_1.3.0_amd64.deb
+sudo apt install ./rss2_1.3.1_amd64.deb
 ```
 
 Si el `schema.version` del paquete no coincide con el de la base, `postinst`
