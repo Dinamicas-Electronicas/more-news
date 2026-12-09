@@ -1,5 +1,8 @@
 # RSS2 en Windows (edición nativa)
 
+Para una introducción sin tecnicismos: [`QUE-ES-RSS2.md`](QUE-ES-RSS2.md) y el
+[`README`](../README.md).
+
 **Estado**: integración en curso. El núcleo (API, SPA embebida, PostgreSQL,
 pgvector, ingesta y workers Go) está implementado y compila; la variante de
 escritorio con WebView2 y el AI pack requieren una ejecución real en una VM

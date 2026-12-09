@@ -1,0 +1,19 @@
+// Permite al usuario rss2 gestionar solo sus propias unidades systemd desde el
+// panel System del API, sin pedir autenticación interactiva.
+//
+// El API corre sin privilegios; en Windows el instalador concede permisos
+// equivalentes sobre los servicios RSS2*. Ámbito: únicamente unidades cuyo
+// nombre empieza por "rss2-".
+polkit.addRule(function (action, subject) {
+    if (action.id !== "org.freedesktop.systemd1.manage-units") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (subject.user !== "rss2") {
+        return polkit.Result.NOT_HANDLED;
+    }
+    var unit = action.lookup("unit") || "";
+    if (unit.indexOf("rss2-") === 0) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=RSS2
+GenericName=Agregador de noticias RSS
+Comment=Noticias RSS multilingües con traducción y búsqueda semántica
+Exec=rss2-desktop
+TryExec=rss2-desktop
+Icon=rss2
+Terminal=false
+Categories=Network;News;
+Keywords=noticias;news;rss;agregador;
+StartupNotify=true
+StartupWMClass=RSS2
+X-GNOME-UsesNotifications=true

@@ -1,0 +1,42 @@
+[Unit]
+Description=RSS2 — traductor NLLB (pack IA)
+Documentation=file:/usr/share/doc/rss2/README.md
+After=network-online.target rss2-postgres.service
+Wants=network-online.target
+Requires=rss2-postgres.service
+ConditionPathExists=/var/lib/rss2/ai/models/nllb-ct2/model.bin
+
+[Service]
+Type=simple
+User=rss2
+Group=rss2
+EnvironmentFile=/etc/rss2/rss2.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/usr/lib/rss2/ai/translator
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/var/lib/rss2/ai/hf-cache
+Environment=TOKENIZERS_PARALLELISM=false
+Environment=CT2_MODEL_PATH=/var/lib/rss2/ai/models/nllb-ct2
+Environment=CT2_TOKENIZER_PATH=/var/lib/rss2/ai/models/nllb-tokenizer
+Environment=CT2_DEVICE=cpu
+Environment=CT2_COMPUTE_TYPE=int8
+Environment=CT2_INTRA_THREADS=2
+Environment=CT2_INTER_THREADS=1
+# 8 secuencias por llamada ≈ 1,8 GiB de pico (KV cache de CTranslate2).
+Environment=MAX_SEQ_PER_CALL=8
+Environment=TRANSLATOR_TOTAL=1
+Environment=TRANSLATOR_ID=0
+WorkingDirectory=/usr/lib/rss2/ai/translator
+ExecStart=/var/lib/rss2/ai/venv/bin/python -m workers.ctranslator_worker
+Restart=always
+RestartSec=30
+TimeoutStopSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rss2
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

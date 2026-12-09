@@ -1,0 +1,42 @@
+[Unit]
+Description=RSS2 — embeddings y búsqueda semántica (pack IA)
+Documentation=file:/usr/share/doc/rss2/README.md
+After=network-online.target rss2-postgres.service
+Wants=network-online.target
+Requires=rss2-postgres.service
+ConditionPathExists=/var/lib/rss2/ai/venv/bin/python
+
+[Service]
+Type=simple
+User=rss2
+Group=rss2
+EnvironmentFile=/etc/rss2/rss2.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/usr/lib/rss2/ai
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/var/lib/rss2/ai/hf-cache
+Environment=TOKENIZERS_PARALLELISM=false
+# La API de embeddings es interna: solo loopback (el backend la alcanza por
+# EMBEDDINGS_URL=http://127.0.0.1:6000).
+Environment=EMB_HOST=127.0.0.1
+Environment=EMB_PORT=6000
+Environment=EMB_MODEL=sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+Environment=EMB_MODEL_PATH=/var/lib/rss2/ai/models/embeddings
+Environment=EMB_BATCH=128
+Environment=EMB_LANGS=es
+Environment=EMB_LIMIT=1000
+Environment=DEVICE=cpu
+WorkingDirectory=/usr/lib/rss2/ai
+ExecStart=/var/lib/rss2/ai/venv/bin/python -m workers.embeddings_worker
+Restart=always
+RestartSec=20
+TimeoutStopSec=30
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rss2
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

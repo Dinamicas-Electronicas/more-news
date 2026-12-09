@@ -1,0 +1,28 @@
+[Unit]
+Description=RSS2 — Resúmenes de Wikipedia
+Documentation=file:/usr/share/doc/rss2/README.md
+After=network-online.target rss2-postgres.service
+Wants=network-online.target
+Requires=rss2-postgres.service
+
+[Service]
+Type=simple
+User=rss2
+Group=rss2
+EnvironmentFile=/etc/rss2/rss2.env
+Environment=WORKER_HEALTH_PORT=18084
+WorkingDirectory=/var/lib/rss2
+ExecStart=/usr/lib/rss2/bin/wiki
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rss2
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+# Artefactos de build de la edición Linux (no se versionan).
+.toolchain/
+build/
+dist/
+__pycache__/
+*.pyc

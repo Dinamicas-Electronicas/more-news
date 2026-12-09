@@ -1,0 +1,187 @@
+#!/bin/sh
+# postinst de RSS2 — edición Linux nativa.
+#
+# Crea el usuario de sistema, los directorios de datos, la configuración
+# (/etc/rss2/rss2.env con contraseña y SECRET_KEY aleatorios), el clúster
+# PostgreSQL privado, el esquema monolítico y los servicios systemd.
+#
+# Idempotente: en una actualización conserva datos, configuración y esquema.
+# SPDX-License-Identifier: MIT
+set -e
+
+. /usr/lib/rss2/scripts/common.sh
+
+case "$1" in
+    configure) ;;
+    abort-upgrade|abort-remove|abort-deconfigure) exit 0 ;;
+    *) exit 0 ;;
+esac
+
+PREVIOUS_VERSION="${2:-}"
+FRESH=0
+[ -z "$PREVIOUS_VERSION" ] && FRESH=1
+PKG_VERSION="$(dpkg-query -W -f '${Version}' rss2 2>/dev/null || true)"
+: "${PKG_VERSION:=1.0.0}"
+
+gen_hex() {
+    if command -v openssl >/dev/null 2>&1; then
+        openssl rand -hex "$1"
+    else
+        od -An -N "$1" -tx1 /dev/urandom | tr -d ' \n'
+    fi
+}
+
+env_ensure() {
+    grep -q "^$1=" "$RSS2_ENV" 2>/dev/null || printf '%s=%s\n' "$1" "$2" >>"$RSS2_ENV"
+}
+
+# true si el puerto TCP está libre en loopback. Se usa ss (iproute2); si no
+# está, se intenta conectar con bash a /dev/tcp.
+port_free() {
+    if command -v ss >/dev/null 2>&1; then
+        [ -z "$(ss -H -ltn "sport = :$1" 2>/dev/null)" ]
+    else
+        ! bash -c "exec 3<>/dev/tcp/127.0.0.1/$1" >/dev/null 2>&1
+    fi
+}
+
+# pick_port inicio fin: imprime el primer puerto libre del rango.
+pick_port() {
+    _p="$1"
+    while [ "$_p" -le "$2" ]; do
+        if port_free "$_p"; then
+            printf '%s\n' "$_p"
+            return 0
+        fi
+        _p=$((_p + 1))
+    done
+    return 1
+}
+
+# --- Usuario y directorios -------------------------------------------------
+if ! getent group rss2 >/dev/null 2>&1; then
+    addgroup --system rss2 >/dev/null
+fi
+if ! getent passwd rss2 >/dev/null 2>&1; then
+    adduser --system --ingroup rss2 --home "$RSS2_STATE" --no-create-home \
+        --shell /usr/sbin/nologin rss2 >/dev/null
+fi
+
+install -d -m 0755 "$RSS2_ETC"
+install -d -o rss2 -g rss2 -m 0750 "$RSS2_STATE" "$RSS2_LOG" \
+    "$RSS2_STATE/wiki_images" "$RSS2_STATE/tts_audio" \
+    "$RSS2_STATE/backups" "$RSS2_STATE/ai"
+# install.log lo escribe también el usuario rss2 (rss2ctl/ai-setup): no puede
+# quedar en root si se generó en la instalación.
+touch "$RSS2_LOG/install.log"
+chown rss2:rss2 "$RSS2_LOG/install.log"
+chmod 0640 "$RSS2_LOG/install.log"
+
+# --- Configuración ---------------------------------------------------------
+if [ ! -f "$RSS2_ENV" ]; then
+    APP_PORT="$(pick_port 8080 8099)" || rss2_die "no hay ningún puerto libre entre 8080 y 8099 para el API"
+    PG_PORT="$(pick_port 55432 55442)" || rss2_die "no hay ningún puerto libre entre 55432 y 55442 para PostgreSQL"
+    [ "$APP_PORT" = "8080" ] || rss2_log "el puerto 8080 está ocupado; RSS2 escuchará en http://127.0.0.1:$APP_PORT"
+    [ "$PG_PORT" = "55432" ] || rss2_log "el puerto 55432 está ocupado; PostgreSQL usará 127.0.0.1:$PG_PORT"
+    rss2_log "generando $RSS2_ENV"
+    PG_PASS="$(gen_hex 24)"
+    SECRET_KEY="$(gen_hex 32)"
+    umask 077
+    cat >"$RSS2_ENV" <<EOF
+# RSS2 — configuración de la edición Linux nativa.
+# Generada por el instalador. Tras editarla: systemctl restart rss2-server rss2-ingestor
+SERVER_HOST=127.0.0.1
+SERVER_PORT=$APP_PORT
+DB_HOST=127.0.0.1
+DB_PORT=$PG_PORT
+DB_NAME=rss
+DB_USER=rss
+DB_PASS=$PG_PASS
+PG_PASS=$PG_PASS
+DATABASE_URL=postgres://rss:$PG_PASS@127.0.0.1:$PG_PORT/rss?sslmode=disable
+SECRET_KEY=$SECRET_KEY
+REDIS_URL=
+RSS2_DATA_DIR=$RSS2_STATE
+WIKI_IMAGES_PATH=$RSS2_STATE/wiki_images
+TTS_AUDIO_PATH=$RSS2_STATE/tts_audio
+DOCKER_CONTROL_ENABLED=false
+DEFAULT_LANG=es
+TARGET_LANGS=es
+LOG_LEVEL=info
+ALLOWED_ORIGINS=http://127.0.0.1:$APP_PORT,http://localhost:$APP_PORT
+EMBEDDINGS_URL=http://127.0.0.1:6000
+TTS_URL=http://127.0.0.1:7000
+SQL_JOBS_ENABLED=true
+EOF
+    umask 022
+fi
+
+env_ensure SERVER_HOST 127.0.0.1
+env_ensure SERVER_PORT 8080
+env_ensure DB_PORT 55432
+env_ensure DB_NAME rss
+env_ensure DB_USER rss
+env_ensure REDIS_URL ""
+env_ensure RSS2_DATA_DIR "$RSS2_STATE"
+env_ensure WIKI_IMAGES_PATH "$RSS2_STATE/wiki_images"
+env_ensure TTS_AUDIO_PATH "$RSS2_STATE/tts_audio"
+env_ensure DOCKER_CONTROL_ENABLED false
+env_ensure DEFAULT_LANG es
+env_ensure TARGET_LANGS es
+env_ensure SQL_JOBS_ENABLED true
+
+chown root:rss2 "$RSS2_ENV"
+chmod 0640 "$RSS2_ENV"
+
+load_env || rss2_die "no se pudo leer $RSS2_ENV"
+
+if ! port_free "${SERVER_PORT:-8080}"; then
+    rss2_die "el puerto ${SERVER_PORT:-8080} está ocupado. Cambia SERVER_PORT en $RSS2_ENV y ejecuta: dpkg --configure rss2"
+fi
+printf 'http://127.0.0.1:%s\n' "${SERVER_PORT:-8080}" >"$RSS2_ETC/rss2.url"
+chmod 0644 "$RSS2_ETC/rss2.url"
+
+# entity_config.json lo lee el worker NER desde su directorio de trabajo.
+install -m 0644 /usr/lib/rss2/entity_config.json "$RSS2_STATE/ai/entity_config.json" 2>/dev/null || true
+chown rss2:rss2 "$RSS2_STATE/ai/entity_config.json" 2>/dev/null || true
+
+# --- Base de datos y esquema ----------------------------------------------
+if [ "$FRESH" = "1" ]; then
+    rss2_log "instalación inicial de RSS2 $PKG_VERSION"
+fi
+
+"$RSS2_LIB/scripts/install-db.sh"
+
+# --- Servicios -------------------------------------------------------------
+if rss2_have_systemd; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable rss2-postgres.service $RSS2_APP_UNITS >/dev/null 2>&1 || true
+    systemctl enable $RSS2_AI_UNITS >/dev/null 2>&1 || true
+    if [ "$FRESH" = "1" ]; then
+        systemctl start rss2-postgres.service
+        systemctl start $RSS2_APP_UNITS
+    else
+        systemctl restart rss2-postgres.service
+        systemctl restart $RSS2_APP_UNITS
+    fi
+    if ! wait_for_http 90; then
+        rss2_log "el API no responde en http://127.0.0.1:${SERVER_PORT:-8080}/health"
+        rss2_log "revisa: journalctl -u rss2-server -n 100"
+        exit 1
+    fi
+else
+    rss2_log "systemd no disponible: la base está lista, pero los servicios no se han arrancado"
+fi
+
+{
+    printf 'installed_at=%s\n' "$(date -Is)"
+    printf 'version=%s\n' "$PKG_VERSION"
+    printf 'app_dir=/usr/lib/rss2\n'
+    printf 'data_dir=%s\n' "$RSS2_STATE"
+    printf 'port=%s\n' "${SERVER_PORT:-8080}"
+} >"$RSS2_STATE/install-ok.txt"
+chown rss2:rss2 "$RSS2_STATE/install-ok.txt"
+
+rss2_log "RSS2 instalado: $(cat "$RSS2_STATE/install-ok.txt" | tr '\n' ' ')"
+
+exit 0

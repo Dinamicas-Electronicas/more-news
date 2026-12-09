@@ -1,0 +1,338 @@
+#!/bin/bash
+# rss2ctl — control de la edición Linux nativa de RSS2.
+#
+#   rss2ctl status                 estado de los servicios y del API
+#   rss2ctl start|stop|restart     controla los servicios de la aplicación
+#   rss2ctl logs [unidad] [-f]     logs del journal
+#   rss2ctl verify                 diagnóstico completo de la instalación
+#   rss2ctl db apply               crea/actualiza esquema y semillas (root)
+#   rss2ctl db reset --yes         recrea la base desde cero (root)
+#   rss2ctl db backup [fichero]    copia lógica con pg_dump (root)
+#   rss2ctl db restore <fichero>   restaura una copia lógica (root)
+#   rss2ctl ai install             instala el pack de IA (root, descarga GB)
+#   rss2ctl ai status|disable      estado / desactivación del pack de IA
+#   rss2ctl url                    URL local de la aplicación
+#   rss2ctl credentials            datos de acceso (sin secretos)
+#
+# SPDX-License-Identifier: MIT
+set -uo pipefail
+
+. /usr/lib/rss2/scripts/common.sh
+
+VERSION="$(dpkg-query -W -f '${Version}' rss2 2>/dev/null || true)"
+if [ -z "$VERSION" ]; then
+    VERSION="$(sed -n 's/^version=//p' "$RSS2_LIB/database/schema.version" 2>/dev/null | head -n1)"
+fi
+: "${VERSION:=1.0.0}"
+
+ok() { printf '  \033[32m[ok]\033[0m   %s\n' "$*"; }
+bad() { printf '  \033[31m[FAIL]\033[0m %s\n' "$*"; }
+warn() { printf '  \033[33m[aviso]\033[0m %s\n' "$*"; }
+info() { printf '  %s\n' "$*"; }
+
+need_root() {
+    if [ "$(id -u)" -ne 0 ]; then
+        printf 'Esta orden necesita root: sudo rss2ctl %s\n' "$*" >&2
+        exit 1
+    fi
+}
+
+need_env() {
+    load_env || {
+        printf 'No se puede leer %s.\n' "$RSS2_ENV" >&2
+        printf 'Ejecuta la orden con sudo: sudo rss2ctl %s\n' "${*:-verify}" >&2
+        exit 1
+    }
+}
+
+server_url() {
+    if [ -r "$RSS2_ENV" ]; then
+        load_env
+        printf 'http://127.0.0.1:%s\n' "${SERVER_PORT:-8080}"
+        return 0
+    fi
+    if [ -r "$RSS2_ETC/rss2.url" ]; then
+        head -n1 "$RSS2_ETC/rss2.url"
+        return 0
+    fi
+    printf 'http://127.0.0.1:8080\n'
+}
+
+unit_state() {
+    systemctl is-active "$1" 2>/dev/null || true
+}
+
+cmd_status() {
+    local url
+    url="$(server_url)"
+    printf 'RSS2 %s — %s\n' "$VERSION" "$(hostname)"
+    if ! rss2_have_systemd; then
+        warn "systemd no está disponible en este entorno"
+    fi
+    for u in rss2-postgres $RSS2_APP_UNITS $RSS2_AI_UNITS; do
+        state="$(unit_state "$u.service")"
+        [ -n "$state" ] || state="desconocido"
+        case " $RSS2_AI_UNITS " in
+            *" $u "*)
+                if [ "$state" != "active" ] && [ ! -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+                    info "$u: no instalado (pack de IA opcional: sudo rss2ctl ai install)"
+                    continue
+                fi
+                ;;
+        esac
+        case "$state" in
+            active) ok "$u: $state" ;;
+            inactive|failed) bad "$u: $state" ;;
+            *) warn "$u: $state" ;;
+        esac
+    done
+    echo
+    if wait_for_http 3 "$url/health"; then
+        ok "API: $url"
+    else
+        bad "el API no responde en $url"
+    fi
+    if [ ! -r "$RSS2_ENV" ]; then
+        info "sin acceso a $RSS2_ENV: usa 'sudo rss2ctl verify' para el diagnóstico de la base"
+    fi
+}
+
+cmd_control() {
+    local action="$1"
+    shift || true
+    need_root "$action"
+    local units
+    if [ "$#" -gt 0 ]; then
+        units="$*"
+    else
+        units="rss2-postgres $RSS2_APP_UNITS"
+    fi
+    # shellcheck disable=SC2086
+    systemctl "$action" $units
+}
+
+cmd_logs() {
+    local unit="${1:-rss2-server}"
+    case "$unit" in
+        *.*) ;;
+        *) unit="$unit.service" ;;
+    esac
+    shift || true
+    if [ "${1:-}" = "-f" ]; then
+        exec journalctl -u "$unit" -n 200 -f
+    fi
+    journalctl -u "$unit" -n 200 --no-pager
+}
+
+cmd_verify() {
+    need_env
+    local failures=0
+    printf 'RSS2 %s — verificación\n' "$VERSION"
+
+    if [ "$(unit_state rss2-postgres.service)" = "active" ]; then
+        ok "servicio rss2-postgres activo"
+    else
+        bad "servicio rss2-postgres no activo"; failures=$((failures + 1))
+    fi
+    for u in $RSS2_APP_UNITS; do
+        if [ "$(unit_state "$u.service")" = "active" ]; then
+            ok "servicio $u activo"
+        else
+            bad "servicio $u no activo"; failures=$((failures + 1))
+        fi
+    done
+
+    if wait_for_postgres 5; then
+        ok "PostgreSQL acepta conexiones en 127.0.0.1:${DB_PORT:-55432}"
+    else
+        bad "PostgreSQL no responde en 127.0.0.1:${DB_PORT:-55432}"; failures=$((failures + 1))
+    fi
+
+    if wait_for_http 5; then
+        ok "API /health responde"
+        if curl -fsS --max-time 3 "http://127.0.0.1:${SERVER_PORT:-8080}/" 2>/dev/null | grep -qi 'id="root"'; then
+            ok "SPA embebida servida por el binario"
+        else
+            warn "la raíz no parece la SPA (¿has abierto el puerto correcto?)"
+        fi
+    else
+        bad "el API no responde en 127.0.0.1:${SERVER_PORT:-8080}"; failures=$((failures + 1))
+    fi
+
+    if wait_for_postgres 3; then
+        if [ "$(psql_app -tAc "SELECT count(*) FROM pg_extension WHERE extname='vector'" 2>/dev/null | tr -d '[:space:]')" = "1" ]; then
+            ok "extensión pgvector instalada"
+        else
+            bad "falta la extensión pgvector"; failures=$((failures + 1))
+        fi
+        local v
+        v="$(psql_app -tAc 'SELECT version FROM app.schema' 2>/dev/null | tr -d '[:space:]')"
+        if [ -n "$v" ]; then
+            ok "esquema $v"
+        else
+            bad "la base no tiene app.schema"; failures=$((failures + 1))
+        fi
+        ok "feeds: $(psql_app -tAc 'SELECT count(*) FROM feeds' 2>/dev/null | tr -d '[:space:]')"
+        ok "noticias: $(psql_app -tAc 'SELECT count(*) FROM noticias' 2>/dev/null | tr -d '[:space:]')"
+        ok "traducciones: $(psql_app -tAc 'SELECT count(*) FROM traducciones' 2>/dev/null | tr -d '[:space:]')"
+    fi
+
+    if [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+        ok "pack de IA instalado ($RSS2_STATE/ai/venv)"
+    else
+        info "pack de IA no instalado (opcional: sudo rss2ctl ai install)"
+    fi
+
+    echo
+    if [ "$failures" -eq 0 ]; then
+        printf 'Resultado: \033[32mcorrecto\033[0m\n'
+        return 0
+    fi
+    printf 'Resultado: \033[31m%d comprobaciones fallidas\033[0m\n' "$failures"
+    return 1
+}
+
+cmd_db() {
+    local sub="${1:-}"
+    shift || true
+    need_env
+    case "$sub" in
+        apply)
+            need_root "db apply"
+            "$RSS2_LIB/scripts/install-db.sh"
+            ;;
+        reset)
+            need_root "db reset"
+            [ "${1:-}" = "--yes" ] || {
+                printf 'Esto BORRA la base de datos y todas las noticias.\n' >&2
+                printf 'Confirma con: sudo rss2ctl db reset --yes\n' >&2
+                exit 1
+            }
+            rss2_log "recreando la base de datos"
+            rss2_have_systemd && systemctl stop $RSS2_APP_UNITS >/dev/null 2>&1 || true
+            psql_admin -v ON_ERROR_STOP=1 \
+                -c "DROP DATABASE IF EXISTS \"${DB_NAME:-rss}\" WITH (FORCE)" >/dev/null
+            psql_admin -v ON_ERROR_STOP=1 \
+                -c "CREATE DATABASE \"${DB_NAME:-rss}\" OWNER \"${DB_USER:-rss}\"" >/dev/null
+            "$RSS2_LIB/scripts/install-db.sh"
+            if rss2_have_systemd; then
+                systemctl start $RSS2_APP_UNITS
+                wait_for_http 60 || rss2_log "AVISO: el API aún no responde tras el reset"
+            fi
+            ;;
+        backup)
+            need_root "db backup"
+            local out="${1:-$RSS2_STATE/backups/rss2-$(date +%Y%m%d-%H%M).dump}"
+            mkdir -p "$(dirname "$out")"
+            chown rss2:rss2 "$(dirname "$out")"
+            PGPASSWORD="$PG_PASS" pg_dump -h 127.0.0.1 -p "${DB_PORT}" -U "${DB_USER}" \
+                -d "${DB_NAME}" -Fc -f "$out"
+            chown rss2:rss2 "$out"
+            chmod 0640 "$out"
+            printf 'Copia guardada en %s (%s)\n' "$out" "$(du -h "$out" | cut -f1)"
+            ;;
+        restore)
+            need_root "db restore"
+            local src="${1:-}"
+            [ -f "$src" ] || { printf 'Uso: sudo rss2ctl db restore <fichero.dump>\n' >&2; exit 1; }
+            rss2_have_systemd && systemctl stop $RSS2_APP_UNITS >/dev/null 2>&1 || true
+            PGPASSWORD="$PG_PASS" pg_restore -h 127.0.0.1 -p "${DB_PORT}" -U "${DB_USER}" \
+                -d "${DB_NAME}" --clean --if-exists --no-owner --no-privileges "$src"
+            if rss2_have_systemd; then
+                systemctl start $RSS2_APP_UNITS
+            fi
+            ;;
+        *)
+            sed -n '3,20p' "$0"
+            exit 2
+            ;;
+    esac
+}
+
+cmd_ai() {
+    local sub="${1:-status}"
+    shift || true
+    case "$sub" in
+        install)
+            need_root "ai install"
+            need_env
+            rss2_log "instalando el pack de IA (puede descargar varios GB)"
+            if ! runuser -u rss2 -- "$RSS2_LIB/scripts/ai-setup.sh" install; then
+                printf 'ERROR: la instalación del pack de IA falló.\n' >&2
+                printf 'Revisa %s/install.log y vuelve a intentarlo: sudo rss2ctl ai install\n' "$RSS2_STATE/logs" >&2
+                exit 1
+            fi
+            if rss2_have_systemd; then
+                systemctl daemon-reload
+                systemctl enable $RSS2_AI_UNITS >/dev/null 2>&1 || true
+                systemctl restart $RSS2_AI_UNITS >/dev/null 2>&1 || true
+                systemctl restart rss2-server >/dev/null 2>&1 || true
+            fi
+            "$RSS2_LIB/scripts/install-db.sh"
+            printf 'Pack de IA instalado. Estado: rss2ctl status\n'
+            ;;
+        status)
+            need_env
+            if [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+                ok "venv: $RSS2_STATE/ai/venv"
+            else
+                warn "venv no instalado"
+            fi
+            [ -d "$RSS2_STATE/ai/models/embeddings" ] && ok "modelo de embeddings" || warn "faltan embeddings"
+            [ -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ] && ok "modelo NLLB" || warn "falta NLLB"
+            for u in $RSS2_AI_UNITS; do
+                info "$u: $(unit_state "$u.service")"
+            done
+            ;;
+        disable)
+            need_root "ai disable"
+            need_env
+            if rss2_have_systemd; then
+                systemctl stop $RSS2_AI_UNITS >/dev/null 2>&1 || true
+                systemctl disable $RSS2_AI_UNITS >/dev/null 2>&1 || true
+            fi
+            psql_app -q -c "UPDATE app.feature_flags SET enabled=false WHERE key='sql_translation_scheduler'" 2>/dev/null || true
+            printf 'Pack de IA desactivado (los ficheros se conservan).\n'
+            ;;
+        *)
+            printf 'Uso: rss2ctl ai install|status|disable\n' >&2
+            exit 2
+            ;;
+    esac
+}
+
+cmd_url() {
+    server_url
+}
+
+cmd_credentials() {
+    need_env
+    printf 'URL:      http://127.0.0.1:%s\n' "${SERVER_PORT:-8080}"
+    printf 'Base:     postgres://%s@127.0.0.1:%s/%s\n' "${DB_USER}" "${DB_PORT}" "${DB_NAME}"
+    printf 'Config:   %s\n' "$RSS2_ENV"
+    printf 'Datos:    %s\n' "$RSS2_STATE"
+    printf '\nEl primer usuario que se registre en la SPA será administrador.\n'
+    if [ "${1:-}" = "--show-secrets" ]; then
+        printf '\nSECRET_KEY=%s\nPG_PASS=%s\n' "$SECRET_KEY" "$PG_PASS"
+    fi
+}
+
+case "${1:-}" in
+    status) cmd_status ;;
+    start|stop|restart) shift; cmd_control "$@" ;;
+    logs) shift; cmd_logs "$@" ;;
+    verify) cmd_verify ;;
+    db) shift; cmd_db "$@" ;;
+    ai) shift; cmd_ai "$@" ;;
+    url) cmd_url ;;
+    credentials|creds) shift; cmd_credentials "$@" ;;
+    version|--version|-V) printf 'rss2ctl %s\n' "$VERSION" ;;
+    ""|-h|--help|help)
+        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+        ;;
+    *)
+        printf 'Orden desconocida: %s\n\n' "$1" >&2
+        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+        exit 2
+        ;;
+esac

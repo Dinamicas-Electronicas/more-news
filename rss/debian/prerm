@@ -1,0 +1,37 @@
+#!/bin/sh
+# prerm de RSS2 — edición Linux nativa.
+#
+# Para los servicios antes de que dpkg borre o sustituya los binarios. Los
+# datos (/var/lib/rss2) y la configuración (/etc/rss2) no se tocan aquí.
+#
+# Autocontenido a propósito: no depende de /usr/lib/rss2 (dpkg puede ejecutarlo
+# con los ficheros del paquete ya parcialmente retirados).
+# SPDX-License-Identifier: MIT
+set -e
+
+RSS2_APP_UNITS="rss2-server rss2-ingestor rss2-scraper rss2-discovery rss2-topics rss2-wiki rss2-event-clustering"
+RSS2_AI_UNITS="rss2-langdetect rss2-ner rss2-embeddings rss2-translator"
+
+have_systemd() {
+    [ -d /run/systemd/system ]
+}
+
+case "$1" in
+    remove|deconfigure)
+        if have_systemd; then
+            systemctl stop $RSS2_APP_UNITS $RSS2_AI_UNITS 2>/dev/null || true
+            systemctl stop rss2-postgres.service 2>/dev/null || true
+            systemctl disable rss2-postgres.service $RSS2_APP_UNITS $RSS2_AI_UNITS 2>/dev/null || true
+        fi
+        ;;
+    upgrade|failed-upgrade)
+        # Los binarios se sustituyen en el acto: parar los procesos evita que
+        # sigan con el código anterior hasta el siguiente reinicio. La base de
+        # datos se deja en marcha: postinst la reinicia al terminar.
+        if have_systemd; then
+            systemctl stop $RSS2_APP_UNITS $RSS2_AI_UNITS 2>/dev/null || true
+        fi
+        ;;
+esac
+
+exit 0

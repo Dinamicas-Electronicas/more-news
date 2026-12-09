@@ -1,0 +1,37 @@
+[Unit]
+Description=RSS2 — PostgreSQL (clúster privado en 127.0.0.1:55432)
+Documentation=file:/usr/share/doc/rss2/README.md
+After=network.target
+Before=rss2-server.service rss2-ingestor.service
+
+[Service]
+Type=notify
+User=rss2
+Group=rss2
+RuntimeDirectory=rss2
+RuntimeDirectoryMode=0750
+Environment=RSS2_PGDATA=/var/lib/rss2/pgdata
+ExecStart=/usr/lib/rss2/scripts/postgres-start \
+    -c listen_addresses=127.0.0.1 \
+    -c port=55432 \
+    -c unix_socket_directories=/run/rss2 \
+    -c shared_buffers=256MB \
+    -c work_mem=16MB \
+    -c maintenance_work_mem=256MB \
+    -c max_connections=100 \
+    -c log_min_duration_statement=5000
+ExecReload=/bin/kill -HUP $MAINPID
+TimeoutSec=300
+KillMode=mixed
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/rss2/pgdata /run/rss2
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+# Dependencias del pack de IA de la edición Linux nativa.
+#
+# Las versiones replican los Dockerfile.ner / Dockerfile.embeddings /
+# Dockerfile.scheduler / translator/Dockerfile.cpu. torch se instala aparte
+# desde https://download.pytorch.org/whl/cpu (ver scripts/ai-setup.sh).
+#
+#   sudo rss2ctl ai install
+#
+psycopg2-binary==2.9.10
+langdetect==1.0.9
+beautifulsoup4==4.15.0
+
+# NER. preshed 3.0.14 rompe la carga de cualquier modelo spaCy
+# (https://github.com/explosion/spaCy/issues/14047).
+preshed==3.0.13
+spacy==3.8.18
+
+# Embeddings y utilidades numéricas.
+numpy==1.26.4
+sentence-transformers==6.3.0
+flask==3.1.3
+
+# Traducción NLLB con CTranslate2.
+ctranslate2==4.9.0
+sentencepiece==0.2.3
+transformers==5.23.0
+protobuf==6.33.5
+sacremoses==0.1.1
+accelerate==1.16.0
+redis>=5.0.0

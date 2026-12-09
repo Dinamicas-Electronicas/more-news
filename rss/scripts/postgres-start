@@ -1,0 +1,20 @@
+#!/bin/sh
+# Arranca PostgreSQL del sistema con el clúster privado de RSS2.
+#
+# La versión de PostgreSQL la decide la distribución (Ubuntu 24.04 → 16,
+# 26.04 → 18): este envoltorio resuelve el binario más reciente para que la
+# unidad systemd no tenga que fijarla en el paquete.
+# SPDX-License-Identifier: MIT
+set -e
+
+RSS2_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+# shellcheck disable=SC1091
+. "$RSS2_SCRIPT_DIR/common.sh"
+
+BIN="$(pg_bin_dir)" || {
+    echo "No se encontró ninguna instalación de PostgreSQL en /usr/lib/postgresql/*/bin" >&2
+    echo "Instala el paquete postgresql (apt install postgresql)." >&2
+    exit 78
+}
+
+exec "$BIN/postgres" -D "${RSS2_PGDATA:-/var/lib/rss2/pgdata}" "$@"
