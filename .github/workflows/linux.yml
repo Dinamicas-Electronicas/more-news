@@ -118,7 +118,8 @@ jobs:
           curl -fsS "$url/" | grep -q 'id="root"'
           # La desinstalación no debe llevarse los datos por delante.
           sudo apt-get purge -y rss2
-          test -f /var/lib/rss2/install-ok.txt
+          # /var/lib/rss2 es 0750 rss2:rss2: hay que comprobarlo como root.
+          sudo test -f /var/lib/rss2/install-ok.txt
           if systemctl list-unit-files 'rss2-*' --no-pager | grep -q 'rss2-.*\.service'; then
             echo "::error::Quedaron unidades systemd tras purgar."
             exit 1
