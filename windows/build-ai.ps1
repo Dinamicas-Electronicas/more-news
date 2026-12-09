@@ -170,7 +170,7 @@ if ($WithTTS) {
     if ($LASTEXITCODE -ne 0) { throw "No se pudieron cargar todos los motores TTS" }
 
     Step "Preparando los pesos y datos locales de TTS"
-    $git = (Get-Command git.exe -CommandType Application).Source
+    $git = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
     $bash = Join-Path (Split-Path -Parent (Split-Path -Parent $git)) 'bin\bash.exe'
     if (-not (Test-Path -LiteralPath $bash)) { throw 'No se encontro Git Bash para preparar los pesos de TTS.' }
     $env:RSS2_TTS_MODELS_DIR = $Models.Replace('\', '/')

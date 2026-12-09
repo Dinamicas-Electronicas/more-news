@@ -85,8 +85,10 @@ if ($hasWebViewDir -and $hasWebViewCab) {
 if (-not $CoreOnly -and -not ($hasWebViewDir -or ($hasWebViewCab -and $WebViewSha256 -match '^[a-fA-F0-9]{64}$'))) {
     throw 'Para construir RSS2 Desktop indica -WebViewCab y -WebViewSha256 (runtime fijo) o -WebViewDir (runtime instalado). Usa -CoreOnly solo para validar el núcleo.'
 }
-$npm = (Get-Command npm.cmd -CommandType Application).Source
-$go = (Get-Command go.exe -CommandType Application).Source
+# Get-Command puede devolver varias entradas (runner con dos Node en PATH):
+# .Source de un array se une con espacios y & falla. Se toma la primera.
+$npm = (Get-Command npm.cmd -CommandType Application | Select-Object -First 1).Source
+$go = (Get-Command go.exe -CommandType Application | Select-Object -First 1).Source
 
 New-Item -ItemType Directory -Force -Path $Payload, $BinDir, $Work | Out-Null
 # Icono de la aplicacion (accesos directos y desinstalador).
@@ -314,7 +316,7 @@ $isccCandidates = @(
 )
 $iscc = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
 if (-not $iscc) {
-    $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue).Source
+    $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue | Select-Object -First 1).Source
 }
 if (-not $iscc) { throw "No se encontro ISCC.exe (instala Inno Setup 7 o 6)" }
 Write-Host "   ISCC: $iscc"
