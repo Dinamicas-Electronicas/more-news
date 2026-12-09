@@ -76,25 +76,18 @@ jobs:
   schema:
     name: Esquema monolítico desde cero
     runs-on: ubuntu-latest
-    services:
-      db:
-        image: pgvector/pgvector:0.8.7-pg16-bookworm
-        env:
-          POSTGRES_USER: rss
-          POSTGRES_PASSWORD: rss
-          POSTGRES_DB: rss
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U rss -d rss"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar psql
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Instalar PostgreSQL y pgvector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql postgresql-client postgresql-16-pgvector
+          sudo systemctl start postgresql
+          sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE USER rss WITH PASSWORD 'rss' SUPERUSER;
+          CREATE DATABASE rss OWNER rss;
+          SQL
 
       # database/schema.sql es la unica fuente de verdad y se aplica sobre una
       # base vacia. No hay migraciones incrementales ni app.schema_migrations.
@@ -113,17 +106,3 @@ jobs:
           DB_USER: rss
           DB_PASS: rss
         run: python3 scripts/check-schema-drift.py
-
-  # Publica las imagenes en GHCR solo si los tres jobs anteriores pasan.
-  # TTS no se construye aqui: se lanza a mano desde el workflow Images con
-  # build_heavy=true (pesa ~4,8 GB).
-  images:
-    name: Imagenes (GHCR)
-    if: github.event_name != 'pull_request'
-    needs: [backend, frontend, schema]
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/images.yml
-    with:
-      build_heavy: false
