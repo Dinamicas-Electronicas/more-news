@@ -6,6 +6,7 @@ package config
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -38,8 +39,8 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.RedisURL != "" {
 		t.Errorf("expected empty RedisURL by default, got %s", cfg.RedisURL)
 	}
-	if cfg.WikiImagesPath != "data/wiki_images" {
-		t.Errorf("expected WikiImagesPath 'data/wiki_images', got %s", cfg.WikiImagesPath)
+	if cfg.WikiImagesPath != filepath.Join("data", "wiki_images") {
+		t.Errorf("expected WikiImagesPath %q, got %s", filepath.Join("data", "wiki_images"), cfg.WikiImagesPath)
 	}
 	// El valor por defecto ya no es "*": la configuracion restringe los
 	// origenes a los servidores de desarrollo. Un "*" por defecto permitiria

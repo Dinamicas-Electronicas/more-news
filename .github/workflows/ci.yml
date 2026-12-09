@@ -79,10 +79,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar PostgreSQL y pgvector
+      - name: Instalar PostgreSQL y compilar pgvector
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql postgresql-client postgresql-16-pgvector
+          sudo apt-get install -y postgresql postgresql-client postgresql-server-dev-16 \
+            build-essential git
+          git clone --depth 1 --branch v0.8.0 https://github.com/pgvector/pgvector.git /tmp/pgvector
+          make -C /tmp/pgvector
+          sudo make -C /tmp/pgvector install
           sudo systemctl start postgresql
           sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
           CREATE USER rss WITH PASSWORD 'rss' SUPERUSER;
