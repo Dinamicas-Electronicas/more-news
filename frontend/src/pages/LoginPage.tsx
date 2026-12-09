@@ -10,8 +10,10 @@ import React, { useState } from 'react'
 import { useApp } from '../contexts/AppContext'
 import { Cloud, Smartphone, Loader, AlertCircle } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useI18n } from '../i18n/I18nContext'
 
 export function LoginPage() {
+  const { t } = useI18n()
   const { 
     serverMode, 
     setMode,
@@ -44,7 +46,7 @@ export function LoginPage() {
       // Redirect to home on success
       window.location.href = '/'
     } catch (err: any) {
-      setLocalError(err.message || 'Error de conexión')
+      setLocalError(err.message || t('Error de conexión'))
     }
   }
 
@@ -68,7 +70,7 @@ export function LoginPage() {
             }`}
           >
             <Cloud className="w-4 h-4 mr-2" />
-            Cloud
+            {t('Modo Cloud')}
           </button>
           <button
             onClick={() => switchMode('local')}
@@ -79,11 +81,11 @@ export function LoginPage() {
             }`}
           >
             <Smartphone className="w-4 h-4 mr-2" />
-            Local
+            {t('Modo Local')}
           </button>
         </div>
-        <p className="text-center text-xs text-gray-500 mt-2">
-          Conectando a: {apiUrl}
+        <p className="text-center text-xs text-rss-text-secondary mt-2">
+          {t('Conectando a:')} {apiUrl}
         </p>
       </div>
 
@@ -93,14 +95,14 @@ export function LoginPage() {
           {/* Header */}
           <div className="mb-6 text-center">
             <h2 className="text-2xl font-bold text-gray-900">
-              {isRegister ? 'Crear Cuenta' : 'Iniciar Sesión'}
+              {isRegister ? t('Crear cuenta') : t('Iniciar sesión')}
             </h2>
             <p className="text-gray-600 text-sm mt-1">
               {serverMode === 'cloud' 
                 ? subscription?.needs_upgrade 
-                  ? 'Upgrade tu plan para desbloquear funciones'
-                  : `Plan ${subscription?.plan || 'free'} - ${subscription?.status || 'inactive'}`
-                : 'Modo Local'}
+                  ? t('Mejora tu plan para desbloquear funciones')
+                  : `${t('Plan')} ${subscription?.plan || 'free'} - ${subscription?.status || 'inactive'}`
+                : t('Modo Local')}
             </p>
           </div>
 
@@ -117,7 +119,7 @@ export function LoginPage() {
             {isRegister && (
               <div>
                 <label className="block text-sm font-medium text-gray-700">
-                  Usuario
+                  {t('Usuario')}
                 </label>
                 <input
                   type="text"
@@ -132,7 +134,7 @@ export function LoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                Email
+                {t('Correo electrónico')}
               </label>
               <input
                 type="email"
@@ -146,7 +148,7 @@ export function LoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-gray-700">
-                Contraseña
+                {t('Contraseña')}
               </label>
               <input
                 type="password"
@@ -167,9 +169,9 @@ export function LoginPage() {
               {isLoading ? (
                 <Loader className="w-5 h-5 animate-spin" />
               ) : isRegister ? (
-                'Crear Cuenta'
+                t('Crear cuenta')
               ) : (
-                'Iniciar Sesión'
+                t('Iniciar sesión')
               )}
             </button>
           </form>
@@ -185,15 +187,15 @@ export function LoginPage() {
               className="text-sm text-indigo-600 hover:text-indigo-500"
             >
               {isRegister 
-                ? '¿Ya tienes cuenta? Inicia sesión' 
-                : '¿No tienes cuenta? Regístrate'}
+                ? t('¿Ya tienes cuenta? Inicia sesión')
+                : t('¿No tienes cuenta? Regístrate')}
             </button>
           </div>
 
           {/* Back to mode selection */}
           <div className="mt-4 text-center">
-            <Link to="/onboarding" className="text-sm text-gray-500 hover:text-gray-700">
-              ← Cambiar modo de conexión
+            <Link to="/onboarding" className="text-sm text-rss-text-secondary hover:text-gray-700">
+              ← {t('Cambiar modo de conexión')}
             </Link>
           </div>
         </div>
@@ -202,10 +204,10 @@ export function LoginPage() {
         {serverMode === 'cloud' && !isRegister && (
           <div className="mt-6 bg-indigo-50 rounded-lg p-4 text-center">
             <p className="text-sm text-indigo-700">
-              ¿No tienes cuenta? Regístrate gratis con 5 fuentes.
+              {t('¿No tienes cuenta? Regístrate gratis con 5 fuentes.')}
             </p>
             <p className="text-xs text-indigo-600 mt-1">
-              Upgrade después para desbloquear más funciones.
+              {t('Mejora después para desbloquear más funciones.')}
             </p>
           </div>
         )}

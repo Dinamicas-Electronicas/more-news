@@ -32,11 +32,14 @@ func TestLoadDefaults(t *testing.T) {
 	if cfg.NewsPerPage != 30 {
 		t.Errorf("expected NewsPerPage 30, got %d", cfg.NewsPerPage)
 	}
-	if cfg.DockerComposeDir != "/datos/rss2" {
-		t.Errorf("expected DockerComposeDir '/datos/rss2', got %s", cfg.DockerComposeDir)
+	if cfg.ServerHost != "127.0.0.1" {
+		t.Errorf("expected ServerHost '127.0.0.1', got %s", cfg.ServerHost)
 	}
-	if cfg.WikiImagesPath != "/app/data/wiki_images" {
-		t.Errorf("expected WikiImagesPath '/app/data/wiki_images', got %s", cfg.WikiImagesPath)
+	if cfg.RedisURL != "" {
+		t.Errorf("expected empty RedisURL by default, got %s", cfg.RedisURL)
+	}
+	if cfg.WikiImagesPath != "data/wiki_images" {
+		t.Errorf("expected WikiImagesPath 'data/wiki_images', got %s", cfg.WikiImagesPath)
 	}
 	// El valor por defecto ya no es "*": la configuracion restringe los
 	// origenes a los servidores de desarrollo. Un "*" por defecto permitiria
@@ -55,7 +58,6 @@ func TestLoadFromEnv(t *testing.T) {
 	os.Setenv("NEWS_PER_PAGE", "50")
 	os.Setenv("JWT_EXPIRATION", "48h")
 	os.Setenv("RATE_LIMIT_PER_MINUTE", "100")
-	os.Setenv("DOCKER_COMPOSE_DIR", "/custom/path")
 	os.Setenv("WIKI_IMAGES_PATH", "/custom/images")
 
 	cfg := Load()
@@ -80,9 +82,6 @@ func TestLoadFromEnv(t *testing.T) {
 	}
 	if cfg.RateLimitPerMinute != 100 {
 		t.Errorf("expected RateLimitPerMinute 100, got %d", cfg.RateLimitPerMinute)
-	}
-	if cfg.DockerComposeDir != "/custom/path" {
-		t.Errorf("expected DockerComposeDir '/custom/path', got %s", cfg.DockerComposeDir)
 	}
 	if cfg.WikiImagesPath != "/custom/images" {
 		t.Errorf("expected WikiImagesPath '/custom/images', got %s", cfg.WikiImagesPath)

@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { X } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface CreateListModalProps {
   isOpen: boolean
@@ -28,6 +29,7 @@ export function CreateListModal({
   initialName = '',
   initialKeywords = '',
 }: CreateListModalProps) {
+  const { t } = useI18n()
   const [name, setName] = useState(initialName)
   const [keywords, setKeywords] = useState(initialKeywords)
   const [creating, setCreating] = useState(false)
@@ -68,10 +70,10 @@ export function CreateListModal({
         >
           <div className="flex items-center justify-between px-6 py-4 border-b dark:border-gray-700">
             <div>
-              <h2 className="text-lg font-bold">Añadir a lista</h2>
-              <p className="text-sm text-gray-500 mt-0.5">Selecciona una lista o crea una nueva</p>
+              <h2 className="text-lg font-bold">{t('Añadir a lista')}</h2>
+              <p className="text-sm text-rss-text-secondary mt-0.5">{t('Selecciona una lista o crea una nueva')}</p>
             </div>
-            <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+            <button onClick={onClose} className="text-rss-text-secondary hover:text-gray-600" title={t('Cerrar')} aria-label={t('Cerrar')}>
               <X className="h-5 w-5" />
             </button>
           </div>
@@ -80,7 +82,7 @@ export function CreateListModal({
             {existingLists.length > 0 && (
               <div className="mb-4">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-                  Listas existentes
+                  {t('Listas existentes')}
                 </label>
                 <div className="space-y-2 max-h-48 overflow-y-auto">
                   {existingLists.map(list => (
@@ -103,7 +105,7 @@ export function CreateListModal({
             )}
             <div className="border-t dark:border-gray-700 pt-4">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-                O crear nueva lista
+                {t('O crear nueva lista')}
               </label>
               <div className="space-y-2">
                 <input
@@ -111,7 +113,7 @@ export function CreateListModal({
                   value={name}
                   onChange={e => setName(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Nombre de la lista..."
+                  placeholder={t('Nombre de la lista...')}
                   className="input w-full"
                   autoFocus
                 />
@@ -120,7 +122,7 @@ export function CreateListModal({
                   value={keywords}
                   onChange={e => setKeywords(e.target.value)}
                   onKeyDown={handleKeyDown}
-                  placeholder="Palabras clave (separadas por comas)..."
+                  placeholder={t('Palabras clave (separadas por comas)...')}
                   className="input w-full"
                 />
                 <button
@@ -128,7 +130,7 @@ export function CreateListModal({
                   disabled={!name.trim() || creating}
                   className="btn-primary w-full disabled:opacity-50"
                 >
-                  {creating ? 'Creando...' : 'Crear'}
+                  {creating ? t('Creando...') : t('Crear')}
                 </button>
               </div>
             </div>
@@ -147,51 +149,52 @@ export function CreateListModal({
       >
         <div className="flex items-center justify-between px-6 py-4 border-b dark:border-gray-700">
           <div>
-            <h2 className="text-lg font-bold">Nueva lista</h2>
-            <p className="text-sm text-gray-500 mt-0.5">Crea una lista para agrupar noticias</p>
+            <h2 className="text-lg font-bold">{t('Nueva lista')}</h2>
+            <p className="text-sm text-rss-text-secondary mt-0.5">{t('Crea una lista para agrupar noticias')}</p>
           </div>
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
+          <button onClick={onClose} className="text-rss-text-secondary hover:text-gray-600" title={t('Cerrar')} aria-label={t('Cerrar')}>
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <div className="p-6">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-            Nombre de la lista
+            {t('Nombre de la lista')}
           </label>
           <input
             type="text"
             value={name}
             onChange={e => setName(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="ej: Elecciones 2026, Tech News..."
+            placeholder={t('ej: Elecciones 2026, Tech News...')}
             className="input w-full mb-4"
             autoFocus
           />
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-            Palabras clave <span className="text-gray-400 font-normal">(separadas por comas)</span>
+            {t('Palabras clave')}{' '}
+            <span className="text-rss-text-secondary font-normal">{t('(separadas por comas)')}</span>
           </label>
           <input
             type="text"
             value={keywords}
             onChange={e => setKeywords(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="ej: Biden, elecciones, Estados Unidos"
+            placeholder={t('ej: Biden, elecciones, Estados Unidos')}
             className="input w-full mb-4"
           />
-          <p className="text-xs text-gray-500 mb-4">
-            El sistema buscará noticias relacionadas con estas palabras clave automáticamente
+          <p className="text-xs text-rss-text-secondary mb-4">
+            {t('El sistema buscará noticias relacionadas con estas palabras clave automáticamente')}
           </p>
           <div className="flex gap-3">
             <button onClick={onClose} className="flex-1 btn-secondary">
-              Cancelar
+              {t('Cancelar')}
             </button>
             <button
               onClick={handleCreate}
               disabled={!name.trim() || creating}
               className="flex-1 btn-primary disabled:opacity-50"
             >
-              {creating ? 'Creando...' : 'Crear lista'}
+              {creating ? t('Creando...') : t('Crear lista')}
             </button>
           </div>
         </div>

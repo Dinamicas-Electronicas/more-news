@@ -5,6 +5,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { api } from '../services/api'
 import { News } from '../services/api'
+import { translate } from '../i18n/I18nContext'
 
 interface SavedList {
   id: number
@@ -55,9 +56,16 @@ export function useApiFavorites() {
     return () => clearInterval(interval)
   }, [fetchFavorites])
 
+  // Al borrar una fuente desde cualquier noticia, sus favoritos desaparecen.
+  useEffect(() => {
+    const handler = () => fetchFavorites()
+    window.addEventListener('rss2:source-deleted', handler)
+    return () => window.removeEventListener('rss2:source-deleted', handler)
+  }, [fetchFavorites])
+
   const addFavorite = useCallback(async (noticiaId: string) => {
     if (!localStorage.getItem('token')) {
-      alert('Debes iniciar sesión para guardar favoritos')
+      alert(translate('Debes iniciar sesión para guardar favoritos'))
       return
     }
     try {
@@ -70,16 +78,16 @@ export function useApiFavorites() {
       console.error('Error status:', err?.response?.status)
       console.error('Error data:', err?.response?.data)
       if (err?.response?.status === 401) {
-        alert('Sesión expirada. Por favor inicia sesión nuevamente.')
+        alert(translate('Sesión expirada. Por favor inicia sesión nuevamente.'))
       } else {
-        alert('Error al guardar favorito: ' + (err?.response?.data?.error || err.message))
+        alert(translate('Error al guardar favorito: {{error}}', { error: err?.response?.data?.error || err.message }))
       }
     }
   }, [fetchFavorites])
 
   const removeFavorite = useCallback(async (noticiaId: string) => {
     if (!localStorage.getItem('token')) {
-      alert('Debes iniciar sesión para guardar favoritos')
+      alert(translate('Debes iniciar sesión para guardar favoritos'))
       return
     }
     try {
@@ -88,7 +96,7 @@ export function useApiFavorites() {
     } catch (err: any) {
       console.error('Failed to remove favorite:', err)
       if (err?.response?.status === 401) {
-        alert('Sesión expirada. Por favor inicia sesión nuevamente.')
+        alert(translate('Sesión expirada. Por favor inicia sesión nuevamente.'))
       }
     }
   }, [fetchFavorites])
@@ -132,6 +140,12 @@ export function useApiLists(sortBy: string = 'updated_at') {
 
   useEffect(() => {
     fetchLists()
+  }, [fetchLists])
+
+  useEffect(() => {
+    const handler = () => fetchLists()
+    window.addEventListener('rss2:source-deleted', handler)
+    return () => window.removeEventListener('rss2:source-deleted', handler)
   }, [fetchLists])
 
   const createList = useCallback(async (name: string, keywords?: string): Promise<number> => {
@@ -229,6 +243,12 @@ export function useSuggestedNews() {
     } else {
       setLoading(false)
     }
+  }, [fetchSuggestedNews])
+
+  useEffect(() => {
+    const handler = () => fetchSuggestedNews()
+    window.addEventListener('rss2:source-deleted', handler)
+    return () => window.removeEventListener('rss2:source-deleted', handler)
   }, [fetchSuggestedNews])
 
   return { suggestedNews, loading, refresh: fetchSuggestedNews }

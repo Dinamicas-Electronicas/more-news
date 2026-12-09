@@ -87,7 +87,6 @@ HASH_SUFFIXES = {
 HASH_NAMES = {
     "Makefile",
     ".gitignore",
-    ".dockerignore",
     ".env.example",
     ".env.secure.example",
 }
@@ -97,10 +96,6 @@ CSS_SUFFIXES = {".css", ".scss", ".sass", ".less"}
 SQL_SUFFIXES = {".sql"}
 HTML_SUFFIXES = {".html", ".htm"}
 MD_SUFFIXES = {".md", ".markdown"}
-
-
-def is_dockerfile(name: str) -> bool:
-    return name == "Dockerfile" or name.startswith("Dockerfile.")
 
 
 def style_of(path: Path) -> str | None:
@@ -121,7 +116,7 @@ def style_of(path: Path) -> str | None:
         return "block"
     if suffix in SLASH_SUFFIXES:
         return "slash"
-    if suffix in HASH_SUFFIXES or name in HASH_NAMES or is_dockerfile(name):
+    if suffix in HASH_SUFFIXES or name in HASH_NAMES:
         return "hash"
     return None
 

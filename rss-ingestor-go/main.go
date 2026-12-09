@@ -181,10 +181,9 @@ func initDB() {
 	db.SetMaxIdleConns(config.MaxWorkers)
 	db.SetConnMaxLifetime(5 * time.Minute)
 
-	// Al arrancar el host todos los contenedores levantan a la vez: el
-	// Postgres puede tardar unos segundos en aceptar conexiones. Sin esta
-	// espera el proceso muere y Docker lo reinicia con backoff (varios
-	// reinicios por arranque).
+	// Al arrancar el host todos los servicios levantan a la vez: PostgreSQL
+	// puede tardar unos segundos en aceptar conexiones. Sin esta espera el
+	// proceso muere y el servicio se reinicia con backoff.
 	for attempt := 1; attempt <= 30; attempt++ {
 		if err = db.Ping(); err == nil {
 			break

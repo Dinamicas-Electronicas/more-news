@@ -6,7 +6,7 @@
 
 Proceso unico con dos funciones:
 
-1. API interna (Flask) en la red de Docker: estado del motor, normalizacion
+1. API interna (Flask) en loopback: estado del motor, normalizacion
    de guiones, consulta de tareas y cancelacion. No se publica ningun puerto
    al exterior.
 2. Worker: consume la cola (Redis con respaldo en Postgres), invoca el motor,
@@ -96,8 +96,8 @@ class TTSService:
         """Precarga el motor por defecto; el resto se cargan en su primer uso.
 
         Precargarlos todos a la vez no cabe en la memoria asignada al
-        contenedor: solo Chatterbox ocupa ~2 GB y sumado a MeloTTS y OpenVoice
-        se pasa del limite y el contenedor muere. Un motor no precargado paga
+        servicio: solo Chatterbox ocupa ~2 GB y sumado a MeloTTS y OpenVoice
+        se pasa del limite y el servicio muere. Un motor no precargado paga
         la carga en su primer trabajo (serializada por el mismo candado de
         sintesis) y a partir de ahi se queda en memoria.
         """

@@ -23,28 +23,25 @@ import sys
 
 DB_NAME = os.environ.get("DB_NAME", "rss")
 DB_USER = os.environ.get("DB_USER", "rss")
-DB_HOST = os.environ.get("DB_HOST", "db")
+DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
+DB_PORT = os.environ.get("DB_PORT", "5432")
 DB_PASS = os.environ.get("DB_PASS", "rss")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 SCHEMA_FILE = os.environ.get("SCHEMA_FILE", "database/schema.sql")
 
 
 def q(sql):
-    """Ejecuta una consulta y devuelve las filas.
+    """Ejecuta una consulta con el cliente psql local.
 
-    Usa el cliente psql local si existe; si no, entra en el contenedor de la
-    base de datos con 'docker compose exec' (el contenedor de postgres no
-    lleva python, asi que el script se ejecuta en el host).
+    Acepta DATABASE_URL o las variables DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS.
     """
-    args = ["-U", DB_USER, "-d", DB_NAME, "-t", "-A", "-F", "\t", "-c", sql]
+    args = ["-t", "-A", "-F", "\t", "-c", sql]
     env = dict(os.environ, PGPASSWORD=DB_PASS)
-    port = os.environ.get("DB_PORT", "5432")
-    if DB_HOST == "db":
-        # "db" es un nombre interno de Docker: desde el host no resuelve.
-        # La base no publica puerto, asi que se entra por el contenedor.
-        cmd = ["docker", "compose", "exec", "-T", "db", "psql"] + args
+    if DATABASE_URL:
+        cmd = ["psql", DATABASE_URL] + args
     else:
-        cmd = ["psql", "-h", DB_HOST, "-p", port] + args
+        cmd = ["psql", "-h", DB_HOST, "-p", DB_PORT, "-U", DB_USER, "-d", DB_NAME] + args
     p = subprocess.run(cmd, capture_output=True, text=True, env=env)
     if p.returncode != 0:
         sys.exit(f"Error de Postgres: {p.stderr.strip()}")

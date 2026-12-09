@@ -11,6 +11,7 @@ import {
   Activity, Zap, ChevronRight
 } from 'lucide-react'
 import { useState, useMemo } from 'react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface TrendingEntity {
   valor: string
@@ -23,10 +24,10 @@ type TimeWindow = '24h' | '7d' | '30d'
 type EntityType = 'all' | 'persona' | 'organizacion' | 'lugar' | 'tema'
 
 const TIPO_INFO = {
-  persona: { label: 'People', icon: Users, color: 'text-blue-400' },
-  organizacion: { label: 'Organizations', icon: Globe, color: 'text-purple-400' },
-  lugar: { label: 'Places', icon: MapPin, color: 'text-green-400' },
-  tema: { label: 'Topics', icon: Tag, color: 'text-amber-400' },
+  persona: { label: 'Personas', icon: Users, color: 'text-blue-400' },
+  organizacion: { label: 'Organizaciones', icon: Globe, color: 'text-purple-400' },
+  lugar: { label: 'Lugares', icon: MapPin, color: 'text-green-400' },
+  tema: { label: 'Temas', icon: Tag, color: 'text-amber-400' },
 }
 
 // Simple trend indicator component
@@ -49,6 +50,7 @@ function TrendBadge({ value }: { value: number }) {
 }
 
 export function Stats() {
+  const { t, formatNumber } = useI18n()
   const [timeWindow, setTimeWindow] = useState<TimeWindow>('7d')
   const [entityType, setEntityType] = useState<EntityType>('all')
 
@@ -58,6 +60,16 @@ export function Stats() {
     queryFn: apiService.getStats,
     refetchInterval: 60000,
   })
+
+  // Red de seguridad si /stats devuelve 0 fuentes (caché antigua/arranque frío).
+  const missingActiveFeeds = !(stats?.active_feeds || stats?.total_feeds)
+  const { data: activeFeedsFallback } = useQuery({
+    queryKey: ['active-feeds-count'],
+    queryFn: () => apiService.getFeeds({ activo: 'true', per_page: 1 }),
+    enabled: missingActiveFeeds,
+    refetchInterval: 60000,
+  })
+  const activeFeeds = stats?.active_feeds || stats?.total_feeds || activeFeedsFallback?.total || 0
 
   // Fetch entities based on time window
   const { data: entitiesData } = useQuery({
@@ -99,11 +111,11 @@ export function Stats() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50 flex items-center gap-3">
+          <h1 className="text-2xl font-bold text-rss-text-primary flex items-center gap-3">
             <Zap className="h-6 w-6 text-primary-50" />
-            Trends Radar
+            {t('Radar de tendencias')}
           </h1>
-          <p className="text-sm text-gray-400 mt-1">Trending topics and entity activity monitoring</p>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Monitorización de temas y actividad de entidades')}</p>
         </div>
         
         {/* Time Window Selector */}
@@ -129,10 +141,10 @@ export function Stats() {
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
             <Newspaper className="h-4 w-4 text-blue-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">News Today</span>
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Noticias hoy')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.news_today?.toLocaleString() || '—'}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {stats?.news_today != null ? formatNumber(stats.news_today) : '—'}
           </div>
           <TrendBadge value={0} />
         </div>
@@ -140,10 +152,10 @@ export function Stats() {
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
             <Activity className="h-4 w-4 text-primary-50" />
-            <span className="text-xs font-mono uppercase text-gray-400">This Week</span>
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Esta semana')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.news_this_week?.toLocaleString() || '—'}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {stats?.news_this_week != null ? formatNumber(stats.news_this_week) : '—'}
           </div>
           <TrendBadge value={0} />
         </div>
@@ -151,23 +163,23 @@ export function Stats() {
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
             <Globe className="h-4 w-4 text-purple-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">Active Sources</span>
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Fuentes activas')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.total_feeds?.toLocaleString() || '—'}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {formatNumber(activeFeeds)}
           </div>
-          <div className="text-xs text-gray-500 mt-1">feeds configured</div>
+          <div className="text-xs text-rss-text-secondary mt-1">{t('Fuentes configuradas')}</div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
             <TrendingUp className="h-4 w-4 text-amber-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">New Alerts</span>
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Alertas nuevas')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {alertsData?.nuevas || 0}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {formatNumber(alertsData?.nuevas || 0)}
           </div>
-          <div className="text-xs text-gray-500 mt-1">detected today</div>
+          <div className="text-xs text-rss-text-secondary mt-1">{t('Detectadas hoy')}</div>
         </div>
       </div>
 
@@ -175,7 +187,7 @@ export function Stats() {
       <div className="flex gap-2 flex-wrap">
         {(['all', 'persona', 'organizacion', 'lugar', 'tema'] as EntityType[]).map((type) => {
           const info = type === 'all' 
-            ? { label: 'All Types', icon: Tag, color: 'text-gray-400' }
+            ? { label: 'Todos los tipos', icon: Tag, color: 'text-gray-400' }
             : TIPO_INFO[type as keyof typeof TIPO_INFO]
           const Icon = info.icon
           return (
@@ -189,7 +201,7 @@ export function Stats() {
               }`}
             >
               <Icon className={`h-4 w-4 ${info.color}`} />
-              {info.label}
+              {t(info.label)}
             </button>
           )
         })}
@@ -199,9 +211,9 @@ export function Stats() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Trending Entities */}
         <div className="lg:col-span-2 panel">
-          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
+          <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
             <TrendingUp className="h-5 w-5 text-primary-50" />
-            Trending Entities
+            {t('Entidades en tendencia')}
           </h2>
           
           {statsLoading ? (
@@ -211,8 +223,8 @@ export function Stats() {
               ))}
             </div>
           ) : trendingEntities.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">
-              No trending entities found for this period
+            <div className="text-center py-12 text-rss-text-secondary">
+              {t('No hay entidades en tendencia para este periodo')}
             </div>
           ) : (
             <div className="space-y-2">
@@ -241,7 +253,7 @@ export function Stats() {
                         <span className="text-base font-medium text-gray-200 group-hover:text-primary-50 truncate">
                           {entity.valor}
                         </span>
-                        <span className="text-xs font-mono text-gray-500">{info.label}</span>
+                        <span className="text-xs font-mono text-gray-500">{t(info.label)}</span>
                       </div>
                       <div className="w-32 h-1.5 bg-gray-700 rounded-full mt-2 overflow-hidden">
                         <div 
@@ -253,7 +265,7 @@ export function Stats() {
 
                     <div className="text-right">
                       <div className="text-lg font-bold text-gray-50 font-mono">
-                        {entity.count.toLocaleString()}
+                        {formatNumber(entity.count)}
                       </div>
                       <TrendBadge value={entity.change} />
                     </div>
@@ -270,7 +282,7 @@ export function Stats() {
               to="/populares"
               className="text-sm text-primary-300 hover:text-primary-50"
             >
-              View all entities →
+              {t('Ver todas las entidades →')}
             </Link>
           </div>
         </div>
@@ -279,9 +291,9 @@ export function Stats() {
         <div className="space-y-6">
           {/* Top Categories */}
           <div className="panel">
-            <h3 className="text-sm font-semibold text-gray-50 flex items-center gap-2 mb-4">
+            <h3 className="text-sm font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
               <Tag className="h-4 w-4 text-primary-50" />
-              Top Categories
+              {t('Categorías principales')}
             </h3>
             <div className="space-y-3">
               {stats?.top_categories?.slice(0, 6).map((cat, idx) => {
@@ -297,11 +309,11 @@ export function Stats() {
                       className="w-3 h-3 rounded-full"
                       style={{ backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }}
                     />
-                    <span className="flex-1 text-sm text-gray-300 group-hover:text-primary-50 truncate">
+                    <span className="flex-1 text-sm text-rss-text-secondary group-hover:text-primary-50 truncate">
                       {cat.categoria_nombre}
                     </span>
-                    <span className="text-xs font-mono text-gray-500">
-                      {cat.count.toLocaleString()}
+                    <span className="text-xs font-mono text-rss-text-secondary">
+                      {formatNumber(cat.count)}
                     </span>
                   </Link>
                 )
@@ -311,9 +323,9 @@ export function Stats() {
 
           {/* Recent Alerts */}
           <div className="panel">
-            <h3 className="text-sm font-semibold text-gray-50 flex items-center gap-2 mb-4">
+            <h3 className="text-sm font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
               <Zap className="h-4 w-4 text-amber-400" />
-              Recent Alerts
+              {t('Alertas recientes')}
             </h3>
             <div className="space-y-2">
               {alertsData?.alertas?.slice(0, 5).map((alert) => (
@@ -331,19 +343,22 @@ export function Stats() {
                     </span>
                   </div>
                   <div className="text-xs text-gray-500 mt-1">
-                    {alert.hits} hits · {alert.tipo}
+                    {t('{{count}} impactos · {{tipo}}', {
+                      count: alert.hits,
+                      tipo: t((TIPO_INFO[alert.tipo as keyof typeof TIPO_INFO] || TIPO_INFO.tema).label),
+                    })}
                   </div>
                 </Link>
               ))}
               {(!alertsData?.alertas || alertsData.alertas.length === 0) && (
-                <div className="text-sm text-gray-500 text-center py-4">No active alerts</div>
+                <div className="text-sm text-rss-text-secondary text-center py-4">{t('No hay alertas activas')}</div>
               )}
             </div>
             <Link 
               to="/alertas"
               className="block mt-3 text-center text-xs text-primary-300 hover:text-primary-50"
             >
-              View all alerts →
+              {t('Ver todas las alertas →')}
             </Link>
           </div>
         </div>
@@ -351,9 +366,9 @@ export function Stats() {
 
       {/* Top Countries Section */}
       <div className="panel">
-        <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
+        <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
           <Globe className="h-5 w-5 text-primary-50" />
-          Coverage by Country
+          {t('Cobertura por país')}
         </h2>
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
           {stats?.top_countries?.slice(0, 12).map((country, idx) => (
@@ -368,7 +383,7 @@ export function Stats() {
                   {country.pais_nombre}
                 </div>
                 <div className="text-xs font-mono text-gray-500">
-                  {country.count.toLocaleString()}
+                  {formatNumber(country.count)}
                 </div>
               </div>
             </Link>

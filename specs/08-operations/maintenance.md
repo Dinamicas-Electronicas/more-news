@@ -6,7 +6,7 @@
 
 | Tarea | Descripción | Comando/Script |
 |-------|-------------|---------------|
-| Verificar healthchecks | Verificar que todos los servicios estén healthy | `docker compose ps` |
+| Verificar healthchecks | Verificar que todos los servicios estén healthy | `rss2ctl status` |
 | Verificar traducciones pending | Count de traducciones en cola | `SELECT COUNT(*) FROM traducciones WHERE status='pending'` |
 | Verificar errores de traducción | Traducciones con status='error' | `SELECT COUNT(*) FROM traducciones WHERE status='error'` |
 
@@ -14,9 +14,9 @@
 
 | Tarea | Descripción | Notas |
 |-------|-------------|-------|
-| Reiniciar workers colgados | Si CPU ~2% y MEM al límite, restart translator | `docker compose restart translator translator-2` |
+| Reiniciar workers colgados | Si CPU ~2% y MEM al límite, restart translator | `rss2ctl restart translator translator-2` |
 | Ver磁盘 espacio | Limpiar Redis si ocupa mucho | `redis-cli FLUSHDB` (si cache es prescindible) |
-| Ver logs de errores | Buscar patrones de errores recurrentes | `docker compose logs --since=7d | grep ERROR` |
+| Ver logs de errores | Buscar patrones de errores recurrentes | `journalctl --since=7d | grep ERROR` |
 
 ### Mensuales
 
@@ -40,7 +40,7 @@
 ### Translator worker colgado
 ```
 Síntoma: CPU ~2%, MEM al límite, no traduce
-Solución: docker compose restart translator translator-2
+Solución: rss2ctl restart translator translator-2
 ```
 
 ### Redis lleno
@@ -66,8 +66,8 @@ Solución: Máximo 2 réplicas de translator por host (22G)
 
 ### Reinicio de translator
 ```bash
-docker compose restart translator translator-2
-docker compose logs -f translator
+rss2ctl restart translator translator-2
+journalctl -f translator
 ```
 
 ### Limpieza de traducciones oldas
@@ -80,7 +80,7 @@ WHERE status = 'error'
 
 ### Verificar santé de workers
 ```bash
-docker compose ps
+rss2ctl status
 curl http://localhost:8080/health
 ```
 

@@ -15,27 +15,31 @@ Depends: postgresql (>= 16),
 Recommends: python3, python3-gi, gir1.2-gtk-3.0,
  gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0 | gir1.2-webkit-6.0
 Suggests: python3-venv
-Description: agregador multilingüe de noticias RSS con traducción local
- RSS2 reúne cientos de fuentes RSS/Atom, detecta el idioma de cada noticia,
- la traduce al español con NLLB, extrae entidades (personas, lugares,
- organizaciones y temas), agrupa las noticias en eventos y ofrece búsqueda
- textual y semántica sobre el corpus local.
+Description: las noticias del mundo, en español y en tu ordenador
+ RSS2 reúne las noticias de cientos de medios internacionales, las ordena,
+ las traduce al español y te deja buscar, seguir temas, recibir avisos y
+ hasta escuchar un resumen. Todo funciona en tu propio equipo: no depende
+ de una web de terceros ni de una cuenta en la nube.
  .
- Esta edición nativa no necesita Docker ni servicios externos: PostgreSQL
- (con pgvector), el API Go con la interfaz web embebida y los workers corren
- como servicios systemd en el propio equipo.
+ En una frase: un lector de noticias que trabaja para ti. Él lee por ti
+ cientos de medios, en muchos idiomas, y te deja lo importante en el idioma
+ que entiendes.
  .
- Lo que incluye:
-  * Ingesta y monitorización de feeds, con descubrimiento automático.
-  * Detección de idioma, traducción local (NLLB + CTranslate2) y búsqueda
-    semántica con embeddings.
-  * NER con spaCy, red de entidades y alertas por picos de cobertura.
-  * Scraper de contenido completo, resúmenes de Wikipedia y agrupación de
-    eventos.
-  * Copias de seguridad y restauración desde el panel o con rss2ctl.
+ Con RSS2 puedes:
+  * Suscribirte a cientos de canales RSS y ver la cobertura por país en un
+    mapa mundial.
+  * Traducir las noticias al español con NLLB en local: nada sale del equipo.
+  * Buscar por texto o de forma semántica sobre todo el archivo histórico.
+  * Seguir personas, organizaciones, lugares y temas, con alertas cuando su
+    cobertura se dispara.
+  * Agrupar noticias del mismo asunto, descargar el contenido completo y
+    resumir con Wikipedia.
+  * Guardar favoritos, crear listas y preparar un noticiario de voz.
  .
- Solo escucha en 127.0.0.1 (API en 8080, PostgreSQL en 55432) y guarda los
- datos en /var/lib/rss2.
+ Todo se queda en tu ordenador: PostgreSQL con pgvector, el API Go con la
+ interfaz web embebida y los workers corren como servicios systemd. Solo
+ escucha en 127.0.0.1 y no abre puertos en la red local. El primer usuario
+ que se registre será el administrador.
  .
- El pack de IA no se incluye porque ocupa varios GB; se instala aparte con:
- sudo rss2ctl ai install
+ El pack de IA (detección de idioma, NER, embeddings y traducción NLLB) se
+ instala aparte con «sudo rss2ctl ai install» porque ocupa varios GB.

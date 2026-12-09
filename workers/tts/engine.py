@@ -81,7 +81,7 @@ def probe_audio(path: str) -> Dict[str, Any]:
         raise EngineError("audio_missing", "El archivo de audio no existe", retryable=False)
     try:
         import soundfile
-    except ImportError as exc:  # pragma: no cover - dependencia del contenedor
+    except ImportError as exc:  # pragma: no cover - dependencia del entorno
         raise EngineError("audio_probe_unavailable", str(exc), retryable=False) from exc
 
     try:

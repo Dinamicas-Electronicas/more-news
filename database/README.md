@@ -13,8 +13,7 @@ psql -h 127.0.0.1 -p 55432 -U rss -d rss -v ON_ERROR_STOP=1 -f database/seed/cor
 ```
 
 El instalador Windows (`windows/install.ps1`, y `rss2ctl` en F2) hace exactamente
-esto. Docker monta los dos archivos en `/docker-entrypoint-initdb.d/`
-(`01-schema.sql` y `02-seed.sql`).
+esto. En Linux, `rss2ctl db apply` aplica `schema.sql` y `seed/core.sql`.
 
 ## Reglas
 

@@ -4,7 +4,7 @@
 
 **RSS2** es un agregador de noticias RSS que ingiere feeds de todo el mundo, detecta el idioma automáticamente, traduce al español usando NLLB (No Language Left Behind), extrae entidades nombradas (NER), calcula embeddings locales, detecta tópicos, busca noticias relacionadas, enriquece con Wikipedia y genera alertas cuando hay picos de actividad.
 
-**Puertos expuestos**: Solo `:8888` (nginx gateway). Todo el tráfico pasa por nginx.
+**Puertos expuestos**: Solo loopback (`127.0.0.1:8080` para API + SPA).
 
 ---
 
@@ -32,9 +32,9 @@
 - **Axios** - Cliente HTTP
 
 ### Infrastructure
-- **Docker + Docker Compose** - Orquestación
-- **nginx:alpine** - API Gateway y proxy reverso
-- **Prometheus + Grafana** - Monitoreo (opcional)
+- **Linux nativo** - systemd + `rss2ctl` (paquete `.deb`)
+- **Windows nativo** - servicios WinSW + PostgreSQL portable
+- **Prometheus/Grafana** - monitorización opcional externa
 
 ---
 
@@ -68,7 +68,6 @@
 │   │   │   └── ui/         # Componentes reutilizables
 │   │   ├── hooks/          # Custom hooks (useApiFavorites, etc.)
 │   │   └── services/        # Cliente API
-│   └── Dockerfile
 ├── rss-ingestor-go/        # Ingestor RSS en Go (separado por rendimiento)
 │   ├── main.go
 │   └── textclean/          # Limpiador de texto HTML
@@ -80,58 +79,51 @@
 │   └── workers/
 │       ├── ctranslator_worker.py
 │       └── translation_scheduler.py
-├── init-db/                 # Migraciones SQL del schema
-│   ├── 00-complete-schema.sql
-│   ├── 01.schema.sql
-│   ├── 03-categorias.sql
-│   └── ...
-├── migrations/              # Migraciones adicionales
-├── specs/                   # Documentación de arquitectura
+├── database/                 # Esquema monolítico y semillas
+│   ├── schema.sql
+│   └── seed/core.sql
+├── rss/                      # Empaquetado Linux (.deb + systemd)
+├── windows/                  # Instalador y servicios Windows
+├── specs/                    # Documentación de arquitectura
 │   ├── 00-architecture/
 │   ├── 01-system-overview/
 │   └── ...
-├── nginx.conf              # Configuración nginx
-├── docker-compose.yml       # Orquestación principal
-└── .env.example           # Variables de entorno
+└── .env.example              # Variables de entorno
 ```
 
 ---
 
-## Contenedores Docker
+## Servicios nativos
 
-### Servicios Principales
+### Servicios principales
 
-| Contenedor | Imagen | Función | Puerto |
-|------------|--------|---------|--------|
-| `nginx` | nginx:alpine | API Gateway + frontend estático | `:8888` |
-| `backend` | rss2-backend | API Go (Gin) | `:8080` (interno) |
-| `frontend` | rss2-frontend | SPA React servida por nginx | `:80` (interno) |
-| `db` | postgres:16-alpine | PostgreSQL | `:5432` (interno) |
-| `redis` | redis:7-alpine | Caché y rate limiting | `:6379` (interno) |
-| `ingestor` | rss2-ingestor | Ingesta RSS feeds | - |
+| Servicio | Binario | Función | Puerto |
+|---|---|---|---|
+| `rss2-server` | `server` | API Go + SPA embebida | `127.0.0.1:8080` |
+| `rss2-ingestor` | `rss-ingestor` | Ingesta RSS | — |
+| `rss2-postgres` | PostgreSQL | Base de datos | `127.0.0.1:55432` |
 
-### Workers (reutilizan imagen `rss2-backend` con distintos entrypoints)
+### Workers
 
-| Contenedor | Entrypoint | Función |
-|------------|------------|---------|
-| `translator` | `python -m workers.ctranslator_worker` | Traduce a español |
-| `translator-2` | `python -m workers.ctranslator_worker` | Traductor secundario |
-| `langdetect` | `python workers/langdetect_worker` | Detecta idioma |
-| `ner` | `python workers/ner_worker` | Extrae entidades (spaCy) |
-| `embeddings` | `python workers/embeddings_worker` | Calcula embeddings |
-| `topics` | `/topics` | Clasifica por tópicos |
-| `wiki` | `/wiki-worker` | Enriquece con Wikipedia |
-| `scraper` | `/scraper` | Scraping de resúmenes |
-| `discovery` | `/discovery` | Descubre feeds RSS |
-| `related` | `/related` | Busca noticias relacionadas |
+| Servicio | Función |
+|---|---|
+| `rss2-translator`, `rss2-translator@N` | Traducción NLLB |
+| `rss2-langdetect` | Detección de idioma |
+| `rss2-ner` | Entidades (spaCy) |
+| `rss2-embeddings` | Embeddings |
+| `rss2-topics` | Clasificación por tópicos |
+| `rss2-wiki` | Enriquecimiento con Wikipedia |
+| `rss2-scraper` | Scraping de resúmenes |
+| `rss2-discovery` | Descubrimiento de feeds |
+| `rss2-event-clustering` | Agrupación de eventos |
 
-### Monitoreo (profile `monitoring`)
+`related` y `cooccurrences` son trabajos SQL que ejecuta `rss2-server` con sus
+feature flags.
 
-| Contenedor | Función | Puerto |
-|------------|---------|--------|
-| `prometheus` | Métricas | `:9090` |
-| `grafana` | Dashboards | `:3000` |
-| `cadvisor` | Uso de contenedores | `:8080` |
+### Monitorización
+
+Prometheus/Grafana son opcionales y externos; el API expone sus métricas en
+`/api/stats`.
 
 ---
 
@@ -484,29 +476,29 @@ EMB_LANGS=es
 ## Comandos Útiles
 
 ```bash
-# Iniciar todo
-docker compose up -d
+# Iniciar todo (Linux)
+sudo rss2ctl start
 
 # Ver logs de un servicio
-docker compose logs -f backend
+journalctl -u rss2-server -f
 
-# Reiniciar un worker
-docker compose restart translator
+# Reiniciar el traductor
+sudo systemctl restart rss2-translator
 
 # Ver estado
-docker compose ps
+rss2ctl status
 
 # Ver métricas
-curl http://localhost:8888/api/stats
+curl http://127.0.0.1:8080/api/stats
 
 # Ver jobs de traducción
-curl -H "Authorization: Bearer <token>" http://localhost:8888/api/admin/workers/stats
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8080/api/admin/workers/stats
 
 # Backup manual
-docker exec rss2_backend backup_news_zipped
+sudo rss2ctl db backup
 
 # Restaurar backup
-# docker exec -it rss2_backend restore_database <file.zip>
+sudo rss2ctl db restore /var/lib/rss2/backups/rss2-<fecha>.dump
 ```
 
 ---
@@ -551,13 +543,14 @@ docker exec rss2_backend backup_news_zipped
 ## Puertos y Servicios Externos
 
 | Puerto | Servicio | Acceso |
-|--------|----------|--------|
-| 8888 | nginx (API + Frontend) | Público |
-| 9090 | Prometheus | Interno |
-| 3000 | Grafana | Interno |
-| 8080 | backend API | Solo interno (via nginx) |
+|---|---|---|
+| 8080 (o 8081-8099) | API + SPA | Solo loopback |
+| 55432 (o 55433-55442) | PostgreSQL | Solo loopback |
+| 6000 | embeddings | Solo loopback |
+| 18081-18085 | `/health` de workers Go | Solo loopback |
 
-No hay puertos exposés directos a servicios externos (Twitter, etc.) - todas las conexiones son entrantes o hacia APIs externas vía workers.
+No se abre ningún puerto en la LAN. Las conexiones salientes son las descargas
+de RSS, modelos y APIs externas que hacen los workers.
 
 ---
 

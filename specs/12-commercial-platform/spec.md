@@ -18,7 +18,7 @@ desde `internal/sqljobs`.
 Consecuencias:
 
 - el trabajo se define una sola vez, en SQL, y lo pueden ejecutar el backend de
-  Docker o el `server.exe` de Windows sin duplicar lógica;
+  nativo o el `server.exe` de Windows sin duplicar lógica;
 - el encendido es operativo (feature flag) y no requiere desplegar código;
 - varias réplicas del backend no lo ejecutan a la vez (`pg_try_advisory_lock`
   de sesión, clave = FNV-1a del SQL del trabajo);
@@ -62,7 +62,7 @@ coocurrencias y related (intervalo global).
 | Fase | Alcance | Estado |
 |---|---|---|
 | F1 | esquemas `app`/`orchestration`/`monitoring`, cola con lease, registro de migraciones | entregada |
-| F2 | traducciones, related y coocurrencias como trabajos SQL | parcial: las tres funciones y el adaptador Go existen; el instalador Windows las activa y la edición Docker sigue usando los workers salvo que se enciendan las flags |
+| F2 | traducciones, related y coocurrencias como trabajos SQL | parcial: las tres funciones y el adaptador Go existen; el instalador Windows las activa y la edición nativo sigue usando los workers salvo que se enciendan las flags |
 | F3 | `sql_topics`, `sql_alert_scan` | solo la flag; no hay función ni trabajo |
 | F5 | `billing_enabled` (planes, cuotas, Stripe) | solo la flag |
 | F6 | `watchlists_enabled` | solo la flag |
@@ -81,5 +81,5 @@ empiece a encolar, hay que añadir el trabajo del reaper.
 - `sql_translation_scheduler` solo se activa si el modelo NLLB está presente;
   el instalador Windows lo comprueba antes de encender la flag.
 - Aplicar `init-db/` sobre una base existente nunca debe ejecutarse a ciegas:
-  `migrate.ps1` (Windows) y `scripts/migrations.sh` (Docker) rechazan una
+  `migrate.ps1` (Windows) y `scripts/migrations.sh` (nativo) rechazan una
   migración ya aplicada con otro checksum.

@@ -5,17 +5,17 @@
 Describir la arquitectura real y verificada de RSS2: agregador de noticias RSS
 multilingüe con traducción automática (NLLB), NER, búsqueda y detección de
 picos de actividad. Todo lo afirmado aquí está comprobado contra código,
-compose y contenedores en ejecución.
+compose y servicios en ejecución.
 
-## Topología (docker-compose.yml)
+## Topología (rss/systemd/)
 
 ```
                         :8888
                           |
-                    [nginx]  (único puerto publicado)
+                    [API]  (único puerto publicado)
                     /       \
             [frontend]   [backend:8080] (cmd: server)
-            (nginx+SPA)        |
+            (API+SPA)        |
               red frontend     +-- [db] postgres:16 (sin puertos)
                                 +-- [redis] :6379 --requirepass (sin puertos)
                                 +-- [translator] :8000 CPU (sin puertos)
@@ -28,7 +28,7 @@ compose y contenedores en ejecución.
                        prometheus/grafana/cadvisor (profile monitoring)
 ```
 
-Redes: `frontend` (nginx, frontend, backend) y `backend` (todo lo demás).
+Redes: `frontend` (API, frontend, backend) y `backend` (todo lo demás).
 `backend` está en ambas. DNS entre servicios por nombre de servicio.
 
 ## Pipeline de datos (flujo completo verificado)
@@ -80,7 +80,7 @@ Verificar con `SELECT COUNT(*) FROM tabla` para valores actuales.
 - Auth JWT (HS256, `SECRET_KEY`): login/register abiertos; resto con
   `AuthRequired`; admin con `AdminRequired`. Rotar `SECRET_KEY` invalida
   sesiones (hay que re-loguear; no hay reset de password en la app).
-- Rate limit por IP de cliente (requiere trusted proxies Docker; ver spec 05).
+- Rate limit por IP de cliente (requiere trusted proxies nativo; ver spec 05).
 - Cache Redis:solo caché reconstruible (`cache.Set` serializa una vez).
 - Traducciones `status`: `pending → assigned → done | error` (sin CHECK SQL).
 - `noticias.lang CHAR(5)` con padding: comparar con `TRIM`.

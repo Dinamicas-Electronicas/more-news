@@ -7,3 +7,5 @@ export { EmptyState, NoResultsFound, NoNewsYet, NoFeedsConfigured, NoSearchResul
 export { WikiTooltip } from './WikiTooltip'
 export { CompactNewsCard } from './CompactNewsCard'
 export { ExpandedNewsModal } from './ExpandedNewsModal'
+export { SourceBadge } from './SourceBadge'
+export { LanguageSwitcher } from './LanguageSwitcher'

@@ -109,7 +109,7 @@ jobs:
         shell: pwsh
         run: |
           # make parity no existe en Windows y las dos copias del paquete no
-          # pueden divergir (se compilan en contextos Docker distintos).
+          # pueden divergir (se compilan como módulos Go separados).
           $left = @(Get-ChildItem backend/internal/textclean -File -Filter *.go |
             ForEach-Object { (Get-FileHash -Algorithm SHA256 $_.FullName).Hash } | Sort-Object)
           $right = @(Get-ChildItem rss-ingestor-go/textclean -File -Filter *.go |

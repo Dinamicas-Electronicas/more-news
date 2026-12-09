@@ -93,7 +93,7 @@ Para cada cambio, verificar:
 - [ ] Datos de prueba准备好了
 
 ### Antes de desplegar
-- [ ] Build en Docker exitoso
+- [ ] Build en nativo exitoso
 - [ ] Healthchecks definidos
 - [ ] Variables de entorno documentadas
 - [ ] Rollback planificado
@@ -171,7 +171,7 @@ Para cada cambio, verificar:
 ## Fuentes de verdad (constitution.md)
 
 > 1. **Esquema BD**: `init-db/*.sql`
-> 2. **Despliegue**: `docker-compose.yml`
+> 2. **Despliegue**: `rss/systemd/`
 > 3. **Contratos HTTP**: `backend/cmd/server/main.go` + types
 > 4. **Specs**: `specs/`
 

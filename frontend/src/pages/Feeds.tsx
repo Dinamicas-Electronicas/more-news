@@ -6,8 +6,50 @@ import { useState, useRef } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiService, Feed, Category, Country } from '../services/api'
 import { Plus, Trash2, ExternalLink, Upload, Download, RefreshCw, Power, PowerOff, AlertCircle, Trash, Languages, CheckSquare, Square } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
+
+function feedHost(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+function feedIcon(url: string): string {
+  const host = feedHost(url)
+  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`
+}
+
+function flagEmoji(iso2?: string): string {
+  if (!iso2 || !/^[A-Za-z]{2}$/.test(iso2)) return ''
+  return String.fromCodePoint(
+    ...iso2.toUpperCase().split('').map((c) => 0x1f1e6 + c.charCodeAt(0) - 65),
+  )
+}
+
+function SourceIcon({ url, name }: { url: string; name: string }) {
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <span className="h-9 w-9 rounded-lg bg-rss-green-dim text-rss-green-phosphor flex items-center justify-center font-bold shrink-0">
+        {name.charAt(0).toUpperCase()}
+      </span>
+    )
+  }
+  return (
+    <img
+      src={feedIcon(url)}
+      alt=""
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="h-9 w-9 rounded-lg object-contain bg-rss-bg-secondary border border-rss-border p-1 shrink-0"
+    />
+  )
+}
 
 export function Feeds() {
+  const { t, locale } = useI18n()
   const queryClient = useQueryClient()
   const [showAddForm, setShowAddForm] = useState(false)
   const [newFeed, setNewFeed] = useState({ nombre: '', url: '', descripcion: '', categoria_id: '', pais_id: '', idioma: '' })
@@ -103,7 +145,10 @@ export function Feeds() {
       queryClient.invalidateQueries({ queryKey: ['feeds'] })
       queryClient.invalidateQueries({ queryKey: ['news'] })
       alert(
-        `Se han eliminado ${data.feeds_deleted} fuentes y ${data.noticias_deleted} noticias.`
+        t('Se han eliminado {{feeds}} fuentes y {{news}} noticias.', {
+          feeds: data.feeds_deleted,
+          news: data.noticias_deleted,
+        }),
       )
     },
   })
@@ -116,8 +161,8 @@ export function Feeds() {
     },
     onError: (error: any) => {
       const message = error?.response?.status === 401 
-        ? 'You must be logged in to import files' 
-        : error?.response?.data?.error || 'Error importing file'
+        ? t('Debes iniciar sesión para importar archivos')
+        : error?.response?.data?.error || t('Error al importar el archivo')
       setImportResult({ imported: 0, skipped: 0, failed: 0, message })
     },
   })
@@ -177,13 +222,13 @@ export function Feeds() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50">Sources Management</h1>
-          <p className="text-sm text-gray-400 mt-1">RSS feeds monitoring and configuration</p>
+          <h1 className="text-2xl font-bold text-rss-text-primary">{t('Gestión de fuentes')}</h1>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Monitorización y configuración de fuentes RSS')}</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <button onClick={() => fileInputRef.current?.click()} className="btn-secondary flex items-center gap-2">
             <Upload className="h-4 w-4" />
-            Import CSV
+            {t('Importar CSV')}
           </button>
           <input
             ref={fileInputRef}
@@ -194,11 +239,11 @@ export function Feeds() {
           />
           <button onClick={handleExport} className="btn-secondary flex items-center gap-2">
             <Download className="h-4 w-4" />
-            Export
+            {t('Exportar')}
           </button>
           <button onClick={() => setShowAddForm(!showAddForm)} className="btn-primary flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Add Feed
+            {t('Añadir fuente')}
           </button>
         </div>
       </div>
@@ -209,12 +254,12 @@ export function Feeds() {
             {importResult.message}
           </p>
           {importResult.imported > 0 && (
-            <p className="text-sm text-gray-400 mt-1">
-              Imported: {importResult.imported}, Skipped: {importResult.skipped}, Failed: {importResult.failed}
+            <p className="text-sm text-rss-text-secondary mt-1">
+              {t('Importado')}: {importResult.imported}, {t('Omitido')}: {importResult.skipped}, {t('Fallido')}: {importResult.failed}
             </p>
           )}
-          <button onClick={() => setImportResult(null)} className="text-sm text-gray-400 underline mt-2">
-            Close
+          <button onClick={() => setImportResult(null)} className="text-sm text-rss-text-secondary underline mt-2">
+            {t('Cerrar')}
           </button>
         </div>
       )}
@@ -226,9 +271,9 @@ export function Feeds() {
               type="search"
               value={busqueda}
               onChange={(e) => { setBusqueda(e.target.value); setPage(1) }}
-              placeholder="Buscar fuente por nombre o URL (p.ej. wikipedia)"
+              placeholder={t('Buscar fuente por nombre o URL (p. ej. wikipedia)')}
               className="input w-full"
-              title="Busqueda simple sobre el nombre, la descripcion y la URL de la fuente"
+              title={t('Búsqueda simple sobre el nombre, la descripción y la URL de la fuente')}
             />
           </div>
           <select
@@ -236,16 +281,16 @@ export function Feeds() {
             onChange={(e) => { setFiltroActivo(e.target.value); setPage(1) }}
             className="input w-auto"
           >
-            <option value="">All</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
+            <option value="">{t('Todos')}</option>
+            <option value="true">{t('Activas')}</option>
+            <option value="false">{t('Inactivas')}</option>
           </select>
           <select
             value={filtroCategoria}
             onChange={(e) => { setFiltroCategoria(e.target.value); setPage(1) }}
             className="input w-auto"
           >
-            <option value="">All categories</option>
+            <option value="">{t('Todas las categorías')}</option>
             {categorias?.map((cat) => (
               <option key={cat.id} value={cat.id}>{cat.nombre}</option>
             ))}
@@ -255,7 +300,7 @@ export function Feeds() {
             onChange={(e) => { setFiltroPais(e.target.value); setPage(1) }}
             className="input w-auto"
           >
-            <option value="">All countries</option>
+            <option value="">{t('Todos los países')}</option>
             {paises?.map((pais) => (
               <option key={pais.id} value={pais.id}>{pais.nombre}</option>
             ))}
@@ -263,7 +308,7 @@ export function Feeds() {
           {filtroActivo === 'false' && filtroPais && (
             <button
               onClick={() => {
-                if (confirm(`Delete all inactive feeds from selected country? (${feedsData?.total || 0} feeds)`)) {
+                if (confirm(t('¿Eliminar todas las fuentes inactivas del país seleccionado? ({{count}} fuentes)', { count: feedsData?.total || 0 }))) {
                   deleteInactiveFeeds.mutate({ paisId: filtroPais })
                 }
               }}
@@ -271,7 +316,7 @@ export function Feeds() {
               className="btn-secondary flex items-center gap-2 border-rss-red/50 text-rss-red"
             >
               <Trash className="h-4 w-4" />
-              {deleteInactiveFeeds.isPending ? 'Deleting...' : 'Delete all inactive'}
+              {deleteInactiveFeeds.isPending ? t('Eliminando...') : t('Eliminar todas las inactivas')}
             </button>
           )}
         </div>
@@ -279,12 +324,12 @@ export function Feeds() {
 
       {showAddForm && (
         <form onSubmit={handleSubmit} className="panel">
-          <h2 className="text-lg font-semibold text-gray-50 mb-4">New Feed</h2>
+          <h2 className="text-lg font-semibold text-rss-text-primary mb-4">{t('Nueva fuente')}</h2>
           <div className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <input
                 type="text"
-                placeholder="Name *"
+                placeholder={t('Nombre *')}
                 value={newFeed.nombre}
                 onChange={(e) => setNewFeed({ ...newFeed, nombre: e.target.value })}
                 className="input"
@@ -292,7 +337,7 @@ export function Feeds() {
               />
               <input
                 type="url"
-                placeholder="RSS Feed URL *"
+                placeholder={t('URL del feed RSS *')}
                 value={newFeed.url}
                 onChange={(e) => setNewFeed({ ...newFeed, url: e.target.value })}
                 className="input"
@@ -301,7 +346,7 @@ export function Feeds() {
             </div>
             <input
               type="text"
-              placeholder="Description"
+              placeholder={t('Descripción')}
               value={newFeed.descripcion}
               onChange={(e) => setNewFeed({ ...newFeed, descripcion: e.target.value })}
               className="input"
@@ -312,7 +357,7 @@ export function Feeds() {
                 onChange={(e) => setNewFeed({ ...newFeed, categoria_id: e.target.value })}
                 className="input"
               >
-                <option value="">Category</option>
+                <option value="">{t('Categoría')}</option>
                 {categorias?.map((cat) => (
                   <option key={cat.id} value={cat.id}>{cat.nombre}</option>
                 ))}
@@ -322,14 +367,14 @@ export function Feeds() {
                 onChange={(e) => setNewFeed({ ...newFeed, pais_id: e.target.value })}
                 className="input"
               >
-                <option value="">Country</option>
+                <option value="">{t('País')}</option>
                 {paises?.map((pais) => (
                   <option key={pais.id} value={pais.id}>{pais.nombre}</option>
                 ))}
               </select>
               <input
                 type="text"
-                placeholder="Language (e.g. es, en, fr)"
+                placeholder={t('Idioma (p. ej. es, en, fr)')}
                 value={newFeed.idioma}
                 onChange={(e) => setNewFeed({ ...newFeed, idioma: e.target.value })}
                 className="input"
@@ -337,51 +382,52 @@ export function Feeds() {
             </div>
             <div className="flex gap-2">
               <button type="submit" className="btn-primary" disabled={createFeed.isPending}>
-                {createFeed.isPending ? 'Adding...' : 'Add'}
+                {createFeed.isPending ? t('Añadiendo...') : t('Añadir')}
               </button>
               <button type="button" onClick={() => setShowAddForm(false)} className="btn-secondary">
-                Cancel
+                {t('Cancelar')}
               </button>
             </div>
           </div>
         </form>
       )}
 
-      <div className="text-sm text-gray-400">
-        Total: {feedsData?.total || 0} feeds
+      <div className="text-sm text-rss-text-secondary">
+        {t('Total: {{count}} fuentes', { count: feedsData?.total || 0 })}
       </div>
 
       {selected.length > 0 && (
         <div className="panel flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-gray-300">
-            {selected.length} canal{selected.length === 1 ? '' : 'es'} seleccionado
-            {selected.length === 1 ? '' : 'es'}
+          <span className="text-rss-text-primary">
+            {selected.length === 1
+              ? t('{{count}} canal seleccionado', { count: selected.length })
+              : t('{{count}} canales seleccionados', { count: selected.length })}
           </span>
           <button
             onClick={() => bulkTraducido.mutate({ ids: selected, traducido: true })}
             className="btn-secondary flex items-center gap-2"
             disabled={bulkTraducido.isPending}
-            title="Anadir al listado de canales ya traducidos: sus noticias no se procesan"
+            title={t('Añadir al listado de canales ya traducidos: sus noticias no se procesan')}
           >
             <Languages className="h-4 w-4" />
-            Marcar como ya traducidos
+            {t('Marcar como ya traducidos')}
           </button>
           <button
             onClick={() => bulkTraducido.mutate({ ids: selected, traducido: false })}
             className="btn-secondary"
             disabled={bulkTraducido.isPending}
-            title="Quitar del listado de canales ya traducidos: volveran a traducirse"
+            title={t('Quitar del listado de canales ya traducidos: volverán a traducirse')}
           >
-            Quitar del listado
+            {t('Quitar del listado')}
           </button>
-          <button onClick={() => setSelected([])} className="text-gray-400 hover:text-gray-200 underline">
-            Cancelar
+          <button onClick={() => setSelected([])} className="text-rss-text-secondary hover:text-rss-text-primary underline">
+            {t('Cancelar')}
           </button>
           <button
             onClick={() => {
               if (
                 confirm(
-                  `Eliminar ${selected.length} fuentes seleccionadas y todas sus noticias?`
+                  t('¿Eliminar {{count}} fuentes seleccionadas y todas sus noticias?', { count: selected.length })
                 )
               ) {
                 bulkDelete.mutate({ ids: selected })
@@ -389,24 +435,24 @@ export function Feeds() {
             }}
             className="btn-secondary flex items-center gap-2 text-rss-red"
             disabled={bulkDelete.isPending}
-            title="Elimina las fuentes seleccionadas y sus noticias (con traducciones, tags y embeddings)"
+            title={t('Elimina las fuentes seleccionadas y sus noticias (con traducciones, tags y embeddings)')}
           >
             <Trash2 className="h-4 w-4" />
-            Eliminar seleccionadas
+            {t('Eliminar seleccionadas')}
           </button>
         </div>
       )}
 
       {busqueda.trim() !== '' && (
         <div className="panel flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-gray-300">
-            {feedsData?.total || 0} fuentes coinciden con «{busqueda}»
+          <span className="text-rss-text-primary">
+            {t('{{count}} fuentes coinciden con «{{q}}»', { count: feedsData?.total || 0, q: busqueda })}
           </span>
           <button
             onClick={() => {
               if (
                 confirm(
-                  `Eliminar TODAS las fuentes que coinciden con «${busqueda}» y sus noticias?`
+                  t('¿Eliminar TODAS las fuentes que coinciden con «{{q}}» y sus noticias?', { q: busqueda })
                 )
               ) {
                 bulkDelete.mutate({ q: busqueda.trim() })
@@ -414,10 +460,10 @@ export function Feeds() {
             }}
             className="btn-secondary flex items-center gap-2 text-rss-red"
             disabled={bulkDelete.isPending}
-            title="Borra todas las fuentes que casan con la busqueda, no solo las de esta pagina"
+            title={t('Borra todas las fuentes que casan con la búsqueda, no solo las de esta página')}
           >
             <Trash2 className="h-4 w-4" />
-            Eliminar todas las que coinciden
+            {t('Eliminar todas las que coinciden')}
           </button>
         </div>
       )}
@@ -429,16 +475,16 @@ export function Feeds() {
       ) : (
         <div className="panel overflow-x-auto">
           <table className="w-full">
-            <thead className="border-b border-gray-700">
+            <thead className="border-b border-rss-border">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">
                   <button
                     onClick={() => {
                       const ids = (feedsData?.feeds || []).map((f) => f.id)
                       setSelected(selected.length === ids.length ? [] : ids)
                     }}
-                    title="Seleccionar todo"
-                    className="text-gray-400 hover:text-gray-200"
+                    title={t('Seleccionar todo')}
+                    className="text-rss-text-secondary hover:text-rss-text-primary"
                   >
                     {selected.length > 0 &&
                     selected.length === (feedsData?.feeds || []).length ? (
@@ -448,28 +494,25 @@ export function Feeds() {
                     )}
                   </button>
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Name</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">URL</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Lang</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Category</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Country</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400" title="El canal ya esta en espanol: sus noticias no se traducen">
-                  Translated
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Fuente')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Categoría')} · {t('País')} · {t('Idioma')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Estado')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary" title={t('Marcar como canal ya en español (no se procesa)')}>
+                  {t('Traducido')}
                 </th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">News</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Errors</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Noticias')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Última lectura')} / {t('Errores')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Acciones')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-800">
+            <tbody className="divide-y divide-rss-border">
               {feedsData?.feeds?.map((feed) => (
-                <tr key={feed.id} className="hover:bg-gray-800/50">
+                <tr key={feed.id} className="hover:bg-rss-bg-secondary/60 align-top">
                   <td className="px-4 py-3">
                     <button
                       onClick={() => toggleSelected(feed.id)}
-                      className="text-gray-400 hover:text-gray-200"
-                      title="Seleccionar"
+                      className="text-rss-text-secondary hover:text-rss-text-primary"
+                      title={t('Seleccionar')}
                     >
                       {selected.includes(feed.id) ? (
                         <CheckSquare className="h-4 w-4" />
@@ -479,28 +522,38 @@ export function Feeds() {
                     </button>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-gray-50">{feed.nombre}</div>
-                    {feed.descripcion && (
-                      <div className="text-xs text-gray-500 truncate max-w-xs">{feed.descripcion}</div>
-                    )}
+                    <div className="flex items-start gap-3">
+                      <SourceIcon url={feed.url} name={feed.nombre} />
+                      <div className="min-w-0">
+                        <a
+                          href={feed.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-medium text-rss-text-primary hover:text-rss-green-phosphor inline-flex items-center gap-1"
+                          title={t('Ver feed')}
+                        >
+                          <span className="truncate max-w-[22rem]">{feed.nombre}</span>
+                          <ExternalLink className="h-3 w-3 shrink-0" />
+                        </a>
+                        <p className="text-[11px] font-mono text-rss-text-secondary truncate">{feedHost(feed.url)}</p>
+                        <p className="text-xs text-rss-text-secondary truncate max-w-xs">
+                          {feed.descripcion || t('Sin descripción')}
+                        </p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-4 py-3 text-sm text-rss-text-secondary">
+                    <div className="space-y-0.5">
+                      <p>{feed.categoria || '—'}</p>
+                      <p>
+                        {flagEmoji(feed.pais_iso2)} {feed.pais || '—'}
+                      </p>
+                      <p className="font-mono text-xs uppercase">{feed.idioma || '—'}</p>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
-                    <a
-                      href={feed.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary-300 hover:text-primary-50 flex items-center gap-1 text-sm"
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      View
-                    </a>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-gray-400 font-mono">{feed.idioma || '-'}</td>
-                  <td className="px-4 py-3 text-sm text-gray-400">{feed.categoria || '-'}</td>
-                  <td className="px-4 py-3 text-sm text-gray-400">{feed.pais || '-'}</td>
-                  <td className="px-4 py-3">
-                    <span className={`text-xs px-2 py-1 rounded ${feed.activo ? 'bg-primary-900/30 text-primary-50' : 'bg-gray-800 text-gray-400'}`}>
-                      {feed.activo ? 'Active' : 'Inactive'}
+                    <span className={`text-xs px-2 py-1 rounded ${feed.activo ? 'bg-rss-green-dim text-rss-green-phosphor' : 'bg-rss-bg-secondary text-rss-text-secondary'}`}>
+                      {feed.activo ? t('Activa') : t('Inactiva')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
@@ -510,36 +563,50 @@ export function Feeds() {
                       }
                       className={`text-xs px-2 py-1 rounded ${
                         feed.traducido
-                          ? 'bg-green-900/40 text-green-300'
-                          : 'bg-gray-800 text-gray-500 hover:text-gray-300'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-rss-bg-secondary text-rss-text-secondary hover:text-rss-text-primary'
                       }`}
                       title={
                         feed.traducido
-                          ? 'Ya en espanol: sus noticias no se traducen. Pulsa para volver a traducirlas.'
-                          : 'Marcar como canal ya en espanol (no se procesa)'
+                          ? t('Ya en español: sus noticias no se traducen. Pulsa para volver a traducirlas.')
+                          : t('Marcar como canal ya en español (no se procesa)')
                       }
                       disabled={setFeedTraducido.isPending}
                     >
-                      {feed.traducido ? 'Traducido' : 'Traducir'}
+                      {feed.traducido ? t('Traducido') : t('Traducir')}
                     </button>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-400">{feed.noticias_count || 0}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-3 text-sm text-rss-text-primary font-mono">{feed.noticias_count || 0}</td>
+                  <td className="px-4 py-3 text-xs text-rss-text-secondary">
+                    <p>
+                      {feed.last_fetched
+                        ? new Intl.DateTimeFormat(locale, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(feed.last_fetched))
+                        : '—'}
+                    </p>
                     {feed.fallos && feed.fallos > 0 ? (
-                      <span className="text-rss-red text-sm font-mono" title={feed.last_error || ''}>
-                        {feed.fallos}
+                      <span className="text-rss-red font-mono" title={feed.last_error || ''}>
+                        {feed.fallos} {t('Errores')}
                       </span>
                     ) : (
-                      <span className="text-gray-600">-</span>
+                      <span className="text-rss-text-secondary">0 {t('Errores')}</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex gap-2">
+                      <a
+                        href={feed.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-1 rounded text-rss-text-secondary hover:text-rss-green-phosphor"
+                        title={t('Ver feed')}
+                      >
+                        <ExternalLink className="h-4 w-4" />
+                      </a>
                       {feed.fallos && feed.fallos > 0 && (
                         <button
                           onClick={() => reactivateFeed.mutate(feed.id)}
-                          className="p-1 rounded text-amber-400 hover:text-amber-300"
-                          title={`Reactivate (${feed.fallos} errors)`}
+                          className="p-1 rounded text-rss-amber hover:text-rss-amber"
+                          title={t('Reactivar ({{count}} errores)', { count: feed.fallos })}
                           disabled={reactivateFeed.isPending}
                         >
                           <AlertCircle className="h-4 w-4" />
@@ -547,19 +614,19 @@ export function Feeds() {
                       )}
                       <button
                         onClick={() => toggleFeed.mutate(feed.id)}
-                        className={`p-1 rounded ${feed.activo ? 'text-gray-400 hover:text-rss-red' : 'text-primary-50 hover:text-primary-300'}`}
-                        title={feed.activo ? 'Deactivate' : 'Activate'}
+                        className={`p-1 rounded ${feed.activo ? 'text-rss-text-secondary hover:text-rss-red' : 'text-rss-green-phosphor hover:text-rss-green-dim'}`}
+                        title={feed.activo ? t('Desactivar') : t('Activar')}
                       >
                         {feed.activo ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
                       </button>
                       <button
                         onClick={() => {
-                          if (confirm('Delete this feed?')) {
+                          if (confirm(t('Eliminar esta fuente y todas sus noticias?'))) {
                             deleteFeed.mutate(feed.id)
                           }
                         }}
-                        className="p-1 text-gray-400 hover:text-rss-red"
-                        title="Delete"
+                        className="p-1 text-rss-text-secondary hover:text-rss-red"
+                        title={t('Eliminar')}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -573,9 +640,9 @@ export function Feeds() {
       )}
 
       {!isLoading && feedsData && feedsData.total_pages > 1 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm bg-gray-900 p-4 rounded-lg border border-gray-700">
-          <div className="text-gray-400">
-            Page <span className="font-semibold text-gray-50">{page}</span> of <span className="font-semibold text-gray-50">{feedsData.total_pages}</span>
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-sm bg-rss-bg-secondary p-4 rounded-lg border border-rss-border">
+          <div className="text-rss-text-secondary">
+            {t('Página {{page}} de {{pages}}', { page, pages: feedsData.total_pages })}
           </div>
           <div className="flex gap-2">
             <button
@@ -583,14 +650,14 @@ export function Feeds() {
               disabled={page <= 1}
               className="btn-secondary disabled:opacity-50"
             >
-              Previous
+              {t('Anterior')}
             </button>
             <button
               onClick={() => setPage(p => Math.min(feedsData.total_pages, p + 1))}
               disabled={page >= feedsData.total_pages}
               className="btn-secondary disabled:opacity-50"
             >
-              Next
+              {t('Siguiente')}
             </button>
           </div>
         </div>

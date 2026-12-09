@@ -27,8 +27,10 @@ import { Overview } from './pages/Overview'
 import { GlobalMonitor } from './pages/GlobalMonitor'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { api } from './services/api'
+import { useI18n } from './i18n/I18nContext'
 
 function App() {
+  const { t } = useI18n()
   const [showWelcome, setShowWelcome] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -58,9 +60,9 @@ function App() {
           <div className="w-12 h-12 rounded-lg bg-rss-green-dim flex items-center justify-center">
             <span className="text-2xl font-mono font-bold text-rss-green-phosphor">R2</span>
           </div>
-          <div className="animate-pulse text-rss-text-secondary text-sm font-mono">Loading...</div>
+          <div className="animate-pulse text-rss-text-secondary text-sm font-mono">{t('Cargando...')}</div>
           <p className="text-[11px] text-rss-text-secondary font-mono text-center">
-            Creado por Dinámicas Electrónicas
+            {t('Creado por Dinámicas Electrónicas')}
             <br />
             dinamicas.electronicas@gmail.com
           </p>

@@ -267,6 +267,10 @@ func RunAlertScan(ctx context.Context) (int, error) {
 	}
 	lookbackHours := envInt("ALERTS_LOOKBACK_HOURS", 24)
 	cooldownHours := envInt("ALERTS_COOLDOWN_HOURS", 6)
+	// Ventana de datos: el baseline usa lookbackHours, pero el NER puede ir
+	// con retraso. Se añade un día de margen y se evita el barrido de 30 días
+	// que hacía el scan anterior.
+	windowHours := lookbackHours + 24
 
 	// Diagnóstico previo: deja rastro de por qué un scan no dispara en vez
 	// de un "0 new alerts" sin contexto. El retraso se calcula dentro de la
@@ -275,7 +279,7 @@ func RunAlertScan(ctx context.Context) (int, error) {
 	var active, baseBuckets int
 	var retraso float64
 	if err := db.GetPool().QueryRow(ctx, `
-		WITH hourly AS (`+hourlyCTE+`),
+		WITH hourly AS (`+hourlyCTE(windowHours)+`),
 		ref AS (SELECT MAX(hora) AS h FROM hourly)
 		SELECT COALESCE((SELECT h FROM ref)::text, '') AS ref_hora,
 		       (SELECT count(DISTINCT hora) FROM hourly) AS activas,
@@ -298,13 +302,13 @@ func RunAlertScan(ctx context.Context) (int, error) {
 	}
 
 	query := `
-		WITH hourly AS (` + hourlyCTE + `),
+		WITH hourly AS (` + hourlyCTE(windowHours) + `),
 		vol AS (
 			SELECT date_trunc('hour', n.fecha) AS hora,
 			       COUNT(DISTINCT n.id) AS noticias
 			FROM tags_noticia tn
 			JOIN noticias n ON tn.noticia_id = n.id
-			WHERE n.fecha >= CURRENT_DATE - 30
+			WHERE n.fecha >= date_trunc('hour', CURRENT_TIMESTAMP) - (` + strconv.Itoa(windowHours) + ` * interval '1 hour')
 			  AND n.fecha < date_trunc('hour', CURRENT_TIMESTAMP)
 			GROUP BY 1
 		),
@@ -445,7 +449,12 @@ func RunAlertScan(ctx context.Context) (int, error) {
 // hourlyCTE agrega menciones por HORA de publicación (no por día) dentro de
 // la ventana deslizante, excluyendo la hora en curso. Se comparte con la
 // consulta de diagnóstico para que ambos midan exactamente lo mismo.
-const hourlyCTE = `
+//
+// La ventana es `lookbackHours + margen`, no 30 días: el detector solo usa
+// las horas de baseline configuradas y ampliar la ventana multiplicaba el
+// trabajo de PostgreSQL en cada scan sin cambiar el resultado.
+func hourlyCTE(windowHours int) string {
+	return fmt.Sprintf(`
 	SELECT t.id AS tag_id, t.valor, t.tipo,
 	       date_trunc('hour', n.fecha) AS hora,
 	       COUNT(DISTINCT n.id) AS cnt
@@ -453,17 +462,19 @@ const hourlyCTE = `
 	JOIN tags t ON tn.tag_id = t.id
 	JOIN traducciones tr ON tn.traduccion_id = tr.id
 	JOIN noticias n ON tr.noticia_id = n.id
-	WHERE n.fecha >= CURRENT_DATE - 30
+	WHERE n.fecha >= date_trunc('hour', CURRENT_TIMESTAMP) - (%d * interval '1 hour')
 	  AND n.fecha < date_trunc('hour', CURRENT_TIMESTAMP)
 	  AND t.tipo IN ('persona', 'lugar', 'organizacion', 'tema')
 	GROUP BY t.id, t.valor, t.tipo, date_trunc('hour', n.fecha)
-`
+`, windowHours)
+}
 
 // StartAlertScanner lanza una goroutine que revisa picos de actividad
-// periódicamente (cada ALERTS_SCAN_INTERVAL_MIN, por defecto 15 min: con
-// 120 min solo se cubrían ~12 de las 24 horas ref al día).
+// periódicamente (cada ALERTS_SCAN_INTERVAL_MIN, por defecto 10 min). La
+// consulta ya no barre 30 días, así que se puede refrescar más a menudo sin
+// castigar PostgreSQL.
 func StartAlertScanner() {
-	interval := envInt("ALERTS_SCAN_INTERVAL_MIN", 15)
+	interval := envInt("ALERTS_SCAN_INTERVAL_MIN", 10)
 
 	go func() {
 		time.Sleep(45 * time.Second)

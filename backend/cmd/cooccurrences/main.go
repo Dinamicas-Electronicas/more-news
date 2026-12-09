@@ -30,9 +30,9 @@ func main() {
 	}
 
 	var err error
-	// Al arrancar el host el DNS interno de Docker puede tardar unos
-	// segundos en responder. Sin reintentos el proceso muere y Docker lo
-	// reinicia con backoff (varios reinicios en cada arranque del host).
+	// Al arrancar el host, PostgreSQL puede tardar unos segundos en aceptar
+	// conexiones. Sin reintentos el proceso muere y el servicio se reinicia
+	// con backoff (varios reinicios en cada arranque del host).
 	for attempt := 1; attempt <= 30; attempt++ {
 		db, err = sqlx.Connect("postgres", dbURL)
 		if err == nil {

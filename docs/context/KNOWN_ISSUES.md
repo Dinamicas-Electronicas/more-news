@@ -5,7 +5,7 @@
 > - 🟡 **SOSPECHA** — inferido del código, sin medición directa.
 > - 💡 **SOLUCIÓN PROPUESTA** — idea, **no aplicada**. Requiere validación antes de implementarse.
 >
-> Fuentes: `[DB]` = base de datos en producción; `[LOG]` = logs de contenedor; `[CÓDIGO]` = lectura de ficheros.
+> Fuentes: `[DB]` = base de datos en producción; `[LOG]` = logs de servicio; `[CÓDIGO]` = lectura de ficheros.
 
 ---
 
@@ -49,7 +49,7 @@ dependen de `tags_noticia`, que a su vez depende de traducciones `done`.
 
 **Causas raíz identificadas** `[CÓDIGO]`:
 1. `MAX_SEQ_PER_CALL=8` → el pico de memoria del KV cache (~24 KB/token/secuencia) limita el lote.
-2. `CT2_INTRA_THREADS=2` y `CT2_INTER_THREADS=1` → con 4 cores y 2 contenedores, la CPU es el
+2. `CT2_INTRA_THREADS=2` y `CT2_INTER_THREADS=1` → con 4 cores y 2 servicios, la CPU es el
    recurso escaso.
 3. `ORDER BY n.fecha DESC` prioriza lo reciente → la cola **nunca** se vacía, sólo se desplaza.
 4. Sin worker remoto operativo (`remote-worker/` desplegado en 0 hosts).
@@ -92,7 +92,7 @@ dependen de `tags_noticia`, que a su vez depende de traducciones `done`.
 
 **Síntoma.** Una sola noticia de 17,6 s de audio tardó **327,1 s** en sintetizarse.
 
-**Evidencia** `[LOG] docker compose logs tts`:
+**Evidencia** `[LOG] journalctl tts`:
 ```
 Procesando tarea TTS 6 (script=6, motor=chatterbox)
 ... Sampling: 443/1000 ...
@@ -114,9 +114,9 @@ Noticiario 1 montado: 6 noticias, 138.0s de audio
 
 **Causas** `[CÓDIGO]`:
 - Chatterbox corre en **CPU** (`TTS_DEVICE=cpu`), con `OMP_NUM_THREADS=2` y `MKL_NUM_THREADS=2`
-  (`Dockerfile.tts:13-19`). El contenedor tiene 3 CPU de límite.
+  (`scripts/ai-setup.sh:13-19`). El servicio tiene 3 CPU de límite.
 - `sampling` de 1.000 pasos con ~2,1 it/s → ~8 minutos para un fragmento corto.
-- El contenedor TTS tiene `start_period: 600s` en su healthcheck porque la carga del modelo tarda 91 s.
+- El servicio TTS tiene `start_period: 600s` en su healthcheck porque la carga del modelo tarda 91 s.
 
 **Impacto.** El ciclo editorial completo (preparar → revisar → aprobar → audio) es de **media hora
 como mínimo**. Es la causa directa de la insatisfacción con el subsistema: el propietario percibe
@@ -128,7 +128,7 @@ que el noticiario "no funciona bien", cuando en realidad funciona pero es lentí
 **💡 Soluciones propuestas**:
 - **Truncar el guion** (W8.1a): el coste es proporcional al texto; 3 frases por item reduce el
   tiempo del boletín de ~33 min a ~10 min. Es la mejor relación valor/esfuerzo de todo el plan.
-- **GPU**: Chatterbox en CUDA es ~10–50× más rápido. El `Dockerfile.tts` ya instala torch CPU-only;
+- **GPU**: Chatterbox en CUDA es ~10–50× más rápido. El `scripts/ai-setup.sh` ya instala torch CPU-only;
   haría falta una variante con CUDA y un perfil de compose.
 - **Precalentado y reutilización**: ya se precarga el motor por defecto; los otros dos se cargan en
   el primer uso (cada uno ~2 GB de RAM).
@@ -156,7 +156,7 @@ categorias  seq_scan =   923.441   seq_tup_read =      8.836.692   (15 filas)
 **81.173 millones de tuplas leídas** en la tabla `feeds` desde el último arranque de Postgres
 (≈2,4 M de lecturas completas de la tabla).
 
-**Estado actual:** el contador **no crece** (delta 0 en una ventana de 20 s) y el log de nginx no
+**Estado actual:** el contador **no crece** (delta 0 en una ventana de 20 s) y el log de API no
 registra peticiones a `/api/feeds` en los últimos 30 min → **la tormenta no está activa**.
 La causa exacta **no se ha identificado**.
 
@@ -178,9 +178,9 @@ pospuesto, o precomputar el nombre de categoría/país en la propia fila.
 **Síntoma.** `rss-ingestor-go/main.go:407` → `fp.Parse(resp.Body)` **sin** `io.LimitReader`.
 `grep LimitReader|MaxBytesReader` en `rss-ingestor-go/` → **0 resultados** (sólo existen en `backend/`).
 
-**Contexto.** El contenedor `ingestor` tiene límite de **512 MB** y `shared_buffers` aparte.
+**Contexto.** El servicio `ingestor` tiene límite de **512 MB** y `shared_buffers` aparte.
 Un feed hostil o gigante (un podcast RSS con enclosures de vídeo, un feed de agregador con el
-historial completo) podría agotar la memoria del contenedor.
+historial completo) podría agotar la memoria del servicio.
 
 **Contraste:** el `scraper` Go **sí** limita el cuerpo a 512 KiB (`cmd/scraper/main.go:30`).
 
@@ -259,7 +259,7 @@ cada trabajo por `claim_next_job` (`FOR UPDATE SKIP LOCKED` sobre Postgres). **F
 - se acumulan claves `tts:queue` huérfanas en Redis;
 - con `allkeys-lru` y `maxmemory 512mb`, Redis **puede evictar** claves de la cola.
 
-**💡** Diagnosticar por qué falla la conexión (la variable `REDIS_URL` del contenedor `tts` existe y
+**💡** Diagnosticar por qué falla la conexión (la variable `REDIS_URL` del servicio `tts` existe y
 es válida) o aceptar Postgres como único mecanismo y **eliminar el push a Redis**.
 
 ---
@@ -282,14 +282,13 @@ en español fallaría** (la columna NOT NULL impediría `traduccion_id = NULL`).
 
 | Variable / constante | Realidad |
 |---|---|
-| `RSS_MAX_WORKERS=3` (`.env`) | `docker-compose.yml:232` fija **20** → el valor del `.env` no se usa |
+| `RSS_MAX_WORKERS=3` (`.env`) | `rss/systemd/:232` fija **20** → el valor del `.env` no se usa |
 | `RSS_POKE_INTERVAL_MIN=15` (`.env`) | compose fija **60** |
 | `EMB_DEVICE=cuda` (`.env`) | el worker lee `DEVICE` (que compose fija a `cpu`) |
 | `NER_LANG` | se lee en `ner_worker.py:46` pero **nunca se usa** |
 | `JWTExpiration` | se carga pero `GenerateToken` **no lo usa** |
 | `NEWS_PER_PAGE` | **nunca se lee** (los handlers usan 30 hard-coded) |
 | `OLLAMA_URL` | **nunca se usa** |
-| `DOCKER_COMPOSE_DIR` | **nunca se usa** |
 | `TRANSLATION_URL` | sólo lo usa `services.Translate`, que **nadie llama** |
 | `SPACY_URL` | sólo lo usa `services.ExtractEntities`, que **nadie llama** |
 | `services.Translate` / `services.ExtractEntities` | **código muerto** |
@@ -299,7 +298,7 @@ en español fallaría** (la columna NOT NULL impediría `traduccion_id = NULL`).
 | `services/apiClient.ts` + `contexts/AppContext.tsx` | cliente paralelo **inactivo** (`AppProvider` nunca se monta) |
 | `Home.tsx`, `LoginPage.tsx`, `OnboardingPage.tsx`, `SettingsPage.tsx`, `Layout.tsx` | **no enrutados** |
 | `cmd/discovery.findFeedLinksInHTML` | **stub** que devuelve lista vacía |
-| `Dockerfile` (raíz) | **no lo usa ningún servicio** de compose |
+| `build script` (raíz) | **no lo usa ningún servicio** de compose |
 | `rss-ingestor-go/rss-ingestor` | **binario de 12,7 MB versionado en git** (`.gitignore` sólo cubre `bin/`) |
 
 **Impacto.** Un cambio en `.env` puede no tener efecto (y quien lo cambie no lo sabrá).
@@ -408,7 +407,7 @@ como funciona ahora"* (`DECISIONS.md` A-27, A-28).
   El target de la aplicación (`rss2_web`) está **comentado** y apunta a un puerto inexistente.
 - **No existe ningún endpoint `/metrics`** en el backend Go ni en los workers Python.
 - `monitoring/grafana/dashboards/json/` está **vacío** → cero dashboards.
-- El perfil `monitoring` no está activo (los contenedores `prometheus`/`grafana`/`cadvisor` no corren).
+- El perfil `monitoring` no está activo (los servicios `prometheus`/`grafana`/`cadvisor` no corren).
 
 **Lo que sí existe como instrumentación:** `translation_stats` (tabla), `/api/stats/ratelimit`
 (contadores), `/health` en cada worker, y los logs de `zerolog` / `logging`.
@@ -547,17 +546,17 @@ en esta auditoría. `make test` (Go) sí es ejecutable.
 
 **Impacto.** Un cambio en el frontend no se puede verificar localmente sin instalar Node.
 
-**💡** Instalar Node (nvm o apt) o documentar que los tests del frontend sólo corren en CI/Docker.
+**💡** Instalar Node (nvm o apt) o documentar que los tests del frontend sólo corren en CI/nativo.
 
 **✅ RESUELTO el 2026-10-26 sin instalar nada en el host.** La imagen `node:20-alpine` ya estaba
 local. Se añadió al `Makefile`:
 
 ```bash
 make test-frontend   # vitest dentro de node:20-alpine
-make frontend-deps   # npm install dentro del contenedor
+make frontend-deps   # npm install dentro del servicio
 ```
 Detalles que hacen que funcione:
-- `--user $(id -u):$(id -g)` → el contenedor corre con el usuario del host.
+- `--user $(id -u):$(id -g)` → el servicio corre con el usuario del host.
 - `--tmpfs /app/node_modules/.vite:rw,uid=…,gid=…` → el caché de vitest va a memoria y **no** se
   intenta escribir en `node_modules/.vite`, que es de root (EACCES) y rompe el final de la salida.
 - `-e HOME=/tmp` → npm no busca config en el home del host.
@@ -567,7 +566,7 @@ Detalles que hacen que funcione:
 
 ### ISS-019 — `ALERTS_SCAN_INTERVAL_MIN` por defecto no coincide con la documentación · ✅ CONFIRMADO
 
-`handlers/alerts.go:462` → **60 min**. `docker-compose.yml:755` → **15**. `AGENTS.md` dice "default 15".
+`handlers/alerts.go:462` → **60 min**. `rss/systemd/:755` → **15**. `AGENTS.md` dice "default 15".
 El valor efectivo en producción es 15 (compose gana), pero el default del código es incorrecto y
 confunde a quien lea el código.
 
@@ -577,7 +576,7 @@ confunde a quien lea el código.
 
 ### ISS-020 — El `translator` (servicio 1) no declara `depends_on: db` · ✅ CONFIRMADO
 
-`docker-compose.yml:79-127`: `translator` **no** tiene `depends_on`, mientras que `translator-2` sí
+`rss/systemd/:79-127`: `translator` **no** tiene `depends_on`, mientras que `translator-2` sí
 (`db: service_healthy`) y `translator-gpu` tampoco. Asimetría: el primer traductor puede arrancar
 antes que la base y fallar (el `restart: unless-stopped` lo recupera, pero con ruido en el log).
 
@@ -654,7 +653,7 @@ ingestor. Las noticias creadas por el scraper pueden duplicar las del ingestor o
 | # | Documento | Afirma | El código hace | Dónde |
 |---|---|---|---|---|
 | D1 | `specs/AUDIT_STATUS.md` | 1.284.617 noticias, 194.324 traducciones | 814.290 noticias, 26.524 traducciones | corpus truncado el 2026-10-25 |
-| D2 | `README.md` (diagrama) | El ingestor_polling "Cada 8 min" | 60 min en compose | `docker-compose.yml:232` |
+| D2 | `README.md` (diagrama) | El ingestor_polling "Cada 8 min" | 60 min en compose | `rss/systemd/:232` |
 | D3 | `AGENTS.md` | "Escala: ~1.500 noticias/min" | 635.681/día (441/min) en el pico | `[DB]` |
 | D4 | `AGENTS.md` | "`ALERTS_SCAN_INTERVAL_MIN` (default 15)" | 60 en el código, 15 en compose | `alerts.go:462` |
 | D5 | `specs/10-tts/spec.md:99` | `idempotency_key` sin `speed` | incluye `speed` | `tts.go:2151-2155` |

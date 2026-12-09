@@ -14,15 +14,15 @@
 - **SECRET_KEY**: rotar invalida JWTs → re-login obligatorio. Sin reset de
   password en app (reset manual: bcrypt + `UPDATE users`, ver historial).
 - Verificar sin exponer secretos: hashes/MATCH-MIZMATCH, `SELECT 1` por TCP
-  (`-h 127.0.0.1` es trust; probar desde otra IP/contenedor para SCRAM).
+  (`-h 127.0.0.1` es trust; probar desde otra IP/servicio para SCRAM).
 
 ## Despliegue
 
-- `docker compose up -d --build <svc>`; gateway único `:8888`; `backend`
-  sin puertos publicados (solo vía gateway o `docker exec`).
+- `rss2ctl start --build <svc>`; gateway único `:8888`; `backend`
+  sin puertos publicados (solo vía gateway o `nativo exec`).
 - No construir dos servicios contra la misma etiqueta de imagen en un solo
   comando (`AlreadyExists`): construir uno y arrancar el resto `--no-build`.
-- Contexto raíz (scheduler/ner): `.dockerignore` debe excluir `data/`,
+- Contexto raíz (scheduler/ner): `.nativoignore` debe excluir `data/`,
   `models/`, `hf_cache/`, `backups/` (`pgdata` es 0700 e ilegible).
 - Sin NVIDIA: `translator-gpu` queda en `profiles:[gpu]` (esta máquina: Intel).
 - Sin Ollama: `?semantic=true` → 500 (decisión vigente).
@@ -30,15 +30,15 @@
 ## Datos y recuperaciones verificadas
 
 - `noticias.id = md5(url)`, `UNIQUE(url)` → re-ingestas idempotentes.
-- Sospecha de env vieja: comparar `docker inspect Created` con la hora del
+- Sospecha de env vieja: comparar `nativo inspect Created` con la hora del
   cambio + `--force-recreate`.
 - Backend crash-loop `Failed to connect to database` → revisar password
   efectivo (TCP, no socket) antes que nada.
 - Limpieza disco 2026-09-14 (raíz al 100%): `~/.cache/pip`,
   `~/.cache/google-chrome`, `~/.cache/go-build`, `~/.cache/tracker3`
-  (cachés regenerables, ~11G); `docker container prune` (12.4G de
-  contenedores parados); eliminada imagen `rss2-translator-gpu` (8.3G, sin
-  NVIDIA en esta máquina; reconstruible con `Dockerfile.translator-gpu`).
+  (cachés regenerables, ~11G); `nativo container prune` (12.4G de
+  servicios parados); eliminada imagen `rss2-translator-gpu` (8.3G, sin
+  NVIDIA en esta máquina; reconstruible con `build script.translator-gpu`).
   NO tocar: `data/pgdata`, `backups/`, `hf_cache/`, `models/`,
   `~/.cache/huggingface` (modelos de otro proyecto).
 
@@ -50,7 +50,7 @@
   eliminados). 2026-09-15: `set -o pipefail` (un pg_dump fallido quedaba
   enmascarado por gzip; el dump de 12 KB del día 13 pasó el filtro).
 - [x] User-Agent wiki genérico (antes email personal en cada petición).
-- [x] `.dockerignore` raíz: +`node_modules`, `frontend/node_modules`,
+- [x] `.nativoignore` raíz: +`node_modules`, `frontend/node_modules`,
   `PM/` (el contexto superaba 750 MB y ralentizaba cada build).
 - [x] Healthchecks en ingestor/scheduler/langdetect/ner/translator/wiki/
   topics (`grep -q <proceso> /proc/1/cmdline`; todos `healthy`

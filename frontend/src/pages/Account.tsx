@@ -5,6 +5,7 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { User, LogOut, Save } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface UserData {
   id: number
@@ -16,6 +17,7 @@ interface UserData {
 }
 
 export function Account() {
+  const { t, formatDate } = useI18n()
   const navigate = useNavigate()
   const [user, setUser] = useState<UserData | null>(null)
   const [username, setUsername] = useState('')
@@ -48,7 +50,7 @@ export function Account() {
 
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault()
-    setMessage('Profile updated successfully!')
+    setMessage(t('Perfil actualizado correctamente'))
     setTimeout(() => setMessage(''), 3000)
   }
 
@@ -59,8 +61,8 @@ export function Account() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-50">Account</h1>
-        <p className="text-sm text-gray-400 mt-1">Manage your profile and preferences</p>
+        <h1 className="text-2xl font-bold text-rss-text-primary">{t('Cuenta')}</h1>
+        <p className="text-sm text-rss-text-secondary mt-1">{t('Gestiona tu perfil y tus preferencias')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -71,15 +73,15 @@ export function Account() {
                 <User className="h-8 w-8 text-primary-50" />
               </div>
               <div>
-                <h2 className="text-xl font-semibold text-gray-50">{user.username}</h2>
-                <p className="text-gray-400 text-sm">{user.email}</p>
+                <h2 className="text-xl font-semibold text-rss-text-primary">{user.username}</h2>
+                <p className="text-rss-text-secondary text-sm">{user.email}</p>
               </div>
             </div>
 
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-2">
-                  Username
+                <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">
+                  {t('Nombre de usuario')}
                 </label>
                 <input
                   type="text"
@@ -90,8 +92,8 @@ export function Account() {
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-2">
-                  Email
+                <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">
+                  {t('Correo electrónico')}
                 </label>
                 <input
                   type="email"
@@ -102,8 +104,8 @@ export function Account() {
               </div>
 
               <div>
-                <label className="block text-xs font-mono uppercase text-gray-400 mb-2">
-                  New Password (leave blank to keep current)
+                <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">
+                  {t('Nueva contraseña (déjala en blanco para no cambiarla)')}
                 </label>
                 <input
                   type="password"
@@ -122,7 +124,7 @@ export function Account() {
 
               <button type="submit" className="btn-primary flex items-center gap-2">
                 <Save className="h-4 w-4" />
-                Save Changes
+                {t('Guardar cambios')}
               </button>
             </div>
           </form>
@@ -130,20 +132,20 @@ export function Account() {
 
         <div>
           <div className="panel">
-            <h3 className="font-semibold text-gray-50 mb-4">Account Info</h3>
+            <h3 className="font-semibold text-rss-text-primary mb-4">{t('Información de la cuenta')}</h3>
             <div className="space-y-3 text-sm">
               <div className="flex justify-between">
-                <span className="text-gray-400">User ID:</span>
-                <span className="font-mono text-gray-300">{user.id}</span>
+                <span className="text-rss-text-secondary">{t('ID de usuario:')}</span>
+                <span className="font-mono text-rss-text-secondary">{user.id}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-400">Role:</span>
-                <span className="text-primary-50">{user.is_admin ? 'Admin' : 'User'}</span>
+                <span className="text-rss-text-secondary">{t('Rol:')}</span>
+                <span className="text-primary-50">{user.is_admin ? t('Administrador') : t('Usuario')}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-gray-400">Member since:</span>
-                <span className="text-gray-300">
-                  {new Date(user.created_at).toLocaleDateString()}
+                <span className="text-rss-text-secondary">{t('Miembro desde:')}</span>
+                <span className="text-rss-text-secondary">
+                  {formatDate(user.created_at)}
                 </span>
               </div>
             </div>
@@ -153,7 +155,7 @@ export function Account() {
               className="btn-secondary w-full mt-6 flex items-center justify-center gap-2 border-rss-red/50 text-rss-red hover:bg-rss-red/10"
             >
               <LogOut className="h-4 w-4" />
-              Logout
+              {t('Cerrar sesión')}
             </button>
           </div>
         </div>

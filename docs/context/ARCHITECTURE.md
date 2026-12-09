@@ -10,7 +10,7 @@
 
 RSS2 es un **pipeline deeltroque de datos** con una API de lectura encima. El corpus se ingestiona,
 se enriquece de forma asíncrona y se sirve desde PostgreSQL + pgvector. El único puerto público es
-el `8888` (nginx) `[CÓDIGO: nginx.conf:52-54]`.
+el `8888` (API) `[CÓDIGO: API.conf:52-54]`.
 
 ```
                           ┌──────────────────── Internet ────────────────────┐
@@ -55,44 +55,44 @@ el `8888` (nginx) `[CÓDIGO: nginx.conf:52-54]`.
                                     │ WAV en ./data/tts_audio
                                     ▼
         ┌───────────────────────────────────────────────────────────────┐
-        │  frontend (React SPA)  ←→  backend (:8080)  ←→  nginx (:8888) │
+        │  frontend (React SPA)  ←→  backend (:8080)  ←→  API (:8888) │
         └───────────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. Topología de contenedores
+## 2. Topología de servicios
 
 ### 2.1 Red y exposición
 
 - **Red `backend`** (bridge, `rss2_backend`): todos los servicios de datos y el backend Go.
-- **Red `frontend`** (bridge, `rss2_frontend`): nginx gateway y el contenedor `frontend`.
+- **Red `frontend`** (bridge, `rss2_frontend`): API gateway y el servicio `frontend`.
 - **Puertos publicados** (sólo dos):
-  - `8888:80` → `nginx` (gateway público único) `[CÓDIGO: docker-compose.yml:816-841]`
-  - `8080:8080` → `backend` — *"for remote workers WebSocket connection"* `[CÓDIGO: docker-compose.yml:771]`
-  - `6000:6000` → `embeddings` — **expuesto a la red del host** `[CÓDIGO: docker-compose.yml:487-488]`
+  - `8888:80` → `API` (gateway público único) `[CÓDIGO: rss/systemd/:816-841]`
+  - `8080:8080` → `backend` — *"for remote workers WebSocket connection"* `[CÓDIGO: rss/systemd/:771]`
+  - `6000:6000` → `embeddings` — **expuesto a la red del host** `[CÓDIGO: rss/systemd/:487-488]`
 - **Sin puertos**: `db`, `redis`, `tts`, `translator*`, `ingestor`, `ner`, `scheduler`, `langdetect`,
   `wiki`, `topics`, `related`, `event-clustering`, `scraper`, `discovery`, `cooccurrences`.
-- **Sin red `monitoring` declarada** en `docker-compose.yml`, pero `docker-compose.local.yml`
+- **Sin red `monitoring` declarada** en `rss/systemd/`, pero `rss/systemd/`
   referencia `networks: [monitoring, frontend]` → ese override está **roto**. `[CÓDIGO]`
 
-### 2.2 nginx (gateway)
+### 2.2 API (gateway)
 
-`nginx.conf` — un solo `server` que escucha en `:80` (publicado como 8888):
+`API.conf` — un solo `server` que escucha en `:80` (publicado como 8888):
 
 | Ubicación | Comportamiento | Nota |
 |---|---|---|
-| `/api/` | `proxy_pass http://$api_upstream$request_uri` | **Variable** + `resolver 127.0.0.11` — obligatorio: un `upstream` estático se resuelve una vez al arrancar y conserva la IP vieja si el contenedor del backend se recrea (síntoma: 404 de un servicio ajeno). `$request_uri` es obligatorio con variables. |
+| `/api/` | `proxy_pass http://$api_upstream$request_uri` | **Variable** + `resolver 127.0.0.11` — obligatorio: un `upstream` estático se resuelve una vez al arrancar y conserva la IP vieja si el servicio del backend se recrea (síntoma: 404 de un servicio ajeno). `$request_uri` es obligatorio con variables. |
 | `/` | `proxy_pass http://$frontend_upstream` | SPA |
 | `/health` | `return 200 "ok"` | `access_log off` |
 | `~ /\.` | `deny all` | bloquea dotfiles |
 
 Sin `auth_request` (la autenticación es JWT en Go) y **sin `limit_req`** (el rate limit es de la
-aplicación). `[CÓDIGO: nginx.conf:36-104]`
+aplicación). `[CÓDIGO: API.conf:36-104]`
 
-> El `frontend` tiene su propio `nginx.conf` con `proxy_pass http://backend:8080` **estático** —
+> El `frontend` tiene su propio `API.conf` con `proxy_pass http://backend:8080` **estático** —
 > el mismo anti-patrón, pero es código muerto en esta topología (nada alcanza `rss2_frontend:80`
-> directamente). `[CÓDIGO: frontend/nginx.conf:37]`
+> directamente). `[CÓDIGO: frontend/API.conf:37]`
 
 ### 2.3 Servicios y límites de recursos
 
@@ -100,17 +100,17 @@ aplicación). `[CÓDIGO: nginx.conf:36-104]`
 |---|---|---|---|---|
 | `db` | `pgvector/pgvector:pg16` | 4 / 4G | `pg_isready` | `shm_size: 256m`, `max_connections=200`, `shared_buffers=1GB`, `wal_level=replica` |
 | `redis` | `redis:7-alpine` | — | `redis-cli ping` | `--appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru --requirepass` |
-| `backend` | `backend/Dockerfile` | 4 / 512M | `wget /health` | 10 binarios en la imagen |
-| `frontend` | `frontend/Dockerfile` | — | `wget /` | nginx estático |
-| `nginx` | `nginx:alpine` | — | `wget /` | `:8888` |
-| `ingestor` | `rss-ingestor-go/Dockerfile` | 2 / 512M | grep cmdline | 20 workers HTTP |
-| `translator`, `translator-2` | `translator/Dockerfile.cpu` | 2 / 3G | grep cmdline | `MAX_SEQ_PER_CALL=8`, int8 |
-| `translator-gpu` | `translator/Dockerfile.gpu` | perfil `gpu` | — | `float16`/cuda, reservas GPU |
-| `translation-scheduler` | `Dockerfile.scheduler` | 1 / 256M | grep cmdline | imagen `rss2-pyworkers` |
-| `langdetect` | `Dockerfile.scheduler` | 1 / 256M | grep cmdline | mismo binario, otro `command` |
-| `ner` | `Dockerfile.ner` | 2 / 2G | grep cmdline | `start_period: 180s` (carga spaCy) |
-| `embeddings` | `Dockerfile.embeddings` | 2 / 2G | grep cmdline | `start_period: 300s` |
-| `tts` | `Dockerfile.tts` | 3 / **8G** | grep cmdline | `start_period: 600s` (carga Chatterbox: 91 s) |
+| `backend` | `Makefile` | 4 / 512M | `wget /health` | 10 binarios en la imagen |
+| `frontend` | `frontend/package.json` | — | `wget /` | API estático |
+| `API` | `API:alpine` | — | `wget /` | `:8888` |
+| `ingestor` | `Makefile` | 2 / 512M | grep cmdline | 20 workers HTTP |
+| `translator`, `translator-2` | `rss/scripts/ai-setup.sh` | 2 / 3G | grep cmdline | `MAX_SEQ_PER_CALL=8`, int8 |
+| `translator-gpu` | `rss/scripts/ai-setup.sh` | perfil `gpu` | — | `float16`/cuda, reservas GPU |
+| `translation-scheduler` | `scripts/ai-setup.sh` | 1 / 256M | grep cmdline | imagen `rss2-pyworkers` |
+| `langdetect` | `scripts/ai-setup.sh` | 1 / 256M | grep cmdline | mismo binario, otro `command` |
+| `ner` | `scripts/ai-setup.sh` | 2 / 2G | grep cmdline | `start_period: 180s` (carga spaCy) |
+| `embeddings` | `scripts/ai-setup.sh` | 2 / 2G | grep cmdline | `start_period: 300s` |
+| `tts` | `scripts/ai-setup.sh` | 3 / **8G** | grep cmdline | `start_period: 600s` (carga Chatterbox: 91 s) |
 | `wiki` | `rss2-backend` | 1 / 512M | grep cmdline | `/wiki-worker` |
 | `topics` | `rss2-backend` | 2 / 512M | grep cmdline | `/topics` |
 | `related` | `rss2-backend` | 2 / 1G | grep cmdline | `/related` |
@@ -120,17 +120,17 @@ aplicación). `[CÓDIGO: nginx.conf:36-104]`
 | `cooccurrences` | `rss2-backend` | 0.5 / 256M | grep cmdline | `interval: 1h` en el healthcheck |
 | `prometheus`, `grafana`, `cadvisor` | upstream | — | — | perfil `monitoring`; **sin dashboards** |
 
-Todas las réplicas `rss2-backend-run-*` que se ven en `docker ps` **no están en `docker-compose.yml`**:
-se crearon con `docker run` para escalar el clustering worker. `docker compose up/down` no las
-toca. `[DOC: AGENTS.md]` `[DB] docker ps`
+Todas las réplicas `rss2-backend-run-*` que se ven en `ps -ef` **no están en `rss/systemd/`**:
+se crearon con `nativo run` para escalar el clustering worker. `nativo compose up/down` no las
+toca. `[DOC: AGENTS.md]` `[DB] ps -ef`
 
 ### 2.4 Imagen `rss2-backend`: 10 binarios
 
-`backend/Dockerfile:28-37` compila y copia: `server`, `scraper`, `discovery`, `wiki-worker`,
+`Makefile:28-37` compila y copia: `server`, `scraper`, `discovery`, `wiki-worker`,
 `topics`, `related`, `sanitize`, `entityscan`, `event_clustering`, `cooccurrences`.
 `ENTRYPOINT ["/server"]`; cada worker se invoca con `entrypoint: ["/<binario>"]` en compose.
 
-> **Trampa conocida:** los workers comparten la *misma* etiqueta de imagen. `docker compose build`
+> **Trampa conocida:** los workers comparten la *misma* etiqueta de imagen. `make build`
 > de dos servicios contra la misma etiqueta a la vez falla con `AlreadyExists`. Construir de uno en
 > uno. `[DOC: AGENTS.md]`
 
@@ -163,7 +163,7 @@ graph LR
   TTS -->|tts_jobs / tts_audios| DB
   TTS -->|cola| RDS
   FE[frontend<br/>React] -->|HTTP /api| API
-  NGX[nginx :8888] --> FE
+  NGX[API :8888] --> FE
   NGX --> API
 ```
 
@@ -173,7 +173,7 @@ graph LR
 |---|---|---|
 | `backend` | `db` + `redis` | `depends_on: service_healthy` + `db.Connect` reintenta 30× (2 s entre intentos, 5 s de timeout por intento) `[CÓDIGO: backend/internal/db/postgres.go:39-50]` |
 | `ingestor` | `db` | `depends_on: service_healthy` + ping 30×2 s `[CÓDIGO: rss-ingestor-go/main.go:184-193]` |
-| `translator` | `db` | `translator-2` sí declara `depends_on`; **`translator` no** → asimetría `[CÓDIGO: docker-compose.yml:79-127]` |
+| `translator` | `db` | `translator-2` sí declara `depends_on`; **`translator` no** → asimetría `[CÓDIGO: rss/systemd/:79-127]` |
 | `tts` | `db` (Redis opcional) | Redis es degradable: si falla, la cola usa Postgres `[CÓDIGO: workers/tts/queue.py:27-48]` |
 | `embeddings` | `db` | `depends_on: service_healthy` |
 | `topics`, `related`, `event-clustering` | `db` + `backend` | `depends_on: backend: service_started` |
@@ -188,7 +188,7 @@ graph LR
 2. `CORSMiddleware()` — lista blanca de orígenes; **no** es `*`; `OPTIONS` → 204.
 3. `LoggerMiddleware()` — zerolog con método, ruta, estado, `ClientIP()` y latencia.
 4. `SetTrustedProxies(127.0.0.1, 10/8, 172.16/12, 192.168/16)` — para que `ClientIP()` respete
-   `X-Forwarded-For` de nginx.
+   `X-Forwarded-For` de API.
 5. `RateLimitMiddleware(300/min)` — **token bucket por (IP, límite)**; los cubos de auth (10/min) y
    el general (300/min) son independientes. Se aplica al grupo `/api` **desde** la línea 383.
 
@@ -317,7 +317,7 @@ exige texto no vacío, y `NOT EXISTS` una traducción previa para ese `lang_to`.
 - Filtros: blocklist de BD (`entity_blocklist`, refrescado cada 10 min) + `entity_config.json` +
   reglas de forma (`_looks_like_attr_or_path`, `GENERIC_BAD_TAGS`, …).
 - **`preshed==3.0.13` es obligatorio** (3.0.14 rompe todos los modelos con `OverflowError`).
-  `[CÓDIGO: Dockerfile.ner:8-12]` `[DOC: AGENTS.md]`
+  `[CÓDIGO: scripts/ai-setup.sh:8-12]` `[DOC: AGENTS.md]`
 
 ### 7.2 `embeddings` (Python / sentence-transformers)
 
@@ -507,8 +507,8 @@ activar clonación de terceros (ver `ROADMAP.md`).
 - **Stack**: React 18, TypeScript, Vite 5, Tailwind 3, `@tanstack/react-query` v5, `axios`,
   `react-router-dom` v6, `lucide-react`, `date-fns`. **Sin** Redux/Zustand.
 - **Base URL**: `import.meta.env.VITE_API_URL || '/api'`. Vite lo *incrusta en build*; el
-  `VITE_API_URL: /api` de compose **no tiene efecto** (no hay `ARG`/`ENV` en el Dockerfile). El valor
-  efectivo es el fallback `'/api'`, que es correcto. `[CÓDIGO: frontend/Dockerfile, api.ts:3]`
+  `VITE_API_URL: /api` de compose **no tiene efecto** (no hay `ARG`/`ENV` en el build script). El valor
+  efectivo es el fallback `'/api'`, que es correcto. `[CÓDIGO: frontend/package.json, api.ts:3]`
 - **Auth**: token JWT en `localStorage['token']` + `localStorage['user']`; interceptor que añade
   `Authorization: Bearer`; interceptor de 401 que limpia la sesión y redirige a `/login?expired=1`.
 - **Rutas activas**: 15 de 21 páginas. Muertas: `Home`, `LoginPage`, `OnboardingPage`,
@@ -524,7 +524,7 @@ activar clonación de terceros (ver `ROADMAP.md`).
 | Mecanismo | Estado |
 |---|---|
 | Logs de aplicación | `zerolog` (backend) y `logging` (Python). **Consola**, sin ficheros |
-| Logs de contenedor | Ancla `x-logging`: `json-file`, `max-size: 20m`, `max-file: 3` en los 24 servicios |
+| Logs de servicio | Ancla `x-logging`: `json-file`, `max-size: 20m`, `max-file: 3` en los 24 servicios |
 | Métricas Prometheus | **No existe endpoint `/metrics`** en la aplicación |
 | `prometheus.yml` | Sólo se auto-scrapea y a `cadvisor`. El target `rss2_web` está comentado |
 | Dashboards Grafana | `monitoring/grafana/dashboards/json/` está **vacío** |

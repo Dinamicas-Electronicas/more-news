@@ -16,7 +16,7 @@ DB_PASS=${POSTGRES_PASSWORD}` (+ `RSS_MAX_WORKERS`, `RSS_POKE_INTERVAL_MIN`).
 
 Paquete `textclean` **duplicado a propósito** (`backend/internal/textclean` y
 `rss-ingestor-go/textclean`; `make parity` verifica que no derivan): ingestor
-y backend se construyen con contextos Docker separados (`./rss-ingestor-go`,
+y backend se construyen con contextos nativo separados (`./rss-ingestor-go`,
 `./backend`), así que no pueden compartir módulo. Tests + fuzz en ambos
 (`make test`).
 
@@ -76,8 +76,8 @@ Orden de despliegue: primero la imagen nueva (ingestor y scraper con
 limpias) y después el backfill. Opciones directas si no hay `make`:
 
 ```bash
-docker compose run --rm --entrypoint /sanitize backend            # dry-run
-docker compose run --rm --entrypoint /sanitize backend -apply -requeue
+rss2ctl run --rm --entrypoint /sanitize backend            # dry-run
+rss2ctl run --rm --entrypoint /sanitize backend -apply -requeue
 make sanitize-restore                                             # vuelta atrás
 ```
 

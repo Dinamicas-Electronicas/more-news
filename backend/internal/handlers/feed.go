@@ -67,7 +67,7 @@ func GetFeeds(c *gin.Context) {
 	argNum := 1
 
 	if activo != "" {
-		where += fmt.Sprintf(" AND activo = $%d", argNum)
+		where += fmt.Sprintf(" AND COALESCE(activo, true) = $%d", argNum)
 		args = append(args, activo == "true")
 		argNum++
 	}
@@ -107,7 +107,7 @@ func GetFeeds(c *gin.Context) {
 		SELECT f.id, f.nombre, f.descripcion, f.url,
 		       f.categoria_id, f.pais_id, f.idioma, f.activo, f.fallos, f.last_error, f.last_fetch,
 		       f.traducido,
-		       c.nombre AS categoria, p.nombre AS pais,
+		       c.nombre AS categoria, p.nombre AS pais, COALESCE(NULLIF(TRIM(p.iso2), ''), '') AS pais_iso2,
 		       COALESCE(fs.noticias_count, 0) as noticias_count
 		FROM feeds f
 		LEFT JOIN categorias c ON c.id = f.categoria_id
@@ -131,6 +131,7 @@ func GetFeeds(c *gin.Context) {
 		models.Feed
 		Categoria     *string `json:"categoria"`
 		Pais          *string `json:"pais"`
+		PaisIso2      string  `json:"pais_iso2"`
 		NoticiasCount int64   `json:"noticias_count"`
 	}
 
@@ -141,7 +142,7 @@ func GetFeeds(c *gin.Context) {
 			&f.ID, &f.Nombre, &f.Descripcion, &f.URL,
 			&f.CategoriaID, &f.PaisID, &f.Idioma, &f.Activo, &f.Fallos, &f.LastError, &f.LastFetched,
 			&f.Traducido,
-			&f.Categoria, &f.Pais, &f.NoticiasCount,
+			&f.Categoria, &f.Pais, &f.PaisIso2, &f.NoticiasCount,
 		)
 		if err != nil {
 			continue
@@ -458,7 +459,7 @@ func ToggleFeedActive(c *gin.Context) {
 	}
 
 	result, err := db.GetPool().Exec(c.Request.Context(), `
-		UPDATE feeds SET activo = NOT activo WHERE id = $1`, id)
+		UPDATE feeds SET activo = NOT COALESCE(activo, true) WHERE id = $1`, id)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, models.ErrorResponse{Error: "Failed to toggle feed", Message: err.Error()})
 		return
@@ -578,7 +579,7 @@ func ExportFeeds(c *gin.Context) {
 	argNum := 1
 
 	if activo != "" {
-		where += fmt.Sprintf(" AND activo = $%d", argNum)
+		where += fmt.Sprintf(" AND COALESCE(activo, true) = $%d", argNum)
 		args = append(args, activo == "true")
 		argNum++
 	}

@@ -1,8 +1,7 @@
 # Dependencias del pack de IA de la edición Linux nativa.
 #
-# Las versiones replican los Dockerfile.ner / Dockerfile.embeddings /
-# Dockerfile.scheduler / translator/Dockerfile.cpu. torch se instala aparte
-# desde https://download.pytorch.org/whl/cpu (ver scripts/ai-setup.sh).
+# Las versiones replican las del entorno de workers/tts. torch se instala
+# aparte desde https://download.pytorch.org/whl/cpu (ver scripts/ai-setup.sh).
 #
 #   sudo rss2ctl ai install
 #

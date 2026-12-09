@@ -3,10 +3,9 @@
 **Estado:** instalación y ejecución verificadas en Ubuntu 26.04 (PostgreSQL 18,
 pgvector 0.8.1). El paquete está pensado para Ubuntu 24.04 o posterior, x86_64.
 
-Esta edición no usa Docker, Redis ni nginx: PostgreSQL, la API Go con la SPA
-embebida y los workers corren como servicios systemd en el propio equipo. La
-edición de servidor (Docker + nginx + Redis) sigue existiendo para despliegues
-publicados; las dos comparten el mismo código y el mismo frontend.
+Esta edición no usa servicios externos: PostgreSQL, la API Go con la SPA
+embebida y los workers corren como servicios systemd en el propio equipo.
+Comparte el mismo código y el mismo frontend que la edición Windows.
 
 Para una explicación del producto sin tecnicismos, consulta
 [`QUE-ES-RSS2.md`](QUE-ES-RSS2.md).
@@ -262,7 +261,14 @@ sudo apt purge rss2       # además borra /etc/rss2; los datos siguen en /var/li
 Para empezar de cero (borra noticias, usuarios, modelos y configuración):
 
 ```bash
-sudo rm -rf /var/lib/rss2
+sudo rss2ctl purge        # pide confirmación escribiendo BORRAR
+sudo apt remove rss2
+```
+
+También se puede hacer a mano:
+
+```bash
+sudo rm -rf /var/lib/rss2 /etc/rss2
 sudo deluser --system rss2
 ```
 
@@ -293,19 +299,19 @@ aplica el esquema del paquete y arranca server + ingestor):
 PGVECTOR_ROOT=/tmp/pgvector ./rss/tests/smoke-test.sh
 ```
 
-Detalle del empaquetado y del overlay de Linux en
+Detalle del empaquetado de Linux en
 [`../rss/README.md`](../rss/README.md).
 
-## Diferencias con las otras ediciones
+## Diferencias con la edición Windows
 
-| | Docker | Windows | Linux |
-|---|---|---|---|
-| PostgreSQL | contenedor | portable en `Program Files` | paquete del sistema, clúster privado |
-| Caché | Redis | en memoria | en memoria |
-| SPA | nginx | embebida (`-tags webui`) | embebida (`-tags webui`) |
-| Servicios | compose | WinSW | systemd |
-| Ventana | navegador | WebView2 | WebKitGTK (o navegador) |
-| Datos | `./data` | `%ProgramData%\RSS2` | `/var/lib/rss2` |
+| | Windows | Linux |
+|---|---|---|
+| PostgreSQL | portable en `Program Files` | paquete del sistema, clúster privado |
+| Caché | en memoria | en memoria |
+| SPA | embebida (`-tags webui`) | embebida (`-tags webui`) |
+| Servicios | WinSW | systemd |
+| Ventana | WebView2 | WebKitGTK (o navegador) |
+| Datos | `%ProgramData%\RSS2` | `/var/lib/rss2` |
 
 ## Problemas frecuentes
 
@@ -333,6 +339,6 @@ Detalle del empaquetado y del overlay de Linux en
 - **Arquitectura**: `amd64`. Para ARM64 hay que compilar con
   `ARCH=arm64 ./rss/build-deb.sh` y ajustar el nombre del paquete.
 - **Un solo equipo**: la caché es en memoria, no hay `remote-worker` ni
-  réplicas; los perfiles de monitorización siguen siendo de la edición Docker.
+  réplicas; para monitorización se puede apuntar un Prometheus externo al API.
 - **Un solo release por base**: `schema.sql` se aplica solo sobre una base
   vacía. Un cambio de esquema requiere recrear la base o restaurar una copia.

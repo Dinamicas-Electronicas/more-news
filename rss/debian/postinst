@@ -104,7 +104,6 @@ REDIS_URL=
 RSS2_DATA_DIR=$RSS2_STATE
 WIKI_IMAGES_PATH=$RSS2_STATE/wiki_images
 TTS_AUDIO_PATH=$RSS2_STATE/tts_audio
-DOCKER_CONTROL_ENABLED=false
 DEFAULT_LANG=es
 TARGET_LANGS=es
 LOG_LEVEL=info
@@ -125,7 +124,6 @@ env_ensure REDIS_URL ""
 env_ensure RSS2_DATA_DIR "$RSS2_STATE"
 env_ensure WIKI_IMAGES_PATH "$RSS2_STATE/wiki_images"
 env_ensure TTS_AUDIO_PATH "$RSS2_STATE/tts_audio"
-env_ensure DOCKER_CONTROL_ENABLED false
 env_ensure DEFAULT_LANG es
 env_ensure TARGET_LANGS es
 env_ensure SQL_JOBS_ENABLED true
@@ -164,13 +162,12 @@ if rss2_have_systemd; then
         systemctl restart rss2-postgres.service
         systemctl restart $RSS2_APP_UNITS
     fi
-    # Los workers de IA solo se reinician si ya estaban activos: si falta el
-    # pack, la unidad se salta por ConditionPathExists y no hay nada que hacer.
-    for _u in $RSS2_AI_UNITS; do
-        if systemctl is-active --quiet "$_u.service"; then
-            systemctl restart "$_u.service" >/dev/null 2>&1 || true
-        fi
-    done
+    # Los workers de IA se reinician si el pack está instalado. Antes solo se
+    # reiniciaban los que ya estaban activos, pero `prerm upgrade` los para y
+    # una actualización los dejaba apagados.
+    if [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+        systemctl restart $RSS2_AI_UNITS >/dev/null 2>&1 || true
+    fi
     # Instancias extra del traductor (rss2-translator@N), si las hay.
     for _u in $(systemctl list-units --type=service --state=active --no-legend --plain \
             'rss2-translator@*' 2>/dev/null | awk '{print $1}'); do
@@ -195,5 +192,17 @@ fi
 chown rss2:rss2 "$RSS2_STATE/install-ok.txt"
 
 rss2_log "RSS2 instalado: $(cat "$RSS2_STATE/install-ok.txt" | tr '\n' ' ')"
+
+# Refresca las cachés del escritorio y de AppStream para que el menú y el
+# Centro de aplicaciones muestren el icono y la ficha recién instalados.
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database -q /usr/share/applications >/dev/null 2>&1 || true
+fi
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f -t /usr/share/icons/hicolor >/dev/null 2>&1 || true
+fi
+if command -v appstreamcli >/dev/null 2>&1; then
+    appstreamcli refresh-cache --force --source=os >/dev/null 2>&1 || true
+fi
 
 exit 0

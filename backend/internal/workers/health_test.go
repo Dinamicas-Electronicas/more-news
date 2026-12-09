@@ -14,12 +14,16 @@ func TestHealthAddrUsesInstallerPort(t *testing.T) {
 	}
 }
 
-func TestHealthAddrDefaultsToDockerLayout(t *testing.T) {
+func TestHealthAddrDefaultsToDisabled(t *testing.T) {
 	t.Setenv("WORKER_HEALTH_PORT", "")
 	t.Setenv("SERVER_HOST", "")
-	// Sin SERVER_HOST la cadena queda ":8080", como en los contenedores.
-	if got := HealthAddr(); got != ":8080" {
+	// Sin puerto definido no se abre servidor: el defecto antiguo (:8080)
+	// chocaba con el API en instalaciones nativas.
+	if got := HealthAddr(); got != "" {
 		t.Fatalf("HealthAddr = %q", got)
+	}
+	if HealthEnabled() {
+		t.Fatal("sin WORKER_HEALTH_PORT el servidor debe estar desactivado")
 	}
 }
 

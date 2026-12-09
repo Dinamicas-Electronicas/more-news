@@ -1,7 +1,7 @@
 //go:build !windows
 
 // rss2ctl solo se compila para Windows; este stub permite que `go test ./...`
-// siga funcionando en Linux/Docker.
+// siga funcionando en Linux.
 package main
 
 import (

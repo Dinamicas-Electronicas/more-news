@@ -27,11 +27,11 @@ documentación de contexto → plan de corrección.
 | Ingestor | `rss-ingestor-go/main.go` completo (659 L) + `textclean/` |
 | Workers Python | `translation_scheduler`, `langdetect_worker`, `ner_worker`, `embeddings_worker`, `ctranslator_worker`, `remote-worker/worker.py`, `workers/tts/` (9 módulos, 2.600 L) |
 | Frontend | 21 páginas, 2 clientes API, 5 hooks, 20 componentes, tests |
-| Infraestructura | `docker-compose.yml` (24 servicios), los 6 Dockerfiles, `nginx.conf`, `frontend/nginx.conf`, `Makefile`, `monitoring/` |
+| Infraestructura | `rss/systemd/` (24 servicios), los 6 build scripts, `API.conf`, `frontend/API.conf`, `Makefile`, `monitoring/` |
 | Base de datos | Las 50 tablas, 212 índices, 61 FK, los 66 ficheros de `init-db/`, `migrations/` |
 | TTS | El motor de extremo a extremo: Go → HTTP → Python → WAV |
 | **Base de datos en producción** | ~25 consultas de sólo lectura (volúmenes, índices, planes, `pg_stat_user_tables`, `pg_stat_activity`) |
-| **Logs en producción** | `docker compose logs` del ingestor, el traductor y el TTS; el log de nginx |
+| **Logs en producción** | `journalctl` del ingestor, el traductor y el TTS; el log de API |
 
 ---
 
@@ -52,7 +52,7 @@ documentación de contexto → plan de corrección.
 | `ROADMAP.md` | Qué existe, qué falta, dependencias entre tareas |
 | `SESSION_HANDOFF.md` | Este documento |
 
-**No se ha tocado:** ningún `.go`, `.py`, `.ts`, `.tsx`, `.sql`, `.yml`, `.conf`, `Dockerfile`,
+**No se ha tocado:** ningún `.go`, `.py`, `.ts`, `.tsx`, `.sql`, `.yml`, `.conf`, `build script`,
 `Makefile` ni `AGENTS.md`. No se ha ejecutado ninguna migración ni ninguna escritura en la base de
 datos.
 
@@ -95,7 +95,7 @@ datos.
 | # | Hallazgo | Evidencia |
 |---|---|---|
 | 1 | **La traducción es el cuello de botella, no la ingesta.** 427.200 `pending` vs 26.524 `done` (5,8 %); se drena ~31/min frente a 121–441/min de ingesta → el backlog crece 4–14× | `[DB] translation_stats`, `noticias.created_at` |
-| 2 | **El TTS tarda 18,6× el tiempo real.** 327,1 s de cómputo para 17,6 s de audio; un boletín de 138 s costó ~33 min de reloj | `[LOG] docker compose logs tts` |
+| 2 | **El TTS tarda 18,6× el tiempo real.** 327,1 s de cómputo para 17,6 s de audio; un boletín de 138 s costó ~33 min de reloj | `[LOG] journalctl tts` |
 | 3 | `feeds` acumuló **81.173 millones** de tuplas leídas por seq scan (4,6 M scans). No está activo ahora (delta 0 en 20 s) | `[DB] pg_stat_user_tables` |
 | 4 | **`make test` está en rojo** con el stack levantado (y verde si el stack está apagado: los tests sólo hacen `skip` si la API no responde) | `go test -count=1 ./...` |
 | 5 | Las estimaciones del propietario **no coinciden** con la realidad: 28.250 feeds activos ✅, pero 814.290 noticias (no 3 M) y 26.524 traducidas (no 800 K) | `[DB]` |
@@ -106,12 +106,12 @@ datos.
 | 10 | El rol **admin** depende sólo del claim del JWT (24 h) → un admin degradado conserva privilegios | `[CÓDIGO] middleware/auth.go:48-66` |
 | 11 | El servicio TTS reporta `"redis": false` → la cola Redis no está conectada; todo se recupera de Postgres | `[DB] /health` |
 | 12 | Prometheus no scrapea nada de la aplicación (no hay `/metrics`) y **no hay ningún dashboard** de Grafana | `[CÓDIGO]` |
-| 13 | El ingestor **no limita el tamaño de la respuesta HTTP** (límite del contenedor: 512 MB) | `[CÓDIGO] rss-ingestor-go/main.go:407` |
+| 13 | El ingestor **no limita el tamaño de la respuesta HTTP** (límite del servicio: 512 MB) | `[CÓDIGO] rss-ingestor-go/main.go:407` |
 | 14 | `workers/embeddings_worker.py:77` contradice la migración 60 (`traduccion_id INT NOT NULL` vs nullable) | `[CÓDIGO]` |
 
 ### 5.2 Estado del sistema al terminar la sesión
 
-- **20 contenedores** compose en marcha (perfil por defecto) + 5 réplicas `rss2-backend-run-*` no
+- **20 servicios** compose en marcha (perfil por defecto) + 5 réplicas `rss2-backend-run-*` no
   gestionadas por compose. Los 4 del perfil `monitoring`/`gpu` están apagados.
 - Base de datos: 3.592 MB, PostgreSQL 16.15, 814.290 noticias, 453.724 traducciones.
 - Redis: 413.732 claves, 137 MB de 512 MB.
@@ -290,7 +290,7 @@ traducción** y el **factor de tiempo real del TTS**: son los dos números que m
 | 15 | El reparto justo (W7.5) con el % que el propietario elija | Afecta a la actualidad | Decidir el % (P-02/P-09) |
 | 16 | El coste real del reparto justo sobre la cobertura de actualidad | Estimado: −0,5 puntos con un reparto del 5 % | Medir tras W7.1b |
 | 10 | El comportamiento del `translator` con `MAX_SEQ_PER_CALL` > 8 | Sólo hay mediciones en el código | Medición controlada de memoria |
-| 11 | El estado de `docker-compose.local.yml` | Referencia la red `monitoring`, que **no existe** en el compose base | `docker compose -f docker-compose.yml -f docker-compose.local.yml config` |
+| 11 | El estado de `rss/systemd/` | Referencia la red `monitoring`, que **no existe** en el compose base | `nativo compose -f rss/systemd/ -f rss/systemd/ config` |
 | 12 | El pipeline completo de `remote-worker` con un host real | 0 traducciones con `worker_id` | Desplegar un host de prueba |
 
 ---

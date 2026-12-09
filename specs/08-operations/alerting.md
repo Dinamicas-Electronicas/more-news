@@ -102,14 +102,14 @@ AND n.fecha < NOW() - INTERVAL '7 days';
 ## Runbooks
 
 ### Worker caído
-1. Verificar logs: `docker compose logs <worker>`
-2. Restart: `docker compose restart <worker>`
+1. Verificar logs: `journalctl <worker>`
+2. Restart: `rss2ctl restart <worker>`
 3. Si persiste, verificar recursos del host
 
 ### Cola de traducciones detenida
-1. Verificar translator workers: `docker compose ps translator`
-2. Verificar memoria: `docker stats`
-3. Restart translators si necesario: `docker compose restart translator translator-2`
+1. Verificar translator workers: `rss2ctl status translator`
+2. Verificar memoria: `nativo stats`
+3. Restart translators si necesario: `rss2ctl restart translator translator-2`
 
 ---
 

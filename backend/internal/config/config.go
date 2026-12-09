@@ -15,9 +15,9 @@ import (
 
 type Config struct {
 	ServerPort string
-	// ServerHost es la interfaz de escucha. Vacio (default) escucha en todas
-	// (Docker/nginx); la instalacion Windows lo fija a 127.0.0.1 para no
-	// exponer la API en la LAN de un portatil.
+	// ServerHost es la interfaz de escucha. Por defecto solo loopback: el API
+	// y la SPA se sirven en el propio equipo (systemd en Linux, servicios de
+	// Windows). Para exponerlo en la LAN hay que fijarlo explícitamente.
 	ServerHost         string
 	DatabaseURL        string
 	RedisURL           string
@@ -30,8 +30,6 @@ type Config struct {
 	DefaultLang        string
 	NewsPerPage        int
 	RateLimitPerMinute int
-	DockerComposeDir   string
-	DockerControl      bool
 	// PGBinDir apunta a la carpeta con pg_dump/psql (instalacion Windows
 	// empaqueta PostgreSQL en <app>\pgsql\bin). Vacio: se busca en PATH y
 	// junto al ejecutable.
@@ -52,9 +50,8 @@ type Config struct {
 // fichero rss2.env). La usan los `main` y los tests; el codigo que atiende
 // peticiones debe usar Get, que la cachea.
 func Load() *Config {
-	// Instalacion Windows: la configuracion viaja en rss2.env junto al .exe
-	// (los servicios no heredan el entorno del instalador). En Docker no hay
-	// fichero y todo sale de las variables del compose.
+	// Instalacion nativa: la configuracion viaja en rss2.env junto al .exe en
+	// Windows, o en /etc/rss2/rss2.env en Linux.
 	loadEnvFile()
 
 	secretKey := os.Getenv("SECRET_KEY")
@@ -67,17 +64,16 @@ func Load() *Config {
 		allowedOrigins = "http://localhost:5173,http://localhost:3000"
 	}
 
-	// Redis es opcional: REDIS_URL="" (explicito) desactiva la cache compartida
-	// y el servidor usa la de memoria. getEnv no sirve aqui porque trata la
-	// cadena vacia como "no definida".
-	redisURL := getEnv("REDIS_URL", "redis://localhost:6379")
+	// Redis es opcional: por defecto la cache es en memoria. Si se define
+	// REDIS_URL se usa Redis; REDIS_URL="" lo desactiva explícitamente.
+	redisURL := ""
 	if v, ok := os.LookupEnv("REDIS_URL"); ok {
 		redisURL = v
 	}
 
 	dataDir := getEnv("RSS2_DATA_DIR", "")
-	wikiDefault := "/app/data/wiki_images"
-	ttsDefault := "/app/data/tts_audio"
+	wikiDefault := filepath.Join("data", "wiki_images")
+	ttsDefault := filepath.Join("data", "tts_audio")
 	if dataDir != "" {
 		wikiDefault = filepath.Join(dataDir, "wiki_images")
 		ttsDefault = filepath.Join(dataDir, "tts_audio")
@@ -85,24 +81,22 @@ func Load() *Config {
 
 	return &Config{
 		ServerPort:         getEnv("SERVER_PORT", "8080"),
-		ServerHost:         getEnv("SERVER_HOST", ""),
-		DatabaseURL:        getEnv("DATABASE_URL", "postgres://rss:rss@localhost:5432/rss"),
+		ServerHost:         getEnv("SERVER_HOST", "127.0.0.1"),
+		DatabaseURL:        getEnv("DATABASE_URL", "postgres://rss:rss@127.0.0.1:5432/rss"),
 		RedisURL:           redisURL,
 		SecretKey:          secretKey,
 		JWTExpiration:      getEnvDuration("JWT_EXPIRATION", 24*time.Hour),
-		TranslationURL:     getEnv("TRANSLATION_URL", "http://libretranslate:7790"),
-		OllamaURL:          getEnv("OLLAMA_URL", "http://ollama:11434"),
-		EmbeddingsURL:      getEnv("EMBEDDINGS_URL", "http://embeddings:6000"),
-		SpacyURL:           getEnv("SPACY_URL", "http://spacy:8000"),
+		TranslationURL:     getEnv("TRANSLATION_URL", "http://127.0.0.1:7790"),
+		OllamaURL:          getEnv("OLLAMA_URL", "http://127.0.0.1:11434"),
+		EmbeddingsURL:      getEnv("EMBEDDINGS_URL", "http://127.0.0.1:6000"),
+		SpacyURL:           getEnv("SPACY_URL", "http://127.0.0.1:8000"),
 		DefaultLang:        getEnv("DEFAULT_LANG", "es"),
 		NewsPerPage:        getEnvInt("NEWS_PER_PAGE", 30),
 		RateLimitPerMinute: getEnvInt("RATE_LIMIT_PER_MINUTE", 300),
-		DockerComposeDir:   getEnv("DOCKER_COMPOSE_DIR", "/datos/rss2"),
-		DockerControl:      getEnvBool("DOCKER_CONTROL_ENABLED", true),
 		PGBinDir:           getEnv("PG_BIN_DIR", ""),
 		WikiImagesPath:     getEnv("WIKI_IMAGES_PATH", wikiDefault),
 		AllowedOrigins:     allowedOrigins,
-		TTSURL:             getEnv("TTS_URL", "http://tts:7000"),
+		TTSURL:             getEnv("TTS_URL", "http://127.0.0.1:7000"),
 		TTSAPIKey:          getEnv("TTS_API_KEY", ""),
 		TTSEngine:          getEnv("TTS_ENGINE", "chatterbox"),
 		TTSAudioPath:       getEnv("TTS_AUDIO_PATH", ttsDefault),

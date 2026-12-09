@@ -46,7 +46,7 @@ EMB_MODEL = os.environ.get(
 )
 
 EMB_BATCH = int(os.environ.get("EMB_BATCH", "128"))
-SLEEP_IDLE = float(os.environ.get("EMB_SLEEP_IDLE", "5.0"))
+SLEEP_IDLE = float(os.environ.get("EMB_SLEEP_IDLE", "2.0"))
 
 # ej: "es,en,fr"
 EMB_LANGS = [
@@ -58,7 +58,7 @@ EMB_LANGS = [
 DEVICE_ENV = os.environ.get("DEVICE", "auto").lower()
 EMB_LIMIT = int(os.environ.get("EMB_LIMIT", "1000"))
 
-# Interfaz del servicio HTTP interno. En Docker escucha en todas (solo es
+# Interfaz del servicio HTTP interno. Por defecto escucha en loopback (solo es
 # alcanzable en la red del compose); en la instalacion Windows se fija a
 # 127.0.0.1 para no publicar el puerto en la LAN del usuario.
 EMB_HOST = os.environ.get("EMB_HOST", "0.0.0.0")
@@ -116,6 +116,17 @@ def ensure_schema(conn):
             CREATE INDEX IF NOT EXISTS idx_tr_emb_noticia_lookup
                 ON traduccion_embeddings(noticia_id, model)
                 WHERE noticia_id IS NOT NULL AND traduccion_id IS NULL;
+        """)
+        # Aceleran las dos consultas de pendientes del worker.
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_traducciones_done_lang_id
+                ON traducciones(lang_to, id)
+                WHERE status = 'done';
+        """)
+        cur.execute("""
+            CREATE INDEX IF NOT EXISTS idx_noticias_lang_created
+                ON noticias(lang, created_at)
+                WHERE lang IS NOT NULL AND lang <> '';
         """)
 
     conn.commit()
@@ -240,48 +251,39 @@ def upsert_embeddings(conn, rows, embs: np.ndarray, model_name: str):
 
     dim = int(embs.shape[1])
 
-    data = [
-        (
+    data = []
+    for i, r in enumerate(rows):
+        embedding_list = embs[i].astype(float).tolist()
+        # pgvector acepta el formato '[v1,v2,...]' y se castea en el INSERT.
+        vector_str = '[' + ','.join(str(v) for v in embedding_list) + ']'
+        data.append((
             int(r["traduccion_id"]),
             model_name,
             dim,
-            embs[i].astype(float).tolist(),
-        )
-        for i, r in enumerate(rows)
-    ]
+            embedding_list,
+            vector_str,
+        ))
 
     with conn.cursor() as cur:
+        # Un solo INSERT ... ON CONFLICT escribe embedding y embedding_vector:
+        # antes se hacía un UPDATE extra por fila (N round-trips a Postgres).
         execute_values(
             cur,
             """
-            INSERT INTO traduccion_embeddings 
-                (traduccion_id, model, dim, embedding)
+            INSERT INTO traduccion_embeddings
+                (traduccion_id, model, dim, embedding, embedding_vector)
             VALUES %s
             ON CONFLICT (traduccion_id, model)
             DO UPDATE SET
-                embedding  = EXCLUDED.embedding,
-                dim        = EXCLUDED.dim,
-                created_at = NOW();
+                embedding        = EXCLUDED.embedding,
+                embedding_vector = EXCLUDED.embedding_vector,
+                dim              = EXCLUDED.dim,
+                created_at       = NOW();
             """,
             data,
+            template="(%s, %s, %s, %s, %s::vector)",
         )
 
-    conn.commit()
-
-    # Also update the vector column for pgvector search
-    # pgvector accepts arrays in format '[val1, val2, ...]'
-    for i, r in enumerate(rows):
-        embedding_list = embs[i].astype(float).tolist()
-        # Format as pgvector string '[val1,val2,...]'
-        vector_str = '[' + ','.join(str(v) for v in embedding_list) + ']'
-        
-        with conn.cursor() as cur:
-            cur.execute("""
-                UPDATE traduccion_embeddings 
-                SET embedding_vector = %s::vector
-                WHERE traduccion_id = %s AND model = %s
-            """, (vector_str, int(r["traduccion_id"]), model_name))
-        
     conn.commit()
     log.info(f"Upserted {len(rows)} embeddings to pgvector column")
 
@@ -296,43 +298,36 @@ def upsert_embeddings_original(conn, rows, embs: np.ndarray, model_name: str):
 
     dim = int(embs.shape[1])
 
-    data = [
-        (
+    data = []
+    for i, r in enumerate(rows):
+        embedding_list = embs[i].astype(float).tolist()
+        vector_str = '[' + ','.join(str(v) for v in embedding_list) + ']'
+        data.append((
             None,  # traduccion_id: NULL, es el embedding del texto original
             r["noticia_id"],
             model_name,
             dim,
-            embs[i].astype(float).tolist(),
-        )
-        for i, r in enumerate(rows)
-    ]
+            embedding_list,
+            vector_str,
+        ))
 
     with conn.cursor() as cur:
         execute_values(
             cur,
             """
             INSERT INTO traduccion_embeddings
-                (traduccion_id, noticia_id, model, dim, embedding)
+                (traduccion_id, noticia_id, model, dim, embedding, embedding_vector)
             VALUES %s
             ON CONFLICT (noticia_id, model) WHERE noticia_id IS NOT NULL
             DO UPDATE SET
-                embedding  = EXCLUDED.embedding,
-                dim        = EXCLUDED.dim,
-                created_at = NOW();
+                embedding        = EXCLUDED.embedding,
+                embedding_vector = EXCLUDED.embedding_vector,
+                dim              = EXCLUDED.dim,
+                created_at       = NOW();
             """,
             data,
+            template="(%s, %s, %s, %s, %s, %s::vector)",
         )
-
-    conn.commit()
-
-    for i, r in enumerate(rows):
-        vector_str = '[' + ','.join(str(v) for v in embs[i].astype(float).tolist()) + ']'
-        with conn.cursor() as cur:
-            cur.execute("""
-                UPDATE traduccion_embeddings
-                SET embedding_vector = %s::vector
-                WHERE noticia_id = %s AND model = %s AND traduccion_id IS NULL
-            """, (vector_str, r["noticia_id"], model_name))
 
     conn.commit()
     log.info(f"Upserted {len(rows)} original-text embeddings to pgvector column")
@@ -450,6 +445,11 @@ def run_worker():
 
     worker_model = load_model()
 
+    # El esquema (tablas e índices) se asegura una sola vez al arrancar; antes
+    # se ejecutaban los CREATE INDEX IF NOT EXISTS en cada ciclo de 5 s.
+    with get_conn() as conn:
+        ensure_schema(conn)
+
     # Cursor sobre created_at para las noticias de texto original: evita
     # recorrer toda la tabla en cada ciclo.
     orig_cursor: Optional[datetime] = None
@@ -457,8 +457,6 @@ def run_worker():
     while True:
         try:
             with get_conn() as conn:
-                ensure_schema(conn)
-
                 # 1) Embeddings de las traducciones terminadas.
                 rows = fetch_batch_pending(conn)
                 if rows:

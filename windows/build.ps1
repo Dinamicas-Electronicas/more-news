@@ -12,7 +12,7 @@
 # Ver windows\README.md.
 
 param(
-    [string]$Version     = "1.0.0",
+    [string]$Version     = "1.3.0",
     [string]$PgVersion   = "16.6",
     [string]$PgSha256    = "",
     [string]$WinSWVersion = "2.12.0",

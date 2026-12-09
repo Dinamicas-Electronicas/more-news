@@ -15,11 +15,11 @@ aprueba: no se publica ni se distribuye automáticamente.
 
 ## 2. Requisitos
 
-- Docker y Docker Compose (el servicio es un contenedor).
+- Python 3.11 y las dependencias del pack de IA (`rss2ctl ai install`).
 - ~6 GB libres para la imagen (torch CPU + Chatterbox) y ~3,5 GB para los
   pesos (Chatterbox ~3,2 GB + OpenVoice ~130 MB).
-- 3 CPU y 8 GB de RAM asignados al contenedor (configurable en
-  `docker-compose.yml`). Medido en CPU: el arranque con Chatterbox cargado
+- 3 CPU y 8 GB de RAM asignados al servicio (configurable en
+  el servicio systemd). Medido en CPU: el arranque con Chatterbox cargado
   pica **~5,0 GiB**; el margen extra es para el KV cache de un guion largo.
 - Sin GPU: la configuración inicial es CPU (`TTS_DEVICE=cpu`).
 
@@ -29,22 +29,22 @@ aprueba: no se publica ni se distribuye automáticamente.
 
 ### 3.1 Esquema de la base de datos
 
-Bases nuevas: `init-db/57-add-tts.sql` se aplica solo al inicializar el
-volumen de Postgres.
+Bases nuevas: el DDL de `tts_*` va incluido en `database/schema.sql` y se
+aplica al inicializar la base.
 
 Bases ya existentes:
 
 ```bash
-docker compose exec -T db psql -U rss -d rss < migrations/add_tts.sql
+sudo rss2ctl db apply
 ```
 
-El servicio también asegura el esquema al arrancar, pero conviene aplicar la
-migración para que el backend tenga las tablas desde el principio.
+El servicio también asegura el esquema al arrancar, pero conviene aplicarlo
+para que el backend tenga las tablas desde el principio.
 
-### 3.2 Imagen
+### 3.2 Servicio
 
 ```bash
-docker compose build tts
+sudo rss2ctl ai install
 ```
 
 ### 3.3 Pesos del modelo (no se descargan al arrancar)
@@ -86,8 +86,8 @@ Comprobación:
 ### 3.4 Arranque
 
 ```bash
-docker compose --profile tts up -d --build tts
-docker compose logs -f tts
+sudo systemctl restart rss2-tts
+journalctl -u rss2-tts -f
 ```
 
 El servicio **no publica puertos**: solo es alcanzable desde la red interna
@@ -97,7 +97,7 @@ El servicio **no publica puertos**: solo es alcanzable desde la red interna
 
 ## 4. Configuración
 
-### 4.1 Servicio TTS (contenedor `tts`)
+### 4.1 Servicio TTS (`rss2-tts`)
 
 | Variable | Default | Descripción |
 |---|---|---|
@@ -131,7 +131,7 @@ El servicio **no publica puertos**: solo es alcanzable desde la red interna
 | `TTS_BUILTIN_VOICES_MANIFEST` | `/app/models/openvoice/voices/manifest.json` | Manifiesto de voces preinstaladas. |
 | `TTS_NORMALIZE_SCRIPT` | `1` | Normalizar cifras/fechas antes de locutar. |
 
-### 4.2 Backend Go (contenedor `backend`)
+### 4.2 Backend Go (`rss2-server`)
 
 | Variable | Default | Descripción |
 |---|---|---|
@@ -322,7 +322,7 @@ el número de medios y la importancia: `breaking`, `major`, `normal`, `minor`)
 y los temas en tendencia.
 
 > Requiere el worker `event-clustering` activo para tener historias:
-> `docker compose up -d event-clustering`.
+> `sudo systemctl start rss2-event-clustering`.
 
 ### 5 bis.3 Crear el noticiario
 
@@ -463,7 +463,7 @@ explica por qué.
 ```bash
 # En .env
 TTS_ALLOW_VOICE_UPLOAD=1
-docker compose --profile tts up -d tts
+sudo systemctl start rss2-tts
 ```
 
 ### 6.3 Registrar la muestra (administrador)
@@ -573,17 +573,17 @@ manifiesto de offsets).
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| `/api/tts/status` devuelve 503 | El servicio TTS no está levantado o no responde. | `docker compose logs tts` |
+| `/api/tts/status` devuelve 503 | El servicio TTS no está levantado o no responde. | `journalctl -u rss2-tts -f` |
 | La tarea falla con `engine_not_prepared` | Faltan los pesos de Chatterbox o los checkpoints de OpenVoice. | `make tts-models` |
-| La tarea falla con `engine_missing` | La imagen no tiene Chatterbox/MeloTTS/OpenVoice. | `docker compose build tts` |
+| La tarea falla con `engine_missing` | El pack de IA no tiene Chatterbox/MeloTTS/OpenVoice. | `sudo rss2ctl ai install` |
 | La tarea falla con `voice_embedding_unsupported` | La voz es un embedding `.pth` de OpenVoice y se pidió el motor Chatterbox. | Elegir otra voz o `"engine": "openvoice"`. |
 | La tarea falla con `language_unsupported` | La voz declara un idioma que Chatterbox no soporta (23 códigos). | Revisar `language` de la voz o usar MeloTTS/OpenVoice. |
 | La tarea falla con `script_not_approved` | El guion no está aprobado. | `POST /api/tts/scripts/:id/status?status=approved` |
 | La tarea falla con `engine_config_invalid` | `TTS_CHATTERBOX_T3_MODEL` no es `v2`, `v3` ni un `.safetensors` válido. | Corregir la variable y reiniciar. |
 | El servicio avisa "Redis no disponible" | Redis no responde; **no es un error**: la cola sigue con Postgres. | Revisar `REDIS_URL` si quieres notificaciones inmediatas. |
 | El audio tarda minutos | En CPU el modelo va mucho más lento que tiempo real. | Normal y esperado; usar la cola, peticiones síncronas no. |
-| El contenedor se reinicia solo al arrancar | Se supera el límite de RAM (Chatterbox ~2 GB cargado). | Subir `memory` del servicio `tts` en `docker-compose.yml`. |
-| `no such table tts_jobs` | Falta la migración. | `docker compose exec -T db psql -U rss -d rss < migrations/add_tts.sql` |
+| El servicio se reinicia solo al arrancar | Se supera el límite de RAM (Chatterbox ~2 GB cargado). | Revisar `MemoryMax` de `rss2-tts.service`. |
+| `no such table tts_jobs` | Falta el esquema. | `psql "$DATABASE_URL" -f workers/tts/schema.py  # o rss2ctl db apply` |
 
 ---
 

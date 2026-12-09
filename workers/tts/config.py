@@ -4,7 +4,7 @@
 
 """Configuracion del servicio de TTS.
 
-Todo se lee del entorno (docker compose / .env). No hay rutas absolutas de
+Todo se lee del entorno (rss2.env / variables de proceso). No hay rutas absolutas de
 desarrollo ni credenciales en el repositorio: los pesos del modelo y las
 muestras de voz propias viven en volumenes montados.
 """
@@ -56,7 +56,7 @@ def _env_list(key: str, default: str = "") -> List[str]:
 class TTSConfig:
     """Configuracion efectiva del servicio.
 
-    Los valores por defecto apuntan a rutas *dentro del contenedor*; el host las
+    Los valores por defecto apuntan a rutas relativas; el servicio nativo las
     sobreescribe con el compose. Ninguna ruta de desarrollo queda incrustada.
     """
 
@@ -78,7 +78,7 @@ class TTSConfig:
     port: int = 7000
     api_key: str = ""
     # Clave que exige el backend Go. Si se deja vacia el servicio acepta
-    # peticiones sin cabecera: solo es aceptable en la red interna de Docker.
+    # peticiones sin cabecera: solo es aceptable en loopback.
     require_api_key: bool = True
 
     # --- Motor -------------------------------------------------------------
@@ -88,16 +88,16 @@ class TTSConfig:
     melo_language: str = "ES"
     melo_speaker_id: str = "0"
     # Directorio que contiene checkpoints_v2/ para el motor OpenVoice.
-    openvoice_model_dir: str = "/app/models/openvoice"
+    openvoice_model_dir: str = "models/openvoice"
     # Embedding de la voz base que genera el audio (origen de la conversion).
     openvoice_source_embedding: str = ""
     # Manifiesto con las voces de las que hay embedding precalculado.
-    openvoice_base_speakers_manifest: str = "/app/models/openvoice/base_speakers/manifest.json"
+    openvoice_base_speakers_manifest: str = "models/openvoice/base_speakers/manifest.json"
 
     # --- Chatterbox --------------------------------------------------------
     # Directorio con los pesos planos que lee ChatterboxMultilingualTTS.from_local
     # (ve.pt, s3gen.pt, t3_*.safetensors, conds.pt, grapheme_*.json).
-    chatterbox_model_dir: str = "/app/models/chatterbox"
+    chatterbox_model_dir: str = "models/chatterbox"
     # Peso del transformador multilingue: "v3" (recomendado), "v2" o el nombre
     # completo de un fichero .safetensors dentro del directorio de pesos.
     chatterbox_t3_model: str = "v3"
@@ -115,15 +115,15 @@ class TTSConfig:
     torch_threads: int = 2
 
     # --- Almacenamiento -----------------------------------------------------
-    audio_dir: str = "/app/data/tts_audio"
-    voices_dir: str = "/app/data/tts_voices"
-    tmp_dir: str = "/app/data/tts_tmp"
+    audio_dir: str = "data/tts_audio"
+    voices_dir: str = "data/tts_voices"
+    tmp_dir: str = "data/tts_tmp"
 
     # --- Voces -------------------------------------------------------------
     builtin_voices: List[str] = field(default_factory=lambda: ["es-base"])
     # Manifiesto con las voces clonadas preinstaladas (generado por
     # scripts/prepare_tts_models.sh). Si no existe, solo hay la voz base.
-    builtin_voices_manifest: str = "/app/models/openvoice/voices/manifest.json"
+    builtin_voices_manifest: str = "models/openvoice/voices/manifest.json"
     allow_voice_upload: bool = False
 
     # --- Trabajo -----------------------------------------------------------
@@ -176,12 +176,12 @@ class TTSConfig:
             default_engine=_env_str("TTS_ENGINE", "chatterbox"),
             melo_language=_env_str("TTS_MELO_LANGUAGE", "ES"),
             melo_speaker_id=_env_str("TTS_MELO_SPEAKER_ID", "0"),
-            openvoice_model_dir=_env_str("TTS_OPENVOICE_MODEL_DIR", "/app/models/openvoice"),
+            openvoice_model_dir=_env_str("TTS_OPENVOICE_MODEL_DIR", "models/openvoice"),
             openvoice_source_embedding=_env_str("TTS_OPENVOICE_SOURCE_EMBEDDING", ""),
             openvoice_base_speakers_manifest=_env_str(
-                "TTS_OPENVOICE_BASE_SPEAKERS", "/app/models/openvoice/base_speakers/manifest.json"
+                "TTS_OPENVOICE_BASE_SPEAKERS", "models/openvoice/base_speakers/manifest.json"
             ),
-            chatterbox_model_dir=_env_str("TTS_CHATTERBOX_MODEL_DIR", "/app/models/chatterbox"),
+            chatterbox_model_dir=_env_str("TTS_CHATTERBOX_MODEL_DIR", "models/chatterbox"),
             chatterbox_t3_model=_env_str("TTS_CHATTERBOX_T3_MODEL", "v3"),
             chatterbox_language=_env_str("TTS_CHATTERBOX_LANGUAGE", "es"),
             chatterbox_exaggeration=_env_float("TTS_CHATTERBOX_EXAGGERATION", 0.5),
@@ -189,12 +189,12 @@ class TTSConfig:
             chatterbox_temperature=_env_float("TTS_CHATTERBOX_TEMPERATURE", 0.8),
             chatterbox_repetition_penalty=_env_float("TTS_CHATTERBOX_REPETITION_PENALTY", 1.2),
             torch_threads=_env_int("TTS_TORCH_THREADS", 2),
-            audio_dir=_env_str("TTS_AUDIO_DIR", "/app/data/tts_audio"),
-            voices_dir=_env_str("TTS_VOICES_DIR", "/app/data/tts_voices"),
-            tmp_dir=_env_str("TTS_TMP_DIR", "/app/data/tts_tmp"),
+            audio_dir=_env_str("TTS_AUDIO_DIR", "data/tts_audio"),
+            voices_dir=_env_str("TTS_VOICES_DIR", "data/tts_voices"),
+            tmp_dir=_env_str("TTS_TMP_DIR", "data/tts_tmp"),
             builtin_voices=_env_list("TTS_BUILTIN_VOICES", "es-base"),
             builtin_voices_manifest=_env_str(
-                "TTS_BUILTIN_VOICES_MANIFEST", "/app/models/openvoice/voices/manifest.json"
+                "TTS_BUILTIN_VOICES_MANIFEST", "models/openvoice/voices/manifest.json"
             ),
             allow_voice_upload=_env_bool("TTS_ALLOW_VOICE_UPLOAD", False),
             max_script_chars=_env_int("TTS_MAX_SCRIPT_CHARS", 8000),

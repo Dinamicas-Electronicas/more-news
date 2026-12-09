@@ -10,10 +10,9 @@ Windows 11 antes de declararse listos. La checklist de aceptación está en
 [`windows/VM-TEST.md`](../windows/VM-TEST.md) y el contrato en
 [`specs/11-windows-desktop/spec.md`](../specs/11-windows-desktop/spec.md).
 
-Esta edición no usa Docker, Redis ni nginx: todo corre como servicios de
-Windows sobre PostgreSQL portable. La edición servidor (Docker + nginx +
-Redis) sigue siendo la de producción multi-instancia; las dos comparten el
-mismo código Go y el mismo frontend.
+Esta edición no usa servicios externos: todo corre como servicios de Windows
+sobre PostgreSQL portable. Comparte el mismo código Go y el mismo frontend que
+la edición Linux.
 
 ## Qué se instala
 
@@ -47,7 +46,8 @@ encendida.
 
 No se abre ningún puerto en la LAN ni se crean reglas de firewall. El API
 escucha en loopback porque `rss2.env` fija `SERVER_HOST=127.0.0.1`; con la
-variable vacía (Docker) escucha en todas las interfaces.
+variable vacía escucha en todas las interfaces (solo recomendable detrás de un
+proxy).
 
 ## Construcción
 
@@ -257,9 +257,9 @@ No hay migraciones incrementales, `app.schema_migrations` ni `migrate.ps1`.
 diagnóstico. Cada release se instala de cero: si la base no tiene `app.schema`,
 el instalador se detiene y pide desinstalar y borrar `C:\ProgramData\RSS2`.
 
-La edición Docker monta los mismos dos archivos en
-`/docker-entrypoint-initdb.d/` (`01-schema.sql`, `02-seed.sql`). Para
-desarrollo, se recrea el volumen de PostgreSQL; no se aplican parches sueltos.
+En Linux, `rss2ctl db apply` aplica los mismos dos archivos
+(`database/schema.sql` y `database/seed/core.sql`). Para desarrollo se recrea
+la base; no se aplican parches sueltos.
 
 **No se copia `PGDATA` de Linux.** Una base importada se restaura con
 `pg_dump`/`pg_restore` o con la copia lógica que ofrece la propia aplicación.

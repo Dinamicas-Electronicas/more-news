@@ -146,25 +146,6 @@ build_frontend() {
 }
 
 # --- Fuentes y parches de la edición Linux ---------------------------------
-patch_system_hw() {
-    # Engancha los datos de RAM/disco de Linux en getHardware() sin mantener
-    # una copia completa de system.go. Se verifica que el punto de anclaje
-    # exista una sola vez: si upstream cambia, el build falla en vez de
-    # producir un panel con ceros.
-    python3 - "$BUILD_DIR/src/backend/internal/handlers/system.go" <<'PY'
-import io
-import sys
-
-path = sys.argv[1]
-src = io.open(path, encoding="utf-8").read()
-old = "\th := systemHardware{CPUCores: runtime.NumCPU()}\n"
-new = old + "\tfillHostHardware(&h)\n"
-if src.count(old) != 1:
-    raise SystemExit("system.go: punto de anclaje de fillHostHardware no encontrado (o repetido)")
-io.open(path, "w", encoding="utf-8").write(src.replace(old, new))
-PY
-}
-
 stage_sources() {
     log "copiando backend/ y rss-ingestor-go/ a $BUILD_DIR/src"
     rm -rf "$BUILD_DIR/src"
@@ -176,10 +157,6 @@ stage_sources() {
     log "incrustando la SPA en backend/internal/webui/dist"
     mkdir -p "$BUILD_DIR/src/backend/internal/webui/dist"
     cp -a "$BUILD_DIR/frontend/dist/." "$BUILD_DIR/src/backend/internal/webui/dist/"
-
-    log "aplicando el overlay de la edición Linux"
-    cp -a "$EDITION_DIR/overlay/." "$BUILD_DIR/src/"
-    patch_system_hw
 }
 
 build_go() {
@@ -317,7 +294,7 @@ assemble() {
 
     # Escritorio.
     install -m 0755 "$EDITION_DIR/desktop/rss2-desktop" "$STAGE/usr/bin/rss2-desktop"
-    install -m 0644 "$EDITION_DIR/desktop/rss2.desktop" "$STAGE/usr/share/applications/rss2.desktop"
+    install -m 0644 "$EDITION_DIR/desktop/rss2.desktop" "$STAGE/usr/share/applications/com.dinamicas.rss2.desktop"
 
     # systemd + polkit.
     install -m 0644 "$EDITION_DIR"/systemd/*.service "$STAGE/usr/lib/systemd/system/"

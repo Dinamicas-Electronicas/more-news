@@ -7,17 +7,20 @@ import { Link } from 'react-router-dom'
 import { apiService, api, Alerta, News } from '../services/api'
 import { CheckCheck, ChevronDown, ChevronUp, FileText, XCircle, Heart, FolderPlus } from 'lucide-react'
 import { WikiTooltip } from '../components/ui/WikiTooltip'
+import { SourceBadge } from '../components/ui/SourceBadge'
 import { CreateListModal } from '../components/CreateListModal'
 import { useApiFavorites, useApiLists } from '../hooks/useApiFavorites'
+import { useI18n } from '../i18n/I18nContext'
 
 const TIPO_LABEL: Record<string, string> = {
-  persona: 'Person',
-  lugar: 'Place',
-  organizacion: 'Organization',
-  tema: 'Topic',
+  persona: 'Persona',
+  lugar: 'Lugar',
+  organizacion: 'Organización',
+  tema: 'Tema',
 }
 
 export function Alertas() {
+  const { t, formatNumber, formatDate } = useI18n()
   const [alertas, setAlertas] = useState<Alerta[]>([])
   const [loading, setLoading] = useState(true)
   const [nuevas, setNuevas] = useState(0)
@@ -123,12 +126,12 @@ export function Alertas() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50">Alert Center</h1>
-          <p className="text-sm text-gray-400 mt-1">Activity spike detection and monitoring</p>
+          <h1 className="text-2xl font-bold text-rss-text-primary">{t('Centro de alertas')}</h1>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Detección y monitorización de picos de actividad')}</p>
         </div>
         <div className="flex items-center gap-2">
           <span className="px-3 py-1 rounded-full bg-rss-red/20 text-rss-red text-sm font-mono">
-            {nuevas} new
+            {t('{{count}} nuevas', { count: formatNumber(nuevas) })}
           </span>
         </div>
       </div>
@@ -139,40 +142,39 @@ export function Alertas() {
             value={tipoFiltro}
             onChange={(e) => setTipoFiltro(e.target.value)}
             className="input w-auto text-sm"
-            aria-label="Filter by type"
+            aria-label={t('Filtrar por tipo')}
           >
-            <option value="">All types</option>
-            <option value="persona">People</option>
-            <option value="organizacion">Organizations</option>
-            <option value="lugar">Places</option>
-            <option value="tema">Topics</option>
+            <option value="">{t('Todos los tipos')}</option>
+            <option value="persona">{t('Personas')}</option>
+            <option value="organizacion">{t('Organizaciones')}</option>
+            <option value="lugar">{t('Lugares')}</option>
+            <option value="tema">{t('Temas')}</option>
           </select>
           <select
             value={estadoFiltro}
             onChange={(e) => setEstadoFiltro(e.target.value)}
             className="input w-auto text-sm"
-            aria-label="Filter by status"
+            aria-label={t('Filtrar por estado')}
           >
-            <option value="">Active alerts</option>
-            <option value="nueva">New</option>
-            <option value="leida">Read</option>
-            <option value="descartada">Dismissed</option>
+            <option value="">{t('Alertas activas')}</option>
+            <option value="nueva">{t('Nuevas')}</option>
+            <option value="leida">{t('Leídas')}</option>
+            <option value="descartada">{t('Descartadas')}</option>
           </select>
           <button onClick={markAll} className="btn-secondary flex items-center gap-2" disabled={nuevas === 0}>
             <CheckCheck className="h-4 w-4" />
-            Mark all read
+            {t('Marcar todas como leídas')}
           </button>
         </div>
       </div>
 
-      <p className="text-xs text-gray-400 -mt-2">
-        Alerts when a concept appears ≥5 times in an hour and multiplies ×5 its previous average
-        (topics require more; reviewed hourly).
+      <p className="text-xs text-rss-text-secondary -mt-2">
+        {t('Avisa cuando un concepto aparece 5 veces o más en una hora y multiplica por 5 su media anterior (los temas exigen más; se revisa cada hora).')}
         {nuevas > 0 && (
-          <span className="ml-2 text-rss-red font-semibold">{nuevas} unread.</span>
+          <span className="ml-2 text-rss-red font-semibold">{t('{{count}} sin leer.', { count: formatNumber(nuevas) })}</span>
         )}
         {total > 0 && (
-          <span className="ml-2">{total} total.</span>
+          <span className="ml-2">{t('{{count}} en total.', { count: formatNumber(total) })}</span>
         )}
       </p>
 
@@ -181,22 +183,22 @@ export function Alertas() {
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-50" />
         </div>
       ) : alertas.length === 0 ? (
-        <div className="panel text-center py-16 text-gray-400">
-          No alerts yet. The system reviews activity spikes every hour.
+        <div className="panel text-center py-16 text-rss-text-secondary">
+          {t('Aún no hay alertas. El sistema revisa los picos de actividad cada hora.')}
         </div>
       ) : (
         <div className="panel overflow-x-auto">
           <table className="w-full">
             <thead className="border-b border-gray-700">
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Concept</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Type</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Period</th>
-                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-gray-400">News</th>
-                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-gray-400">Baseline</th>
-                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-gray-400">Ratio</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Status</th>
-                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-gray-400">Actions</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Concepto')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Tipo')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Periodo')}</th>
+                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-rss-text-secondary">{t('Noticias')}</th>
+                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-rss-text-secondary">{t('Línea base')}</th>
+                <th className="px-4 py-3 text-right text-xs font-mono uppercase text-rss-text-secondary">{t('Ratio')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Estado')}</th>
+                <th className="px-4 py-3 text-left text-xs font-mono uppercase text-rss-text-secondary">{t('Acciones')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
@@ -219,10 +221,10 @@ export function Alertas() {
                           imagePath={a.image_path || undefined}
                           wikiUrl={a.wiki_url || undefined}
                         >
-                          <span className="font-medium text-gray-50">{a.valor}</span>
+                          <span className="font-medium text-rss-text-primary">{a.valor}</span>
                         </WikiTooltip>
                         {a.wiki_summary && (
-                          <p className="text-xs text-gray-500 mt-0.5 line-clamp-2 max-w-xs">
+                          <p className="text-xs text-rss-text-secondary mt-0.5 line-clamp-2 max-w-xs">
                             {a.wiki_summary}
                           </p>
                         )}
@@ -231,12 +233,12 @@ export function Alertas() {
                   </td>
                   <td className="px-4 py-3">
                     <span className="text-xs px-2 py-1 rounded bg-gray-800 text-gray-300">
-                      {TIPO_LABEL[a.tipo] || a.tipo}
+                      {t(TIPO_LABEL[a.tipo] || TIPO_LABEL.tema)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-sm text-gray-400 font-mono">{a.periodo}</td>
-                  <td className="px-4 py-3 text-right text-sm text-gray-50">{a.hits}</td>
-                  <td className="px-4 py-3 text-right text-sm text-gray-400">{a.baseline.toFixed(1)}</td>
+                  <td className="px-4 py-3 text-sm text-rss-text-secondary font-mono">{a.periodo}</td>
+                  <td className="px-4 py-3 text-right text-sm text-rss-text-primary">{formatNumber(a.hits)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-rss-text-secondary">{a.baseline.toFixed(1)}</td>
                   <td className="px-4 py-3 text-right">
                     <span className={`text-sm font-semibold ${a.ratio >= 10 ? 'text-rss-red' : 'text-amber-400'}`}>
                       ×{a.ratio.toFixed(1)}
@@ -250,28 +252,28 @@ export function Alertas() {
                           ? 'bg-amber-900/20 text-amber-400'
                           : 'bg-gray-800 text-gray-400'
                     }`}>
-                      {a.status === 'nueva' ? 'New' : a.status === 'descartada' ? 'Dismissed' : 'Read'}
+                      {a.status === 'nueva' ? t('Nuevas') : a.status === 'descartada' ? t('Descartadas') : t('Leídas')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <button onClick={() => openNews(a)} className="btn-ghost text-xs py-1 px-2 flex items-center gap-1">
                         <FileText className="h-3.5 w-3.5" />
-                        News
+                        {t('Noticias')}
                       </button>
                       {a.status === 'nueva' && (
                         <button onClick={() => markRead(a.id)} className="btn-ghost text-xs py-1 px-2">
-                          Mark read
+                          {t('Marcar como leída')}
                         </button>
                       )}
                       {a.status !== 'descartada' && (
                         <button
                           onClick={() => dismiss(a.id)}
-                          title="False alert: won't show again"
+                          title={t('Falsa alarma: no se volverá a mostrar')}
                           className="btn-ghost text-xs py-1 px-2 flex items-center gap-1 text-amber-400"
                         >
                           <XCircle className="h-3.5 w-3.5" />
-                          Dismiss
+                          {t('Descartar')}
                         </button>
                       )}
                     </div>
@@ -289,7 +291,7 @@ export function Alertas() {
           className="btn-secondary flex items-center gap-2 text-sm"
         >
           {limit > 50 ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-          {limit > 50 ? 'Show less' : 'Show more'} ({limit})
+          {limit > 50 ? t('Mostrar menos') : t('Mostrar más')} ({limit})
         </button>
       </div>
 
@@ -302,9 +304,13 @@ export function Alertas() {
           >
             <div className="flex items-start justify-between px-6 py-4 border-b border-gray-700 gap-4">
               <div>
-                <h2 className="text-lg font-bold text-gray-50">News about &quot;{newsModal.valor}&quot;</h2>
+                <h2 className="text-lg font-bold text-gray-50">{t('Noticias sobre «{{valor}}»', { valor: newsModal.valor })}</h2>
                 <p className="text-sm text-gray-400 mt-0.5">
-                  {newsTotal} news found · {TIPO_LABEL[newsModal.tipo] || newsModal.tipo} · {newsModal.periodo}
+                  {t('{{count}} noticias encontradas · {{tipo}} · {{periodo}}', {
+                    count: formatNumber(newsTotal),
+                    tipo: t(TIPO_LABEL[newsModal.tipo] || TIPO_LABEL.tema),
+                    periodo: newsModal.periodo,
+                  })}
                 </p>
                 <button
                   onClick={() => {
@@ -317,8 +323,8 @@ export function Alertas() {
                   className="mt-1 text-xs text-primary-300 hover:text-primary-50 underline"
                 >
                   {soloHora
-                    ? 'Ver todas las noticias del concepto (no solo esa hora)'
-                    : 'Ver solo las noticias de esa hora'}
+                    ? t('Ver todas las noticias del concepto (no solo esa hora)')
+                    : t('Ver solo las noticias de esa hora')}
                 </button>
               </div>
               <button
@@ -331,9 +337,9 @@ export function Alertas() {
 
             <div className="p-4 overflow-y-auto">
               {newsLoading ? (
-                <div className="text-center py-10 text-gray-400">Loading...</div>
+                <div className="text-center py-10 text-gray-400">{t('Cargando...')}</div>
               ) : entityNews.length === 0 ? (
-                <div className="text-center py-10 text-gray-400">No news mentions this concept.</div>
+                <div className="text-center py-10 text-gray-400">{t('Ninguna noticia menciona este concepto.')}</div>
               ) : (
                 <ul className="space-y-2">
                   {entityNews.map((n) => (
@@ -363,9 +369,12 @@ export function Alertas() {
                           </p>
                           {n.fecha && (
                             <span className="text-[11px] text-gray-500 mt-1 block font-mono">
-                              {new Date(n.fecha).toLocaleDateString('es-ES')}
+                              {formatDate(n.fecha)}
                             </span>
                           )}
+                          <div className="mt-1 text-[11px] text-gray-400">
+                            <SourceBadge news={n} />
+                          </div>
                         </div>
                       </Link>
                       {/* Mismas acciones que en la seccion de Inteligencia:
@@ -378,16 +387,16 @@ export function Alertas() {
                               ? 'text-red-500 bg-red-50 hover:bg-red-100'
                               : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
                           }`}
-                          title={isFavorite(n.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-                          aria-label={isFavorite(n.id) ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                          title={isFavorite(n.id) ? t('Quitar de favoritos') : t('Añadir a favoritos')}
+                          aria-label={isFavorite(n.id) ? t('Quitar de favoritos') : t('Añadir a favoritos')}
                         >
                           <Heart className={`h-3.5 w-3.5 ${isFavorite(n.id) ? 'fill-current' : ''}`} />
                         </button>
                         <button
                           onClick={() => handleAddToList(n)}
                           className="p-1 rounded-full text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors"
-                          title="Añadir a lista"
-                          aria-label="Añadir a lista"
+                          title={t('Añadir a lista')}
+                          aria-label={t('Añadir a lista')}
                         >
                           <FolderPlus className="h-3.5 w-3.5" />
                         </button>

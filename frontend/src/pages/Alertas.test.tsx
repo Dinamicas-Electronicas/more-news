@@ -14,6 +14,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within, fireEvent } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { I18nProvider } from '../i18n/I18nContext'
 
 const mockGetAlertas = vi.fn()
 const mockToggleFavorite = vi.fn()
@@ -91,15 +92,18 @@ const NEWS = [
 ]
 
 function renderPage() {
+  localStorage.setItem('rss2_lang', 'es')
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
   return render(
-    <MemoryRouter>
-      <QueryClientProvider client={queryClient}>
-        <Alertas />
-      </QueryClientProvider>
-    </MemoryRouter>
+    <I18nProvider>
+      <MemoryRouter>
+        <QueryClientProvider client={queryClient}>
+          <Alertas />
+        </QueryClientProvider>
+      </MemoryRouter>
+    </I18nProvider>
   )
 }
 
@@ -119,7 +123,7 @@ describe('Alertas', () => {
     await waitFor(() => expect(screen.getByText('Trump')).toBeInTheDocument())
 
     // Abrir el detalle de noticias de la alerta
-    fireEvent.click(screen.getByRole('button', { name: 'News' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noticias' }))
 
     // Las dos noticias del concepto estan en el modal
     await waitFor(() =>
@@ -146,7 +150,7 @@ describe('Alertas', () => {
     renderPage()
 
     await waitFor(() => expect(screen.getByText('Trump')).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'News' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noticias' }))
 
     await waitFor(() =>
       expect(screen.getByText('Primera noticia sobre Trump (traducida)')).toBeInTheDocument()
@@ -165,9 +169,9 @@ describe('Alertas', () => {
     renderPage()
 
     await waitFor(() => expect(screen.getByText('Trump')).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'News' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noticias' }))
 
-    await waitFor(() => expect(screen.getByText(/News about/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Noticias sobre/)).toBeInTheDocument())
     fireEvent.click(screen.getAllByRole('button', { name: 'Añadir a favoritos' })[0])
 
     await waitFor(() => expect(mockToggleFavorite).toHaveBeenCalledTimes(1))
@@ -178,9 +182,9 @@ describe('Alertas', () => {
     renderPage()
 
     await waitFor(() => expect(screen.getByText('Trump')).toBeInTheDocument())
-    fireEvent.click(screen.getByRole('button', { name: 'News' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Noticias' }))
 
-    await waitFor(() => expect(screen.getByText(/News about/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Noticias sobre/)).toBeInTheDocument())
     fireEvent.click(screen.getAllByRole('button', { name: 'Añadir a lista' })[0])
 
     // El modal de listas se abre y ofrece las listas existentes

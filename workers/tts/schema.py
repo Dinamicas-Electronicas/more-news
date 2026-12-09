@@ -4,8 +4,7 @@
 
 """DDL idempotente del subsistema TTS.
 
-Espejo de ``database/schema.sql`` (fuente canonica). Antes vivia en ``init-db/57-add-tts.sql`` y
-``migrations/add_tts.sql``. El servicio la ejecuta al arrancar para que el
+Espejo de ``database/schema.sql`` (fuente canonica). El servicio la ejecuta al arrancar para que el
 subsistema sea autocontenido; la prueba ``test_tts_schema_parity.py`` verifica
 que ambas copias no divergen.
 """

@@ -28,7 +28,7 @@ users, reset-db, alerts/scan, workers/* (+ remote), WS `/ws/worker`
 3. **Caché**: `cache.Set` serializa; pasar structs (categories, countries,
    search response, stats, feeds). Purgar Redis tras cambios de formato.
 4. **Rate limit**: `SetTrustedProxies([127/8,10/8,172.16/12,192.168/16])` para
-   bucket por IP real (X-Forwarded-For de nginx). Límites: 10/min en auth,
+   bucket por IP real (X-Forwarded-For de API). Límites: 10/min en auth,
    `RATE_LIMIT_PER_MINUTE` (def. 60) en `/api`.
 5. **Auth UX**: duplicado en register → `409 Email or username already
    registered` (no 500). No hay reset de password en la app.

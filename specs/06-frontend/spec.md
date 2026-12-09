@@ -1,8 +1,8 @@
-# Spec 06 — Frontend (React + Vite + nginx)
+# Spec 06 — Frontend (React + Vite + API)
 
 ## Alcance
 
-SPA servida por `frontend` (build `tsc && vite build`, nginx sirve `dist` y
+SPA servida por `frontend` (build `tsc && vite build`, API sirve `dist` y
 proxya `/api → backend:8080`). Gateway `:8888` → frontend `/` y backend
 `/api/`. `VITE_API_URL=/api`. Cliente `apiService` (24 métodos) + `api`
 directo para admin/workers.
@@ -20,7 +20,7 @@ Admin*(users,workers+remote,settings,aliases) · Login/Register · Wizard.
 1. **Subidas**: interceptor que borra `Content-Type` con `FormData` (el
    default `application/json` rompía el multipart → `No file provided`).
    Afecta a import feeds, restore BD, import aliases (×2).
-2. **nginx**: upstreams al nombre de servicio (`backend`, no `backend-go`).
+2. **API**: upstreams al nombre de servicio (`backend`, no `backend-go`).
 3. **Login**: duplicado → mensaje en español que manda a iniciar sesión.
 4. **Duplicados por merge**: no duplicar bloques JSX con estado inexistente
    (caso AdminSettings: sección export CSV con `Rss/paisFilter/paises`).
@@ -89,7 +89,7 @@ La UI usa **fallback automático**: si existe traducción, la muestra; si no, mu
 
 ## Tasks
 
-- [x] Todos los fixes listados + verificación (`tsc` en Docker, 200s).
+- [x] Todos los fixes listados + verificación (`tsc` en nativo, 200s).
 - [x] Gap AdminAliases cerrado por backend (2026-09-14): `AdminAliases.tsx`
   funciona contra `GET/PUT/DELETE /admin/aliases/:id` reales.
 - [x] `ErrorBoundary` (`components/ErrorBoundary.tsx`) envolviendo `Routes`

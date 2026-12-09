@@ -1,7 +1,7 @@
 # RSS2 — genera el instalador MSI (WiX 5/6) a partir de un payload ya construido.
 #
 #   powershell -ExecutionPolicy Bypass -File windows\build-msi.ps1 `
-#       -Payload dist\windows\payload-core -Version 1.0.0
+#       -Payload dist\windows\payload-core -Version 1.3.0
 #
 # El MSI es 100 % declarativo: solo copia ficheros, crea accesos directos y
 # registra el servicio RSS2Bootstrap. Ese servicio ejecuta bin\rss2ctl.exe la
@@ -9,7 +9,7 @@
 # Requiere .NET SDK 8+ (para instalar el CLI de WiX con dotnet tool).
 param(
     [Parameter(Mandatory = $true)][string]$Payload,
-    [string]$Version = "1.0.0",
+    [string]$Version = "1.3.0",
     [string]$OutDir = "",
     [string]$WixVersion = "6.0.2",
     # Si se indica, el MSI no pide al SCM arrancar RSS2Bootstrap: la

@@ -5,12 +5,15 @@
 import { useState } from 'react'
 import { apiService, api } from '../services/api'
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
+import { LanguageSwitcher } from '../components/ui/LanguageSwitcher'
 
 interface WelcomeWizardProps {
   onComplete: () => void
 }
 
 export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
+  const { t } = useI18n()
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [show, setShow] = useState(false)
@@ -21,11 +24,11 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
     event.preventDefault()
     setError('')
     if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres')
+      setError(t('La contraseña debe tener al menos 6 caracteres'))
       return
     }
     if (password !== confirm) {
-      setError('Las contraseñas no coinciden')
+      setError(t('Las contraseñas no coinciden'))
       return
     }
     setLoading(true)
@@ -46,7 +49,7 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
       onComplete()
     } catch (err: any) {
       const message: string = err?.response?.data?.error || err?.response?.data?.message || ''
-      setError(message || 'No se pudo crear la cuenta de administrador')
+      setError(message || t('No se pudo crear la cuenta de administrador'))
       setLoading(false)
     }
   }
@@ -54,12 +57,15 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F2FBF6] via-white to-[#EEF4FF] p-6">
       <div className="w-full max-w-md">
+        <div className="flex justify-center mb-4">
+          <LanguageSwitcher compact />
+        </div>
         <div className="text-center mb-8">
           <div className="w-16 h-16 rounded-2xl bg-[#DFF3E8] flex items-center justify-center mx-auto mb-4 shadow-sm">
             <span className="text-2xl font-bold text-[#2E8F68]">R2</span>
           </div>
-          <h1 className="text-2xl font-bold text-[#1E2D26]">Bienvenido a RSS2</h1>
-          <p className="text-sm text-[#6B7F75] mt-1">Tu agregador de noticias del mundo</p>
+          <h1 className="text-2xl font-bold text-[#1E2D26]">{t('Bienvenido a RSS2')}</h1>
+          <p className="text-sm text-[#6B7F75] mt-1">{t('Tu agregador de noticias del mundo')}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-[#DCEBE3] shadow-sm p-8">
@@ -68,15 +74,15 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
               <ShieldCheck className="h-5 w-5 text-[#2E8F68]" />
             </div>
             <div>
-              <h2 className="font-semibold text-[#1E2D26]">Pon tu contraseña de administrador</h2>
+              <h2 className="font-semibold text-[#1E2D26]">{t('Pon tu contraseña de administrador')}</h2>
               <p className="text-xs text-[#6B7F75] mt-1">
-                Solo la necesitas para administrar RSS2 en este equipo.
+                {t('Solo la necesitas para administrar RSS2 en este equipo.')}
               </p>
             </div>
           </div>
 
           <label htmlFor="admin-password" className="block text-sm font-medium text-[#1E2D26] mb-1">
-            Contraseña
+            {t('Contraseña')}
           </label>
           <div className="relative mb-4">
             <input
@@ -85,21 +91,21 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full rounded-xl border border-[#DCEBE3] bg-[#FBFDFC] px-4 py-3 pr-11 text-[#1E2D26] outline-none transition focus:border-[#7CCFA6] focus:ring-2 focus:ring-[#DFF3E8]"
-              placeholder="Mínimo 6 caracteres"
+              placeholder={t('Mínimo 6 caracteres')}
               autoFocus
             />
             <button
               type="button"
               onClick={() => setShow(!show)}
               className="absolute right-3 top-3 text-[#7A9187] hover:text-[#2E8F68]"
-              aria-label={show ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              aria-label={show ? t('Ocultar contraseña') : t('Mostrar contraseña')}
             >
               {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
             </button>
           </div>
 
           <label htmlFor="admin-password-confirm" className="block text-sm font-medium text-[#1E2D26] mb-1">
-            Repite la contraseña
+            {t('Repite la contraseña')}
           </label>
           <input
             id="admin-password-confirm"
@@ -107,7 +113,7 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
             className="w-full rounded-xl border border-[#DCEBE3] bg-[#FBFDFC] px-4 py-3 text-[#1E2D26] outline-none transition focus:border-[#7CCFA6] focus:ring-2 focus:ring-[#DFF3E8]"
-            placeholder="Repite la contraseña"
+            placeholder={t('Repite la contraseña')}
           />
 
           {error && <p className="mt-3 text-sm text-[#C05050]">{error}</p>}
@@ -117,11 +123,11 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
             disabled={loading}
             className="mt-6 w-full rounded-xl bg-[#2E8F68] px-4 py-3 font-semibold text-white transition hover:bg-[#257A59] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {loading ? 'Preparando…' : 'Empezar'}
+            {loading ? t('Preparando…') : t('Empezar')}
           </button>
 
           <p className="mt-4 text-center text-[11px] text-[#8A9A91]">
-            Creado por Dinámicas Electrónicas
+            {t('Creado por Dinámicas Electrónicas')}
           </p>
         </form>
       </div>

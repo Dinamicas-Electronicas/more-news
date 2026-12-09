@@ -6,13 +6,14 @@ import { useEffect, useState } from 'react'
 import { apiService, EntitySuggestion } from '../services/api'
 import { LineChart } from '../components/LineChart'
 import { X, Search, Activity } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 const TIPOS = [
-  { value: '', label: 'All' },
-  { value: 'persona', label: 'People' },
-  { value: 'lugar', label: 'Places' },
-  { value: 'organizacion', label: 'Organizations' },
-  { value: 'tema', label: 'Topics' },
+  { value: '', label: 'Todos' },
+  { value: 'persona', label: 'Personas' },
+  { value: 'lugar', label: 'Lugares' },
+  { value: 'organizacion', label: 'Organizaciones' },
+  { value: 'tema', label: 'Temas' },
 ]
 
 const VENTANAS = [
@@ -37,6 +38,7 @@ interface Selected {
 }
 
 export function Analisis() {
+  const { t, formatNumber } = useI18n()
   const [tipo, setTipo] = useState('')
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<EntitySuggestion[]>([])
@@ -89,25 +91,25 @@ export function Analisis() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50">News Evolution</h1>
-          <p className="text-sm text-gray-400 mt-1">Track entity activity over time</p>
+          <h1 className="text-2xl font-bold text-rss-text-primary">{t('Evolución de noticias')}</h1>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Sigue la actividad de las entidades a lo largo del tiempo')}</p>
         </div>
       </div>
 
       <div className="panel">
         <div className="flex flex-col md:flex-row md:items-end gap-4">
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Type</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Tipo')}</label>
             <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="input w-auto">
-              {TIPOS.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
+              {TIPOS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {t(item.label)}
                 </option>
               ))}
             </select>
           </div>
           <div className="relative flex-1">
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Search & Add</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Buscar y añadir')}</label>
             <div className="relative">
               <Search className="h-4 w-4 absolute left-3 top-3 text-gray-400" />
               <input
@@ -117,14 +119,14 @@ export function Analisis() {
                   setShowResults(true)
                 }}
                 onFocus={() => setShowResults(true)}
-                placeholder="Search a concept..."
+                placeholder={t('Busca un concepto...')}
                 className="input pl-9"
               />
             </div>
             {showResults && query.trim() && (
               <ul className="absolute z-20 mt-1 w-full bg-gray-900 border border-gray-700 rounded-lg shadow-lg max-h-72 overflow-auto">
                 {results.length === 0 && (
-                  <li className="px-4 py-2 text-sm text-gray-400">No results</li>
+                  <li className="px-4 py-2 text-sm text-gray-400">{t('Sin resultados')}</li>
                 )}
                 {results.map((r) => (
                   <li key={r.valor + r.tipo}>
@@ -133,7 +135,7 @@ export function Analisis() {
                       className="w-full text-left px-4 py-2 text-sm hover:bg-gray-800 flex items-center justify-between gap-2"
                     >
                       <span className="text-gray-200">{r.valor}</span>
-                      <span className="text-xs text-gray-500 font-mono">{r.count} news</span>
+                      <span className="text-xs text-gray-500 font-mono">{t('{{count}} noticias', { count: formatNumber(r.count) })}</span>
                     </button>
                   </li>
                 ))}
@@ -141,7 +143,7 @@ export function Analisis() {
             )}
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Window</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Ventana')}</label>
             <select
               value={ventana}
               onChange={(e) => setVentana(Number(e.target.value))}
@@ -162,7 +164,7 @@ export function Analisis() {
                 className="inline-flex items-center gap-1.5 bg-primary-900/30 text-primary-50 text-sm px-3 py-1 rounded-full border border-primary-500/30"
               >
                 {s.valor}
-                <button onClick={() => remove(s.valor)} className="hover:text-rss-red" title="Remove">
+                <button onClick={() => remove(s.valor)} className="hover:text-rss-red" title={t('Quitar')}>
                   <X className="h-3.5 w-3.5" />
                 </button>
               </span>
@@ -172,9 +174,9 @@ export function Analisis() {
       </div>
 
       {selected.length === 0 ? (
-        <div className="panel p-16 text-center text-gray-400">
+        <div className="panel p-16 text-center text-rss-text-secondary">
           <Activity className="w-12 h-12 mx-auto mb-4 text-gray-600" />
-          Add at least one concept to view its time evolution.
+          {t('Añade al menos un concepto para ver su evolución temporal.')}
         </div>
       ) : loading ? (
         <div className="panel p-16 flex justify-center">

@@ -6,8 +6,7 @@
 # Crea .env a partir de .env.example con contraseñas aleatorias.
 #
 # Es idempotente: si .env ya existe no lo toca (para no invalidar la base ni
-# las sesiones existentes). Lo llama deploy.sh, pero también se puede ejecutar
-# a mano: ./scripts/bootstrap-env.sh
+# las sesiones existentes). Uso: ./scripts/bootstrap-env.sh
 
 set -euo pipefail
 
@@ -37,9 +36,7 @@ gen_hex() {
 }
 
 PG_PASSWORD="$(gen_hex 24)"
-REDIS_PASSWORD="$(gen_hex 24)"
 SECRET_KEY="$(gen_hex 32)"
-GRAFANA_PASSWORD="$(gen_hex 16)"
 TTS_API_KEY="$(gen_hex 32)"
 
 cp .env.example .env
@@ -47,9 +44,7 @@ cp .env.example .env
 # Los valores son hexadecimales: seguros para sed y para las URLs de conexión.
 sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PG_PASSWORD}|" .env
 sed -i "s|^DB_PASS=.*|DB_PASS=${PG_PASSWORD}|" .env
-sed -i "s|^REDIS_PASSWORD=.*|REDIS_PASSWORD=${REDIS_PASSWORD}|" .env
 sed -i "s|^SECRET_KEY=.*|SECRET_KEY=${SECRET_KEY}|" .env
-sed -i "s|^GRAFANA_PASSWORD=.*|GRAFANA_PASSWORD=${GRAFANA_PASSWORD}|" .env
 sed -i "s|^TTS_API_KEY=.*|TTS_API_KEY=${TTS_API_KEY}|" .env
 
 chmod 600 .env
@@ -58,9 +53,8 @@ cat <<EOF
 ==> .env creado con credenciales aleatorias (permisos 600)
 
     POSTGRES_PASSWORD / DB_PASS : ${PG_PASSWORD}
-    REDIS_PASSWORD              : ${REDIS_PASSWORD}
     SECRET_KEY                  : guardada en .env
-    GRAFANA_PASSWORD            : ${GRAFANA_PASSWORD}
+    TTS_API_KEY                 : guardada en .env
 
     Guárdalas en un gestor de contraseñas. Si borras .env tendrás que
     regenerar la base de datos: las credenciales viven en data/pgdata.

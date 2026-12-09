@@ -5,6 +5,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { Facebook, Linkedin, Twitter, Instagram, Share2, Send } from 'lucide-react'
 import { News } from '../../services/api'
+import { translate, useI18n } from '../../i18n/I18nContext'
 
 interface ShareButtonsProps {
   news: News
@@ -58,11 +59,11 @@ function shareToX(news: News) {
 function shareToInstagram(news: News) {
   const { shareUrl, title, text } = getShareContent(news)
   // Instagram doesn't support web sharing, so we copy to clipboard and notify
-  const content = `${title}\n\n${text}\n\nLeer más: ${shareUrl}`
+  const content = `${title}\n\n${text}\n\n${translate('Leer más:')} ${shareUrl}`
   
   if (navigator.clipboard) {
     navigator.clipboard.writeText(content).then(() => {
-      alert('Contenido copiado al portapapeles. Puedes pegarlo en Instagram.')
+      alert(translate('Contenido copiado al portapapeles. Puedes pegarlo en Instagram.'))
     }).catch(() => {
       window.open(shareUrl, '_blank', 'noopener,noreferrer')
     })
@@ -98,7 +99,7 @@ async function nativeShare(news: News) {
     const content = `${title}\n\n${text}\n\n${shareUrl}`
     if (navigator.clipboard) {
       navigator.clipboard.writeText(content)
-      alert('Contenido copiado al portapapeles')
+      alert(translate('Contenido copiado al portapapeles'))
     }
   }
 }
@@ -116,48 +117,50 @@ const iconSizes = {
 }
 
 export function ShareButtons({ news, size = 'md', showLabel = false, className = '' }: ShareButtonsProps) {
+  const { t } = useI18n()
+
   return (
     <div className={`flex items-center gap-1 ${className}`}>
-      <span className="text-xs text-gray-400 mr-1">
+      <span className="text-xs text-rss-text-secondary mr-1">
         <Share2 className={iconSizes[size]} />
       </span>
       
       <button
         onClick={() => shareToFacebook(news)}
-        className={`rounded-full text-gray-400 hover:text-[#1877f2] hover:bg-[#1877f2]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Facebook"
+        className={`rounded-full text-rss-text-secondary hover:text-[#1877f2] hover:bg-[#1877f2]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Facebook')}
       >
         <Facebook className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareToLinkedIn(news)}
-        className={`rounded-full text-gray-400 hover:text-[#0a66c2] hover:bg-[#0a66c2]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en LinkedIn"
+        className={`rounded-full text-rss-text-secondary hover:text-[#0a66c2] hover:bg-[#0a66c2]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en LinkedIn')}
       >
         <Linkedin className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareToX(news)}
-        className={`rounded-full text-gray-400 hover:text-black hover:bg-black/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en X (Twitter)"
+        className={`rounded-full text-rss-text-secondary hover:text-black hover:bg-black/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en X (Twitter)')}
       >
         <Twitter className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareToInstagram(news)}
-        className={`rounded-full text-gray-400 hover:text-[#e4405f] hover:bg-[#e4405f]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Instagram"
+        className={`rounded-full text-rss-text-secondary hover:text-[#e4405f] hover:bg-[#e4405f]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Instagram')}
       >
         <Instagram className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareToTelegram(news)}
-        className={`rounded-full text-gray-400 hover:text-[#0088cc] hover:bg-[#0088cc]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Telegram"
+        className={`rounded-full text-rss-text-secondary hover:text-[#0088cc] hover:bg-[#0088cc]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Telegram')}
       >
         <Send className={iconSizes[size]} />
       </button>
@@ -167,6 +170,7 @@ export function ShareButtons({ news, size = 'md', showLabel = false, className =
 
 // Standalone share button that opens a dropdown
 export function ShareButton({ news, size = 'md' }: { news: News; size?: 'sm' | 'md' | 'lg' }) {
+  const { t } = useI18n()
   const [showMenu, setShowMenu] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   
@@ -184,8 +188,8 @@ export function ShareButton({ news, size = 'md' }: { news: News; size?: 'sm' | '
     <div className="relative" ref={menuRef}>
       <button
         onClick={() => setShowMenu(!showMenu)}
-        className={`rounded-full text-gray-400 hover:text-primary-600 hover:bg-primary-50 transition-colors ${sizeClasses[size]}`}
-        title="Compartir"
+        className={`rounded-full text-rss-text-secondary hover:text-primary-600 hover:bg-primary-50 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir')}
       >
         <Share2 className={iconSizes[size]} />
       </button>
@@ -233,7 +237,7 @@ export function ShareButton({ news, size = 'md' }: { news: News; size?: 'sm' | '
             className="w-full flex items-center gap-2 px-3 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
           >
             <Share2 className="h-4 w-4" />
-            Compartir...
+            {t('Compartir...')}
           </button>
         </div>
       )}

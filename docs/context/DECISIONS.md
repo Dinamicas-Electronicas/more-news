@@ -104,7 +104,7 @@ noticias de la hora de referencia`. `handlers/alerts.go:316-340`.
 ## A-06 · `textclean` está duplicado a propósito, con verificación de paridad
 
 **Contexto.** `backend/internal/textclean` y `rss-ingestor-go/textclean` se construyen en contextos
-Docker distintos → divergirían sin control. El código que limpia el texto **tiene** que ser
+nativo distintos → divergirían sin control. El código que limpia el texto **tiene** que ser
 idéntico en ambos, porque de él depende el id implícito y la calidad de la traducción.
 
 **Decisión.** Duplicación deliberada + `make parity` (`diff -r`) como verificación. Sin CI.
@@ -123,7 +123,7 @@ el backend Go debe ser ligero y rápido de compilar/desplegar.
 
 **Decisión.** Servicio Python (Flask) en el puerto 7000, **sin puertos publicados**, sólo en la red
 `backend`, con autenticación por `X-API-Key`. El audio se sirve al usuario **a través** del backend
-Go (que exige JWT). `docker-compose.yml:518-588`, `backend/internal/services/tts.go`.
+Go (que exige JWT). `rss/systemd/:518-588`, `backend/internal/services/tts.go`.
 
 **Consecuencias.**
 - El backend Go **no hace inferencia**: normaliza el texto delegando en el servicio
@@ -269,20 +269,20 @@ automático que la verifique** → conviene añadir uno.
 
 ---
 
-## A-17 · `nginx` resuelve el upstream dinámicamente
+## A-17 · `API` resuelve el upstream dinámicamente
 
 **Contexto.** Un `upstream backend:8080` estático se resuelve **una vez al arrancar**. Si el
-contenedor del backend se recrea (o tras un reinicio del host) cambia su IP → nginx sigue
+servicio del backend se recrea (o tras un reinicio del host) cambia su IP → API sigue
 apuntando a la antigua → **404 desde un servicio ajeno**.
 
 **Decisión.** `resolver 127.0.0.11 valid=10s ipv6=off` + `proxy_pass http://$api_upstream$request_uri`
-(con variables). Con variables, la URI debe pasarse explícitamente como `$request_uri`, o nginx
-envía sólo el prefijo y todo da 404. `nginx.conf:36-44, 75-91`.
+(con variables). Con variables, la URI debe pasarse explícitamente como `$request_uri`, o API
+envía sólo el prefijo y todo da 404. `API.conf:36-44, 75-91`.
 
-**Consecuencias.** Es obligatorio reiniciar nginx después de recrear el contenedor `backend`
-(es decir: `docker compose restart nginx`).
+**Consecuencias.** Es obligatorio reiniciar API después de recrear el servicio `backend`
+(es decir: `systemctl restart API`).
 
-> El `frontend/nginx.conf:37` usa un `proxy_pass` **estático** — mismo anti-patrón, pero es código
+> El `frontend/API.conf:37` usa un `proxy_pass` **estático** — mismo anti-patrón, pero es código
 > muerto en esta topología (nada alcanza `rss2_frontend:80` directamente).
 
 ---
@@ -295,7 +295,7 @@ envía sólo el prefijo y todo da 404. `nginx.conf:36-44, 75-91`.
 `RateLimitMiddleware(300)` para el resto de `/api`. `middleware/auth.go:182-213`.
 
 **Consecuencias.** `SetTrustedProxies` es **obligatorio** para que `ClientIP()` respete
-`X-Forwarded-For` de nginx; sin él, todos los clientes comparten un cubo.
+`X-Forwarded-For` de API; sin él, todos los clientes comparten un cubo.
 
 ---
 
@@ -306,7 +306,7 @@ envía sólo el prefijo y todo da 404. `nginx.conf:36-44, 75-91`.
 `PreshMap` itera claves uint64 ≥ 2^63. El síntoma es que el worker NER muere al arrancar con
 "No se pudo cargar ningún modelo spaCy".
 
-**Decisión.** `preshed==3.0.13` fijado en `Dockerfile.ner:8-12` con el enlace al issue upstream.
+**Decisión.** `preshed==3.0.13` fijado en `scripts/ai-setup.sh:8-12` con el enlace al issue upstream.
 
 **Consecuencias.** Cualquier actualización de spaCy debe volver a fijar `preshed`.
 
@@ -317,21 +317,21 @@ envía sólo el prefijo y todo da 404. `nginx.conf:36-44, 75-91`.
 **Contexto.** El pico de memoria del KV cache de CTranslate2 es de ~24 KB por token por secuencia
 (12 capas × 1024 dims, int8), reservado hasta `MAX_SRC_TOKENS + MAX_NEW_TOKENS`.
 
-**Decisión.** Valor 8. Mediciones registradas en `docker-compose.yml:97-99`:
+**Decisión.** Valor 8. Mediciones registradas en `rss/systemd/:97-99`:
 8 seq ≈ 1,8 GiB · 16 → ~2,6 GiB · 32 → ~3,1 GiB · 128 → ~6,3 GiB — **todos matados por el cgroup de 3 GB**.
 
 **Consecuencias.** El límite de cgroup **cuenta las páginas swapeadas**: ampliar el swap del host
-**no** ayuda; sólo reduce el pico del contenedor. Esto es lo que limita el throughput del traductor
+**no** ayuda; sólo reduce el pico del servicio. Esto es lo que limita el throughput del traductor
 (ISS-001).
 
 ---
 
 ## A-21 · Las réplicas `rss2-backend-run-*` se gestionan a mano
 
-**Contexto.** Se crearon con `docker run` para escalar el clustering worker.
+**Contexto.** Se crearon con `nativo run` para escalar el clustering worker.
 
-**Decisión.** No están en `docker-compose.yml`. Docker las reinicia al arrancar (tienen
-`unless-stopped`), pero `docker compose up/down` no las toca.
+**Decisión.** No están en `rss/systemd/`. nativo las reinicia al arrancar (tienen
+`unless-stopped`), pero `nativo compose up/down` no las toca.
 
 **Consecuencias.** Si cambia la imagen del backend, hay que recrearlas a mano; si no, siguen
 ejecutando el binario viejo. Estado actual: **5 réplicas** vivas.
@@ -356,7 +356,7 @@ equivalente para `textclean`** (que es código, no DDL) — ver A-06.
 **Contexto.** El audio es el contenido más sensible (síntesis de voz) y el directorio está en disco.
 
 **Decisión.** `GET /api/tts/audios/:id/file` y `GET /api/tts/bulletins/:id/file` exigen JWT; el
-contenedor `backend` monta `./data/tts_audio` en **solo lectura**; `resolveTTSAudioPath` rechaza
+servicio `backend` monta `./data/tts_audio` en **solo lectura**; `resolveTTSAudioPath` rechaza
 rutas absolutas y cualquier ruta que escape del directorio base.
 
 **Consecuencias.** Hay test unitario para el escape por symlink. El directorio de muestras de voz
@@ -371,8 +371,8 @@ rutas absolutas y cualquier ruta que escape del directorio base.
 **Decisión.** Se precarga **sólo** `TTS_ENGINE` en un hilo de fondo al arrancar; los demás se cargan
 en el primer uso.
 
-**Consecuencias.** El healthcheck del contenedor TTS necesita `start_period: 600s`. Con el límite
-de 8 GB del contenedor, tener los tres motores cargados a la vez (6 GB) es arriesgado.
+**Consecuencias.** El healthcheck del servicio TTS necesita `start_period: 600s`. Con el límite
+de 8 GB del servicio, tener los tres motores cargados a la vez (6 GB) es arriesgado.
 
 ---
 
@@ -502,7 +502,7 @@ real), pero la reserva de memoria es ~4× mayor de lo necesario.
   `truncation=True, max_length=MAX_SRC_TOKENS` (línea 288). Con 1.024 tokens el corte no afecta
   a ningún caso real (los fragmentos ya están troceados a 2.000 caracteres).
 - La regla de `AGENTS.md` se mantiene: **el cgroup cuenta las páginas swapeadas**, así que el
-  pico de memoria del contenedor es el límite, no el tamaño de lote nominal.
+  pico de memoria del servicio es el límite, no el tamaño de lote nominal.
 
 ---
 
@@ -581,7 +581,7 @@ y backoff. A ~15/min por worker, **hacen falta 20–23 workers remotos** para ce
 
 ## B-02 · Correr el traductor en GPU si aparece hardware NVIDIA
 
-**Motivación.** El perfil `gpu` ya existe (`translator-gpu`, `Dockerfile.gpu`, `float16`/cuda).
+**Motivación.** El perfil `gpu` ya existe (`translator-gpu`, `build script.gpu`, `float16`/cuda).
 `MAX_SEQ_PER_CALL` subiría de 8 a 128 y el throughput se multiplicaría.
 **Depende de:** hardware + que el `models/nllb-ct2` se convierta a `float16`.
 **Riesgo:** medio — hay que medir la calidad de la conversión y el consumo.
@@ -589,7 +589,7 @@ y backoff. A ~15/min por worker, **hacen falta 20–23 workers remotos** para ce
 ## B-03 · Mover el TTS a GPU
 
 **Motivación.** Chatterbox en CPU es 18,6× tiempo real (ISS-002); en CUDA sería 10–50× más rápido.
-**Depende de:** `Dockerfile.tts` con torch CUDA (ahora es CPU-only), perfil de compose, y un
+**Depende de:** `scripts/ai-setup.sh` con torch CUDA (ahora es CPU-only), perfil de compose, y un
 cuidadoso análisis de concurrencia (Chatterbox es stateful: el clonado muta `model.conds`, y el
 servicio mantiene un lock → **no** se puede paralelizar trivialmente).
 **Riesgo:** medio-alto.
@@ -694,7 +694,7 @@ así que **hoy el nivel 2 es casi vacío** — el beneficio real está en el res
 
 **Motivación.** ISS-010: 2 handlers sin ruta, 2 clientes API en el frontend, 5 páginas no enrutadas,
 4 variables de config sin uso, 2 funciones de `services/ml.go` sin llamantes, 4 familias de claves
-Redis sin escritor, el `Dockerfile` de la raíz sin usar, un binario de 12,7 MB versionado en git.
+Redis sin escritor, el `build script` de la raíz sin usar, un binario de 12,7 MB versionado en git.
 **Riesgo:** bajo — pero conviene hacerlo en commits separados y verificables.
 
 ## B-16 · Tier frío en otra base de datos, con ventana de ~10 días
@@ -781,7 +781,7 @@ falso.
 | A-04 `feeds.traducido` | `rss-ingestor-go/main.go:447-451` |
 | A-05 baseline ponderado | `backend/internal/handlers/alerts.go:316-340` |
 | A-06 paridad de `textclean` | `Makefile:62-64` |
-| A-07 TTS interno | `docker-compose.yml:518-588` |
+| A-07 TTS interno | `rss/systemd/:518-588` |
 | A-08 ensamblado en servidor | `workers/tts/bulletin.py` |
 | A-09 prioridad del motor | `backend/internal/handlers/tts.go:2132-2149` |
 | A-10 idempotencia por `ON CONFLICT` | varios |
@@ -791,11 +791,11 @@ falso.
 | A-14 precondición 428 | `backend/internal/handlers/feed.go:389-398` |
 | A-15 `total` con el mismo WHERE | `backend/internal/handlers/news.go:345-374` |
 | A-16 `$1` = idioma destino | `backend/internal/services/ml.go:252-293` |
-| A-17 nginx con resolver | `nginx.conf:36-44, 75-91` |
+| A-17 API con resolver | `API.conf:36-44, 75-91` |
 | A-18 buckets de rate limit | `backend/internal/middleware/auth.go:182-213` |
-| A-19 `preshed==3.0.13` | `Dockerfile.ner:8-12` |
-| A-20 `MAX_SEQ_PER_CALL=8` | `docker-compose.yml:97-99` |
-| A-21 réplicas a mano | `docker-compose.yml` (ausentes) |
+| A-19 `preshed==3.0.13` | `scripts/ai-setup.sh:8-12` |
+| A-20 `MAX_SEQ_PER_CALL=8` | `rss/systemd/:97-99` |
+| A-21 réplicas a mano | `rss/systemd/` (ausentes) |
 | A-22 paridad del DDL de TTS | `workers/tests/test_tts_schema_parity.py` |
 | A-23 audio sólo autenticado | `backend/internal/handlers/tts.go:1258, 2104-2124` |
 | A-24 precarga sólo el default | `workers/tts/service.py:91-110` |

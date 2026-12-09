@@ -8,7 +8,7 @@ y diseño del sistema de forma as-built (verificado contra código en ejecución
 | Documento | Descripción |
 |-----------|-------------|
 | [01-system-context.md](01-system-context.md) | Contexto, usuarios, sistemas externos |
-| [02-container-view.md](02-container-view.md) | Topología de contenedores Docker |
+| [02-container-view.md](02-container-view.md) | Topología de servicios nativo |
 | [03-data-flow.md](03-data-flow.md) | Pipeline de datos completo |
 | [04-component-inventory.md](04-component-inventory.md) | Componentes, APIs, esquemas |
 | [05-spec-driven-development.md](05-spec-driven-development.md) | Metodología de desarrollo |
@@ -44,7 +44,7 @@ RSS Feeds → ingestor → noticias → langdetect → translation-scheduler
 
 Para actualizar esta documentación:
 1. Crear/editar archivo en `specs/00-architecture/`
-2. Verificar contra código real (`docker exec`, `psql`, logs)
+2. Verificar contra código real (`nativo exec`, `psql`, logs)
 3. Incluir evidencia (logs, queries, métricas)
 4. Actualizar `06-roadmap.md` si cambia estado
 

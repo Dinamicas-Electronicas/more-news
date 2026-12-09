@@ -16,7 +16,7 @@ import (
 )
 
 // Cliente HTTP hacia el servicio de TTS. Es una dependencia interna: el
-// servicio no se publica fuera de la red de Docker.
+// servicio escucha solo en loopback y no se publica en la LAN.
 const ttsRequestTimeout = 120 * time.Second
 
 // TTSHealthResponse es el estado del motor segun el servicio de TTS.

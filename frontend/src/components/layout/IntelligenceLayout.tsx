@@ -10,6 +10,8 @@ import {
   Activity, Map, Network, AlertTriangle, Radio, Monitor, Mic
 } from 'lucide-react'
 import { apiService } from '../../services/api'
+import { useI18n } from '../../i18n/I18nContext'
+import { LanguageSwitcher } from '../ui/LanguageSwitcher'
 
 interface NavItem {
   name: string
@@ -21,6 +23,7 @@ interface NavItem {
 export function IntelligenceLayout() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t, locale } = useI18n()
   const [isLoggedIn, setIsLoggedIn] = useState(false)
   const [username, setUsername] = useState('')
   const [isAdmin, setIsAdmin] = useState(false)
@@ -94,21 +97,21 @@ export function IntelligenceLayout() {
   }
 
   const navItems: NavItem[] = [
-    { name: 'Overview', path: '/overview', icon: Monitor },
-    { name: 'Global Monitor', path: '/map', icon: Map },
-    { name: 'Intelligence', path: '/search', icon: Globe },
-    { name: 'Trends', path: '/stats', icon: TrendingUp },
-    { name: 'Entities', path: '/populares', icon: Network },
-    { name: 'Evolution', path: '/analisis', icon: Activity },
-    { name: 'Alerts', path: '/alertas', icon: AlertTriangle, badge: nuevasAlertas },
-    { name: 'Noticiario', path: '/noticiario', icon: Mic },
-    { name: 'Sources', path: '/feeds', icon: Radio },
+    { name: t('Resumen'), path: '/overview', icon: Monitor },
+    { name: t('Monitor global'), path: '/map', icon: Map },
+    { name: t('Inteligencia'), path: '/search', icon: Globe },
+    { name: t('Tendencias'), path: '/stats', icon: TrendingUp },
+    { name: t('Entidades'), path: '/populares', icon: Network },
+    { name: t('Evolución'), path: '/analisis', icon: Activity },
+    { name: t('Alertas'), path: '/alertas', icon: AlertTriangle, badge: nuevasAlertas },
+    { name: t('Noticiario'), path: '/noticiario', icon: Mic },
+    { name: t('Fuentes'), path: '/feeds', icon: Radio },
   ]
 
   const adminItems = isAdmin ? [
-    { name: 'System', path: '/admin/workers', icon: Server },
-    { name: 'Users', path: '/admin/users', icon: Users },
-    { name: 'Config', path: '/admin/settings', icon: Settings },
+    { name: t('Sistema'), path: '/admin/workers', icon: Server },
+    { name: t('Usuarios'), path: '/admin/users', icon: Users },
+    { name: t('Configuración'), path: '/admin/settings', icon: Settings },
   ] : []
 
   const isActive = (path: string) => {
@@ -119,57 +122,57 @@ export function IntelligenceLayout() {
   // Detailed descriptions for navigation tooltips
   const navDescriptions: Record<string, { title: string; description: string }> = {
     '/overview': {
-      title: 'Intelligence Overview',
-      description: 'Dashboard principal con métricas globales del sistema: noticias totales, feeds activos, traducciones completadas, alertas activas y actividad de las últimas 24 horas.'
+      title: t('Resumen de inteligencia'),
+      description: t('Panel principal con métricas globales del sistema: noticias totales, fuentes activas, traducciones completadas, alertas activas y actividad de las últimas 24 horas.')
     },
     '/map': {
-      title: 'Global Monitor',
-      description: 'Mapa mundial interactivo que muestra la distribución geográfica de las fuentes de noticias. Permite filtrar por región y explorar la cobertura informativa por país.'
+      title: t('Monitor global'),
+      description: t('Mapa mundial interactivo que muestra la distribución geográfica de las fuentes de noticias. Permite filtrar por región y explorar la cobertura informativa por país.')
     },
     '/search': {
-      title: 'News Intelligence',
-      description: 'Explorador avanzado de noticias con filtros por país, idioma, categoría y entidad. Incluye búsqueda semántica y traducción de contenidos.'
+      title: t('Inteligencia de noticias'),
+      description: t('Explorador avanzado de noticias con filtros por país, idioma, categoría y entidad. Incluye búsqueda semántica y traducción de contenidos.')
     },
     '/stats': {
-      title: 'Trends & Statistics',
-      description: 'Análisis de tendencias informative con métricas de traducción, idiomas originales detectados y actividad por hora. Visualiza el rendimiento del sistema.'
+      title: t('Tendencias'),
+      description: t('Análisis de tendencias informativas con métricas de traducción, idiomas originales detectados y actividad por hora. Visualiza el rendimiento del sistema.')
     },
     '/populares': {
-      title: 'Entity Network',
-      description: 'Red de entidades extraídas mediante NER: personas, lugares, organizaciones y temas. Explora las relaciones y co-ocurrencias entre entidades.'
+      title: t('Red de entidades'),
+      description: t('Red de entidades extraídas mediante NER: personas, lugares, organizaciones y temas. Explora las relaciones y co-ocurrencias entre entidades.')
     },
     '/analisis': {
-      title: 'News Evolution',
-      description: 'Análisis temporal del ciclo de vida de las noticias. Seguimiento de temas desde su primera detección hasta su maduración en el sistema.'
+      title: t('Evolución'),
+      description: t('Análisis temporal del ciclo de vida de las noticias. Seguimiento de temas desde su primera detección hasta su maduración en el sistema.')
     },
     '/alertas': {
-      title: 'Alert Center',
-      description: 'Consola de alertas de actividad informativa anómala. Detecta incrementos de cobertura sobre entidades, temas o lugares específicos.'
+      title: t('Centro de alertas'),
+      description: t('Consola de alertas de actividad informativa anómala. Detecta incrementos de cobertura sobre entidades, temas o lugares específicos.')
     },
     '/noticiario': {
-      title: 'Noticiario por voz',
-      description: 'Busca noticias, elige las que forman el informativo y genera la locución en español. Cada audio pasa por aprobación editorial antes de poder usarse.'
+      title: t('Noticiario por voz'),
+      description: t('Busca noticias, elige las que forman el informativo y genera la locución en español. Cada audio pasa por aprobación editorial antes de poder usarse.')
     },
     '/feeds': {
-      title: 'Sources Management',
-      description: 'Supervisión y gestión de fuentes RSS activas.监控 fuentes por país, idioma, categoría y estado de salud.'
+      title: t('Gestión de fuentes'),
+      description: t('Supervisión y gestión de fuentes RSS activas. Monitoriza fuentes por país, idioma, categoría y estado de salud.')
     },
     '/admin/workers': {
-      title: 'System Status',
-      description: 'Panel de observabilidad del sistema: estado de workers, colas de procesamiento, ingesta de noticias y métricas de rendimiento.'
+      title: t('Sistema'),
+      description: t('Panel de observabilidad del sistema: estado de workers, colas de procesamiento, ingesta de noticias y métricas de rendimiento.')
     },
     '/admin/users': {
-      title: 'User Management',
-      description: 'Administración de usuarios del sistema: creación, permisos, autenticación y gestión de acceso.'
+      title: t('Usuarios'),
+      description: t('Administración de usuarios del sistema: creación, permisos, autenticación y gestión de acceso.')
     },
     '/admin/settings': {
-      title: 'Configuration',
-      description: 'Configuración global del sistema RSS2: parámetros de procesamiento, límites y opciones de funcionamiento.'
+      title: t('Configuración'),
+      description: t('Configuración global del sistema RSS2: parámetros de procesamiento, límites y opciones de funcionamiento.')
     },
   }
 
   return (
-    <div className="min-h-screen bg-rss-bg-main flex dark">
+    <div className="min-h-screen bg-rss-bg-main flex">
       {/* Sidebar */}
       <aside 
         className={`
@@ -258,7 +261,7 @@ export function IntelligenceLayout() {
           {adminItems.length > 0 && (
             <div className="mt-6 pt-4 border-t border-rss-border">
               <p className="px-3 mb-2 text-[10px] font-mono uppercase tracking-wider text-rss-text-secondary">
-                Administration
+                {t('Administración')}
               </p>
               <div className="space-y-1">
                 {adminItems.map((item) => {
@@ -297,24 +300,24 @@ export function IntelligenceLayout() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-rss-text-primary truncate">{username}</p>
-                  <p className="text-[10px] text-rss-text-secondary">Logged in</p>
+                  <p className="text-[10px] text-rss-text-secondary">{t('Sesión iniciada')}</p>
                 </div>
               </div>
               <div className="flex gap-2">
                 <Link to="/account" className="flex-1 btn-ghost text-center py-1.5 text-xs">
-                  Account
+                  {t('Cuenta')}
                 </Link>
                 <button 
                   onClick={handleLogout}
                   className="flex-1 btn-ghost text-center py-1.5 text-xs text-rss-red hover:bg-rss-red/10"
                 >
-                  Logout
+                  {t('Cerrar sesión')}
                 </button>
               </div>
             </div>
           ) : (
             <Link to="/login" className="btn-primary w-full text-center py-2">
-              Login
+              {t('Iniciar sesión')}
             </Link>
           )}
         </div>
@@ -343,7 +346,7 @@ export function IntelligenceLayout() {
             {/* Breadcrumb / Page Title area */}
             <div className="hidden sm:block">
               <p className="text-xs font-mono text-rss-text-secondary uppercase tracking-wider">
-                {navItems.find(n => isActive(n.path))?.name || 'Dashboard'}
+                {navItems.find(n => isActive(n.path))?.name || t('Panel')}
               </p>
             </div>
           </div>
@@ -357,19 +360,22 @@ export function IntelligenceLayout() {
                   apiStatus === 'checking' ? 'bg-rss-amber' : 'bg-rss-red'}
               `} />
               <span className="hidden md:inline text-xs font-mono text-rss-text-secondary">
-                API {apiStatus === 'online' ? 'ONLINE' : apiStatus === 'checking' ? 'CHECKING' : 'OFFLINE'}
+                API {apiStatus === 'online' ? t('EN LÍNEA') : apiStatus === 'checking' ? t('COMPROBANDO') : t('DESCONECTADA')}
               </span>
             </div>
 
             {/* Clock */}
             <div className="hidden md:flex flex-col items-end">
               <span className="text-sm font-mono text-rss-text-primary">
-                {currentTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                {currentTime.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </span>
               <span className="text-[10px] font-mono text-rss-text-secondary">
-                {currentTime.toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                {currentTime.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })}
               </span>
             </div>
+
+            {/* Language switcher */}
+            <LanguageSwitcher compact />
 
             {/* Quick Search */}
             <Link 
@@ -377,7 +383,7 @@ export function IntelligenceLayout() {
               className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rss-bg-secondary border border-rss-border text-rss-text-secondary hover:text-rss-text-primary hover:border-rss-green-dim transition-colors"
             >
               <Search className="w-4 h-4" />
-              <span className="hidden lg:inline text-sm">Search</span>
+              <span className="hidden lg:inline text-sm">{t('Buscar')}</span>
               <kbd className="hidden lg:inline text-[10px] px-1.5 py-0.5 rounded bg-rss-bg-main border border-rss-border font-mono">
                 /
               </kbd>
@@ -391,7 +397,7 @@ export function IntelligenceLayout() {
 
           <footer className="mt-8 pt-4 border-t border-rss-border flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] font-mono text-rss-text-secondary">
             <span>
-              © {new Date().getFullYear()} Dinámicas Electrónicas · Código creado por Dinámicas Electrónicas
+              © {new Date().getFullYear()} Dinámicas Electrónicas · {t('Código creado por Dinámicas Electrónicas')}
             </span>
             <a
               href="mailto:dinamicas.electronicas@gmail.com"

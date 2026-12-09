@@ -156,7 +156,7 @@ if ($WithTTS) {
     if (Test-Path -LiteralPath $ttsMarker) { Remove-Item -LiteralPath $ttsMarker -Force }
     & $Py -m pip install "git+https://github.com/myshell-ai/MeloTTS.git"
     if ($LASTEXITCODE -ne 0) { throw "No se pudo instalar MeloTTS" }
-    # Igual que Dockerfile.tts: `unidic` completo rompe el segmentador.
+    # `unidic` completo rompe el segmentador.
     & $Py -m pip uninstall -y unidic
     if ($LASTEXITCODE -ne 0) { throw "No se pudo desinstalar unidic" }
     & $Py -m pip install --no-deps "git+https://github.com/myshell-ai/OpenVoice.git"

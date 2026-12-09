@@ -9,7 +9,7 @@
 rss2_backend          Up ~15 min (healthy)
 rss2_db               Up ~8 hours (healthy)
 rss2_frontend         Up ~30 min (healthy)
-rss2_nginx            Up ~30 min (healthy)
+rss2_API            Up ~30 min (healthy)
 rss2_cooccurrences    Up ~5 min (healthy) - nuevo worker
 (+ 13 workers adicionales - todos healthy)
 ```
@@ -162,7 +162,7 @@ curl "http://localhost:8888/"                             # ✅ SPA
 curl "http://localhost:8888/feeds"                          # ✅ SPA
 
 # Database
-docker exec rss2_db psql -U rss -d rss -c "SELECT COUNT(*) FROM entity_cooccurrences"
+nativo exec rss2_db psql -U rss -d rss -c "SELECT COUNT(*) FROM entity_cooccurrences"
 # Resultado: 375,120 registros
 ```
 

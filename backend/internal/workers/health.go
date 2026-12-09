@@ -12,11 +12,10 @@ import (
 
 // StartHealthServer arranca el servidor /health de un worker en segundo plano.
 //
-// En Docker cada worker vive en su propio contenedor y usa :8080. En la
-// instalacion Windows varios workers comparten host, asi que el instalador les
-// asigna un WORKER_HEALTH_PORT distinto; con "0" el servidor no se abre. La
-// interfaz la fija SERVER_HOST (vacio en Docker), de modo que en Windows queda
-// en 127.0.0.1 y no se publica en la LAN.
+// Cada worker es un proceso independiente en el mismo host, asi que el
+// instalador le asigna un WORKER_HEALTH_PORT distinto; sin puerto (o con "0")
+// el servidor no se abre. La interfaz la fija SERVER_HOST (127.0.0.1 por
+// defecto) para no publicar los puertos de salud en la LAN.
 func StartHealthServer() {
 	if !HealthEnabled() {
 		logger.Info().Msg("Health check server disabled (WORKER_HEALTH_PORT=0)")

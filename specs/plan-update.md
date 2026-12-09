@@ -29,7 +29,7 @@ organizados por prioridad técnica y categorizados según el impacto en el siste
 
 **Problema**: El healthcheck del translator busca `ctranslator` pero el proceso es `python`.
 
-**Archivo**: `docker-compose.yml` líneas 61-64
+**Archivo**: `rss/systemd/` líneas 61-64
 
 **Tarea**:
 - [ ] Cambiar healthcheck a:
@@ -39,8 +39,8 @@ organizados por prioridad técnica y categorizados según el impacto en el siste
   ```
 
 **Verificación**:
-- `docker compose ps translator` muestra `healthy`
-- `docker inspect rss2_translator | grep -A5 Health`
+- `rss2ctl status translator` muestra `healthy`
+- `nativo inspect rss2_translator | grep -A5 Health`
 
 ---
 
@@ -327,14 +327,14 @@ n.Titulo = titulo
 
 **Problema**: translator healthcheck incorrecto, otros pueden tener problemas.
 
-**Archivo**: `docker-compose.yml`
+**Archivo**: `rss/systemd/`
 
 **Tarea**:
 - [ ] Revisar TODOS los healthchecks
 - [ ] Crear template consistente
 
 **Verificación**:
-- `docker compose ps` muestra todos healthy
+- `rss2ctl status` muestra todos healthy
 
 ---
 
@@ -360,7 +360,7 @@ n.Titulo = titulo
 
 **Problema**: scraper depende de backend pero no lo necesita.
 
-**Archivo**: `docker-compose.yml` líneas 439-441
+**Archivo**: `rss/systemd/` líneas 439-441
 
 **Tarea**:
 - [ ] Remover `depends_on: backend` de scraper
@@ -393,7 +393,7 @@ n.Titulo = titulo
 
 **Archivos**:
 - `backend/internal/handlers/admin.go`
-- `docker-compose.yml`
+- `rss/systemd/`
 
 **Tarea**:
 - [ ] Crear endpoint `GET /admin/workers/stats`
@@ -651,7 +651,7 @@ n.Titulo = titulo
 ## Resumen de Tareas por Prioridad
 
 ### P0 - Crítico (7 tareas)
-- [x] 0.1 Fix translator healthcheck (docker-compose.yml)
+- [x] 0.1 Fix translator healthcheck (rss/systemd/)
 - [x] 0.2 Fix GetNewsByID double scan (news.go)
 - [x] 0.3 Fix alertas count (alerts.go)
 - [x] 0.4 Rate limit check-first-user (main.go)
@@ -750,7 +750,7 @@ Un fase está completa cuando:
 - [x] Compilación limpia (`go build`, `tsc`)
 - [x] `go vet` limpio
 - [ ] Tests passing
-- [ ] Verificado contra contenedores vivos
+- [ ] Verificado contra servicios vivos
 - [x] specs/ actualizados si cambió comportamiento
 - [ ] Rollback plan documentado
 
@@ -764,7 +764,7 @@ Un fase está completa cuando:
 
 | Tarea | Archivo | Cambio |
 |-------|---------|--------|
-| 0.1 Translator healthcheck | docker-compose.yml | Cambiado de `grep ctranslator` a `pgrep -f ctranslator_worker.py` |
+| 0.1 Translator healthcheck | rss/systemd/ | Cambiado de `grep ctranslator` a `pgrep -f ctranslator_worker.py` |
 | 0.2 GetNewsByID double scan | backend/internal/handlers/news.go | Eliminado bloque `if err != nil` duplicado (líneas 387-390) |
 | 0.3 Alertas count | backend/internal/handlers/alerts.go | `nuevas` ahora filtra por tipo y blocklist consistentemente |
 | 0.4 Rate limit check-first-user | backend/cmd/server/main.go | Agregado RateLimitMiddleware(30) al endpoint |
@@ -776,7 +776,7 @@ Un fase está completa cuando:
 - `go build ./backend/...` ✅
 - `go vet ./backend/...` ✅
 - `python3 -m py_compile workers/ner_worker.py` ✅
-- `docker compose config` ✅ (yaml válido)
+- `rss2ctl config` ✅ (yaml válido)
 
 ---
 
@@ -912,15 +912,15 @@ Un fase está completa cuando:
 | `frontend/src/pages/Feeds.tsx` | Botón eliminar inactivos |
 | `frontend/src/services/api.ts` | Método `deleteInactiveFeeds` |
 | `frontend/src/components/layout/Layout.tsx` | Sidebars en homepage |
-| `docker-compose.yml` | nginx en red backend (fix 502) |
+| `rss/systemd/` | API en red backend (fix 502) |
 | `README.md` | Actualizado con nuevas funcionalidades |
 | `specs/09-saved-searches/spec.md` | Actualizado con nuevos endpoints |
 
 ### Verificaciones
 
 - [x] `go build ./backend/...` ✅
-- [x] `docker compose build backend frontend` ✅
-- [x] `docker compose up -d backend frontend nginx` ✅
+- [x] `rss2ctl build backend frontend` ✅
+- [x] `rss2ctl start backend frontend API` ✅
 - [x] `curl http://localhost:8888/api/stats` → 200 ✅
 - [x] API de listas con keywords funcionando
 - [x] Nube de tags visible en vista de lista

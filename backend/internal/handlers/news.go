@@ -398,6 +398,8 @@ func GetNews(c *gin.Context) {
 		SELECT n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen, ''), COALESCE(n.contenido, '') AS contenido, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre, n.lang,
 		       n.created_at, n.updated_at,
+		       COALESCE(n.feed_id, 0),
+		       COALESCE(f.url, '') AS feed_url,
 		       t.titulo_trad,
 		       t.resumen_trad,
 		       t.contenido_trad,
@@ -411,6 +413,7 @@ func GetNews(c *gin.Context) {
 		           LIMIT 1
 		       ) as cluster_id
 		FROM noticias n
+		LEFT JOIN feeds f ON f.id = n.feed_id
 		` + joinType + ` traducciones t ON t.noticia_id = n.id AND t.lang_to = $` + strconv.Itoa(argNum) + `
 		WHERE ` + where + `
 		ORDER BY n.fecha DESC LIMIT $` + strconv.Itoa(argNum+1) + ` OFFSET $` + strconv.Itoa(argNum+2)
@@ -435,11 +438,14 @@ func GetNews(c *gin.Context) {
 		var categoriaID, paisID *int32
 		var clusterID sql.NullInt64
 		var createdAt, updatedAt *time.Time
+		var feedID int64
+		var feedURL string
 
 		err := rows.Scan(
 			&id, &titulo, &resumen, &contenido, &url, &fecha, &imagenURL,
 			&categoriaID, &paisID, &fuenteNombre, &langRaw,
 			&createdAt, &updatedAt,
+			&feedID, &feedURL,
 			&n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated, &n.LangTranslated,
 			&clusterID,
 		)
@@ -458,6 +464,8 @@ func GetNews(c *gin.Context) {
 		n.Resumen = resumen
 		n.Contenido = contenido
 		n.URL = url
+		n.FeedID = feedID
+		n.FeedURL = feedURL
 		if fecha != nil {
 			f := fecha.Format(time.RFC3339)
 			n.Fecha = &f
@@ -583,6 +591,7 @@ func GetEntityNews(c *gin.Context) {
 		JOIN tags t ON tn.tag_id = t.id
 		JOIN traducciones tr ON tn.traduccion_id = tr.id AND tr.lang_to = $3
 		JOIN noticias n ON tr.noticia_id = n.id
+		LEFT JOIN feeds f ON f.id = n.feed_id
 		LEFT JOIN entity_aliases ea ON LOWER(ea.alias) = LOWER(t.valor) AND ea.tipo = t.tipo
 		WHERE LOWER(COALESCE(ea.canonical_name, t.valor)) = LOWER($1) AND t.tipo = $2%s
 		  AND NOT EXISTS (
@@ -598,7 +607,8 @@ func GetEntityNews(c *gin.Context) {
 
 	query := fmt.Sprintf(`
 		SELECT DISTINCT n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen,''), COALESCE(n.contenido, '') AS contenido, n.url, n.fecha, n.imagen_url,
-		       n.fuente_nombre, n.lang, tr.titulo_trad, tr.resumen_trad, tr.contenido_trad
+		       n.fuente_nombre, n.lang, COALESCE(n.feed_id, 0), COALESCE(f.url, ''),
+		       tr.titulo_trad, tr.resumen_trad, tr.contenido_trad
 		%s
 		ORDER BY n.fecha DESC
 		LIMIT $%d OFFSET $%d`, base, next, next+1)
@@ -616,8 +626,11 @@ func GetEntityNews(c *gin.Context) {
 		var id, titulo, resumen, contenido, url string
 		var fecha *time.Time
 		var img, fuenteNombre, langRaw *string
+		var feedID int64
+		var feedURL string
 		if err := rows.Scan(&id, &titulo, &resumen, &contenido, &url, &fecha, &img,
-			&fuenteNombre, &langRaw, &n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated); err != nil {
+			&fuenteNombre, &langRaw, &feedID, &feedURL,
+			&n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated); err != nil {
 			log.Printf("GetEntityNews: scan error: %v", err)
 			continue
 		}
@@ -626,6 +639,8 @@ func GetEntityNews(c *gin.Context) {
 		n.Resumen = resumen
 		n.Contenido = contenido
 		n.URL = url
+		n.FeedID = feedID
+		n.FeedURL = feedURL
 		if fecha != nil {
 			f := fecha.Format(time.RFC3339)
 			n.Fecha = &f
@@ -677,6 +692,8 @@ func GetNewsByID(c *gin.Context) {
 			n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen, ''), COALESCE(n.contenido, '') AS contenido, n.url, n.fecha, n.imagen_url, 
 		       n.categoria_id, n.pais_id, n.fuente_nombre, n.lang,
 		       n.created_at, n.updated_at,
+		       COALESCE(n.feed_id, 0),
+		       COALESCE(f.url, '') AS feed_url,
 		       t.titulo_trad,
 		       t.resumen_trad,
 		       t.contenido_trad,
@@ -693,6 +710,7 @@ func GetNewsByID(c *gin.Context) {
 		       ) FILTER (WHERE ent.valor IS NOT NULL) as entities,
 		       ec.id as cluster_id
 		FROM noticias n
+		LEFT JOIN feeds f ON f.id = n.feed_id
 		LEFT JOIN traducciones t ON t.noticia_id = n.id AND t.lang_to = $1
 		LEFT JOIN (
 			SELECT tn.noticia_id, t.valor, t.tipo, 1 as cnt, t.wiki_summary, t.wiki_url, t.image_path
@@ -706,7 +724,8 @@ func GetNewsByID(c *gin.Context) {
 		WHERE n.id = $2
 		GROUP BY n.id, n.titulo, n.resumen, n.contenido, n.url, n.fecha, n.imagen_url, 
 		         n.categoria_id, n.pais_id, n.fuente_nombre, n.lang,
-		         n.created_at, n.updated_at,
+		         n.created_at, n.updated_at, n.feed_id,
+		         f.url,
 		         t.titulo_trad, t.resumen_trad, t.contenido_trad, t.lang_to,
 		         ec.id
 	`
@@ -719,11 +738,14 @@ func GetNewsByID(c *gin.Context) {
 	var entitiesJSON *string
 	var clusterID sql.NullInt64
 	var createdAt, updatedAt *time.Time
+	var feedID int64
+	var feedURL string
 
 	err := db.GetPool().QueryRow(c.Request.Context(), sqlQuery, targetLang, id).Scan(
 		&id, &titulo, &resumen, &contenido, &url, &fecha, &imagenURL,
 		&categoriaID, &paisID, &fuenteNombre, &langRaw,
 		&createdAt, &updatedAt,
+		&feedID, &feedURL,
 		&n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated, &n.LangTranslated,
 		&entitiesJSON,
 		&clusterID,
@@ -745,6 +767,8 @@ func GetNewsByID(c *gin.Context) {
 	n.Resumen = resumen
 	n.Contenido = contenido
 	n.URL = url
+	n.FeedID = feedID
+	n.FeedURL = feedURL
 	if fecha != nil {
 		f := fecha.Format(time.RFC3339)
 		n.Fecha = &f
@@ -1278,7 +1302,7 @@ func RefreshEntityStatsStartup() error {
 // de /api/entities se quedaban congelados mientras el corpus crecia. La
 // idea original era un cron de Postgres, pero pg_cron no viene en la
 // imagen pgvector/pgvector:pg16 (y la llamada a cron.schedule esta
-// comentada en init-db/50), asi que el refresco se hace desde aqui.
+// comentada en el esquema), asi que el refresco se hace desde aqui.
 //
 // El refresco hace TRUNCATE + INSERT, asi que bloquea la tabla mientras
 // dura. Se comprueba antes que no haya otro refresco en marcha (el

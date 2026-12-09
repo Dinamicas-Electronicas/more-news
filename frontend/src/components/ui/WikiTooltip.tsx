@@ -4,6 +4,7 @@
 
 import React, { ReactNode, useRef, useEffect } from 'react';
 import { ExternalLink } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface WikiTooltipProps {
   children: ReactNode;
@@ -14,10 +15,7 @@ interface WikiTooltipProps {
 }
 
 export function WikiTooltip({ children, summary, imagePath, wikiUrl, name }: WikiTooltipProps) {
-  if (!summary && !imagePath) {
-    return <span className="text-gray-900">{children}</span>;
-  }
-
+  const { t } = useI18n()
   const tooltipRef = useRef<HTMLDivElement>(null)
 
   // Close tooltip on Escape key
@@ -32,6 +30,10 @@ export function WikiTooltip({ children, summary, imagePath, wikiUrl, name }: Wik
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
   }, [])
+
+  if (!summary && !imagePath) {
+    return <span className="text-rss-text-primary">{children}</span>;
+  }
 
   return (
     <div className="relative group inline-block" role="tooltip">
@@ -54,7 +56,7 @@ export function WikiTooltip({ children, summary, imagePath, wikiUrl, name }: Wik
             <div className="w-full h-44 bg-gray-100 overflow-hidden relative border-b border-gray-100">
               <img 
                 src={imagePath} 
-                alt={`${name} - Wikipedia image`} 
+                alt={t('{{name}} - imagen de Wikipedia', { name })}
                 className="w-full h-full object-cover"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
@@ -63,9 +65,9 @@ export function WikiTooltip({ children, summary, imagePath, wikiUrl, name }: Wik
             </div>
           )}
           <div className="p-4 w-full">
-            <h4 className="font-bold text-gray-900 text-base mb-1">{name}</h4>
+            <h4 className="font-bold text-rss-text-primary text-base mb-1">{name}</h4>
             {summary && (
-              <p className="text-sm text-gray-600 line-clamp-4 leading-relaxed">
+              <p className="text-sm text-rss-text-secondary line-clamp-4 leading-relaxed">
                 {summary}
               </p>
             )}
@@ -77,7 +79,7 @@ export function WikiTooltip({ children, summary, imagePath, wikiUrl, name }: Wik
                 className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-800 transition-colors focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 rounded"
                 onClick={(e) => e.stopPropagation()}
               >
-                Ver en Wikipedia <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                {t('Ver en Wikipedia')} <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             )}
           </div>

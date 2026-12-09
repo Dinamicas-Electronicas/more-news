@@ -14,7 +14,7 @@
    batch 2000). Filtra idiomas inválidos: 'und', 'unknown', 'mul', 'zxx', etc.
    Precondición documentada: sin `lang` no hay jobs.
 
-3. `translator` (`translator/Dockerfile.cpu`, CTranslate2 NLLB-200 int8 CPU):
+3. `translator` (`translator/build script.cpu`, CTranslate2 NLLB-200 int8 CPU):
    `translator/workers/ctranslator_worker.py` reclama por polling SQL
    (`SKIP LOCKED`, `locked_at` >10 min reintenta), traduce título, resumen y
    contenido completo (`contenido_trad`), `status='done'`, `locked_at=NULL`,
@@ -59,13 +59,13 @@ DB_* reales en los tres servicios; `TARGET_LANGS=es`, `SCHEDULER_BATCH/SLEEP`,
 2. No construir dos servicios a la misma imagen en un solo comando (compose
    falla con `AlreadyExists`); construir `translation-scheduler` y arrancar
    el resto con `--no-build`.
-3. `Dockerfile.scheduler` copia `workers/` completo (no un solo script).
+3. `build script.scheduler` copia `workers/` completo (no un solo script).
 
 ## Tasks
 
 - [x] Env DB/Redis en translator (+gpu), scheduler, langdetect.
 - [x] Servicio scheduler + langdetect + imagen compartida.
-- [x] `Dockerfile.scheduler` con `COPY workers/`.
+- [x] `build script.scheduler` con `COPY workers/`.
 - [x] Verificar ciclo lang → pending → done con contenido real.
 - [x] **Orden de bloqueo** (2026-09-25): `process_batch` hacía los
       `UPDATE noticias SET lang=...` en orden `fecha DESC`, solapándose
@@ -80,11 +80,11 @@ DB_* reales en los tres servicios; `TARGET_LANGS=es`, `SCHEDULER_BATCH/SLEEP`,
       supuesta: el modelo NLLB son 916 MB fijos y `translate_batch` añade
       ~28 MB por secuencia, así que `MAX_SEQ_PER_CALL=128` picaba en
       **4383 MB** y volaba el límite; con **32** el pico baja a
-      **1940 MB**. Fijado en `docker-compose.yml` (los tres bloques
+      **1940 MB**. Fijado en `rss/systemd/` (los tres bloques
       `translator*`), `.env` y `.env.example`; límites de memoria
       ajustados a lo medido (`translator*` 4G→3G, `embeddings` 4G→2G,
       `backend` 4G→512M). Verificado: recreados 01:06 UTC,
-      `restarts=0` y ningún OOM posterior. Ojo: `docker inspect
+      `restarts=0` y ningún OOM posterior. Ojo: `nativo inspect
       .State.OOMKilled` se resetea a `false` al reiniciar, la evidencia
       autoritativa es `dmesg -T | grep "Memory cgroup out of memory"`.
 - [x] **Limpieza archivo residual** (2026-10-12): Eliminado

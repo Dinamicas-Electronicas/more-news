@@ -23,7 +23,7 @@
 | 11 | `tts` | servicio | `rss2-tts` | interno :7000 | 3 / 8 G | ✅ |
 | 12 | `backend` | API | `rss2-backend` | **8080 (host)** | 4 / 512 M | ✅ |
 | 13 | `frontend` | SPA | `rss2-frontend` | interno :80 | — | ✅ |
-| 14 | `nginx` | gateway | `nginx:alpine` | **8888 (host)** | — | ✅ |
+| 14 | `API` | gateway | `API:alpine` | **8888 (host)** | — | ✅ |
 | 15 | `wiki` | worker | `rss2-backend` | — | 1 / 512 M | ✅ |
 | 16 | `topics` | worker | `rss2-backend` | — | 2 / 512 M | ✅ |
 | 17 | `related` | worker | `rss2-backend` | — | 2 / 1 G | ✅ |
@@ -38,8 +38,8 @@
 | — | `entityscan` | herramienta | `/entityscan` en `rss2-backend` | — | — | one-shot, bajo demanda |
 | — | `remote-worker` | kit de despliegue | `remote-worker/` | — | — | ⏸ **fuera de este host** |
 
-**Fuera de compose:** 5 contenedores `rss2-backend-run-*` (creados con `docker run` para escalar el
-clustering worker). `docker compose up/down` no los toca. `[DB]`
+**Fuera de compose:** 5 servicios `rss2-backend-run-*` (creados con `nativo run` para escalar el
+clustering worker). `nativo compose up/down` no los toca. `[DB]`
 
 ---
 
@@ -103,7 +103,6 @@ SIGINT/SIGTERM con cancelación de contexto + 2 s de gracia.
 | `SPACY_URL` | `http://spacy:8000` | ❌ sólo en `services.ExtractEntities`, que **nadie llama** |
 | `DEFAULT_LANG` | `es` | sí |
 | `NEWS_PER_PAGE` | `30` | ❌ **nunca leída** (los handlers usan 30 hard-coded) |
-| `DOCKER_COMPOSE_DIR` | `/datos/rss2` | ❌ **nunca leída** |
 | `WIKI_IMAGES_PATH` | `/app/data/wiki_images` | sí |
 | `TTS_URL` | `http://tts:7000` | sí |
 | `TTS_API_KEY` | `""` | sí (cabecera `X-API-Key`) |
@@ -330,7 +329,7 @@ sirve Flask en `:7000` con `threaded=True`.
 | `scripts/check-schema-drift.py` | ~180 | Compara `init-db/` con la BD viva (tablas, columnas, índices, triggers, funciones). Lo que habría detectado las migraciones 51/52 ausentes |
 | `scripts/prepare_tts_models.sh` | 242 | Descarga pesos de OpenVoice V2 y Chatterbox; escribe los manifiestos de voces; `--verify` sólo comprueba |
 | `scripts/setup_tts_test_db.sh` | 84 | Crea `rss_tts_test` y aplica `migrations/add_tts.sql` |
-| `docker-entrypoint-db.sh` | — | Entrypoint de Postgres |
+| `rss2ctl db apply` | — | Entrypoint de Postgres |
 | `backup.sh`, `pre-deploy.sh`, `verify_security.sh`, `migrate_to_secure.sh`, `generate_secure_credentials.sh` | — | Utilidades de despliegue y seguridad |
 | `alias.sh` | — | Alias de comandos |
 | `init-db/` | 66 ficheros | Esquema + migraciones 00→99 |

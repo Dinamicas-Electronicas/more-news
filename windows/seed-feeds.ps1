@@ -1,6 +1,6 @@
 # RSS2 — siembra de feeds para la instalacion Windows.
 #
-# Equivalente a scripts/seed-feeds.sh pero sin Docker: usa el psql.exe
+# Equivalente a scripts/seed-feeds.sh: usa el psql.exe
 # empaquetado y el feeds.csv del repositorio. Es idempotente
 # (ON CONFLICT (url) DO NOTHING), asi que se puede ejecutar en cada upgrade.
 #

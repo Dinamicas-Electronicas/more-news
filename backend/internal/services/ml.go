@@ -264,11 +264,13 @@ func SemanticSearch(ctx context.Context, query, lang string, page, perPage int, 
 			SELECT
 				n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen, ''), COALESCE(n.contenido, ''),
 				n.url, n.fecha, n.imagen_url, n.fuente_nombre, n.lang,
+				COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 				t.titulo_trad, t.resumen_trad, t.contenido_trad,
 				1 - (te.embedding_vector <=> '%s'::vector) AS score
 			FROM traduccion_embeddings te
 			JOIN traducciones t ON te.traduccion_id = t.id
 			JOIN noticias n ON t.noticia_id = n.id
+			LEFT JOIN feeds fd ON fd.id = n.feed_id
 			WHERE te.embedding_vector IS NOT NULL
 			  AND te.embedding_vector::text != '[]'
 			  AND te.embedding_vector::text != '0'
@@ -278,10 +280,12 @@ func SemanticSearch(ctx context.Context, query, lang string, page, perPage int, 
 			SELECT
 				n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen, ''), COALESCE(n.contenido, ''),
 				n.url, n.fecha, n.imagen_url, n.fuente_nombre, n.lang,
+				COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 				t.titulo_trad, t.resumen_trad, t.contenido_trad,
 				1 - (te.embedding_vector <=> '%s'::vector) AS score
 			FROM traduccion_embeddings te
 			JOIN noticias n ON n.id = te.noticia_id
+			LEFT JOIN feeds fd ON fd.id = n.feed_id
 			LEFT JOIN traducciones t ON t.noticia_id = n.id AND t.lang_to = $%d
 			WHERE te.traduccion_id IS NULL
 			  AND te.embedding_vector IS NOT NULL
@@ -311,7 +315,8 @@ func SemanticSearch(ctx context.Context, query, lang string, page, perPage int, 
 		var score float64
 
 		if err := rows.Scan(&id, &titulo, &resumen, &contenido, &url, &fecha, &img,
-			&fuenteNombre, &langRaw, &n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated, &score); err != nil {
+			&fuenteNombre, &langRaw, &n.FeedID, &n.FeedURL,
+			&n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated, &score); err != nil {
 			continue
 		}
 

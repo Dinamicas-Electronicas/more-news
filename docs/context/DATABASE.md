@@ -16,7 +16,7 @@
 | Índices | **212** | `[DB]` |
 | Claves foráneas | **61** | `[DB]` |
 | Extensiones | `vector` (pgvector) | `[DB]` |
-| `shared_buffers` | 1 GB | `[CÓDIGO: docker-compose.yml:21]` |
+| `shared_buffers` | 1 GB | `[CÓDIGO: rss/systemd/:21]` |
 | `effective_cache_size` | 2 GB | `[CÓDIGO]` |
 | `work_mem` | 64 MB | `[CÓDIGO]` |
 | `maintenance_work_mem` | 512 MB | `[CÓDIGO]` |
@@ -216,7 +216,7 @@ Es el índice que hace posible la búsqueda semántica.
 
 ### 4.2 Lecturas secuenciales acumuladas (confirmado)
 
-`pg_stat_user_tables` en el uptime actual del contenedor:
+`pg_stat_user_tables` en el uptime actual del servicio:
 
 | Tabla | `seq_scan` | `seq_tup_read` | Filas |
 |---|---|---|---|
@@ -228,7 +228,7 @@ Es el índice que hace posible la búsqueda semántica.
 Una lectura media de 17.591 filas por scan → ~2,4 M de lecturas completas de la tabla.
 
 **Estado en el momento de la medición:** el contador **no crecía** (delta 0 en una ventana de 20 s) y
-el log de nginx no muestra peticiones a `/api/feeds` en los últimos 30 min → **la tormenta fue
+el log de API no muestra peticiones a `/api/feeds` en los últimos 30 min → **la tormenta fue
 histórica** (probablemente la sesión de frontend o el reset del corpus) y **no está activa ahora**.
 No se ha identificado la causa exacta. `[HIPÓTESIS]`
 
@@ -416,9 +416,9 @@ sin que ninguna consulta mejore (el histórico no se consulta: el `desde` por de
 
 | Procedimiento | Comando | Nota |
 |---|---|---|
-| Reiniciar la base sin perder datos | `docker compose exec -T db psql -f /docker-entrypoint-initdb.d/63-dedupe-noticias.sql` | Idempotente |
+| Reiniciar la base sin perder datos | `psql -f /nativo-entrypoint-initdb.d/63-dedupe-noticias.sql` | Idempotente |
 | Rebuild de `feed_stats` | `TRUNCATE feed_stats; INSERT INTO feed_stats SELECT fuente_nombre, count(*) FROM noticias WHERE fuente_nombre <> '' GROUP BY 1;` | Necesario tras un reset (el trigger no dispara en `TRUNCATE`) |
-| Limpiar la caché tras un cambio de formato | `docker compose exec redis redis-cli FLUSHDB` | `allkeys-lru` + 413 K claves: `FLUSHDB` es el mecanismo real |
+| Limpiar la caché tras un cambio de formato | `redis-cli -u "$REDIS_URL" FLUSHDB` | `allkeys-lru` + 413 K claves: `FLUSHDB` es el mecanismo real |
 | Backup | `pg_dump -Fc -Z 6` a `data/backup/` **y verificar la restauración** | `GET /api/admin/backup` hace `pg_dump` en streaming |
 | Comprobar deriva de esquema | `make check-schema` (`scripts/check-schema-drift.py`) | Compara `init-db/` con la BD viva |
 

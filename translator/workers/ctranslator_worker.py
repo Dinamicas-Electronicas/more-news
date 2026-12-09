@@ -7,7 +7,7 @@
 CTranslate2 Translation Worker para RSS2.
 
 Traduce títulos, resúmenes y contenido completo de noticias.
-Soporta ejecución local (docker-compose) y remota (WebSocket).
+Soporta ejecución como servicio local y remota por WebSocket.
 
 Límites configurables via environment:
 - MAX_SRC_TOKENS: Tokens máximos del texto origen (default: 2048)
@@ -58,7 +58,7 @@ MAX_BODY_CHARS = int(os.environ.get("MAX_BODY_CHARS", "80000"))  # 80k para art�
 BODY_CHARS_CHUNK = int(os.environ.get("BODY_CHARS_CHUNK", "2000"))  # 2k por chunk
 
 # CTranslate2
-CT2_MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "/app/models/nllb-ct2")
+CT2_MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "models/nllb-ct2")
 CT2_DEVICE = os.environ.get("CT2_DEVICE", "cpu")
 CT2_COMPUTE_TYPE = os.environ.get("CT2_COMPUTE_TYPE", "int8")
 CT2_INTRA_THREADS = int(os.environ.get("CT2_INTRA_THREADS", "2"))
@@ -692,7 +692,7 @@ def worker_identity():
     """Identidad estable del worker para translation_stats.
 
     Con varias instancias en el mismo equipo (rss2-translator@2, @3… o
-    `docker compose --scale`), HOSTNAME es el mismo para todas y el panel no
+    instancias systemd), HOSTNAME es el mismo para todas y el panel no
     podía distinguirlas. TRANSLATOR_ID (que fija systemd) desempata.
     """
     host = socket.gethostname() or os.environ.get("HOSTNAME", "")

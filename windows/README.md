@@ -31,10 +31,10 @@ C:\Program Files\RSS2\
   bin\winsw.exe               wrapper de servicios (WinSW 2.12, 640 KB)
   pgsql\                      PostgreSQL 16 portable + pgvector
   ai\                         Python 3.11 embeddable + workers + modelos
-  init-db\                    migraciones .sql
+  database\                   schema.sql + seed/core.sql
   feeds.csv                   lista curada de fuentes
   entity_config.json
-  install.ps1 migrate.ps1 seed-feeds.ps1 uninstall.ps1 verify.ps1
+  install.ps1 seed-feeds.ps1 uninstall.ps1 verify.ps1
   service-xml.ps1             XML de WinSW de cada servicio (install.ps1 lo carga)
 
 C:\ProgramData\RSS2\
@@ -206,7 +206,7 @@ El script:
    opcional pero recomendado en CI);
 4. clona pgvector y lo compila con `nmake /F Makefile.win`;
 5. construye el AI pack (`build-ai.ps1`) con Python embeddable y modelos;
-6. copia `init-db\`, `feeds.csv`, `entity_config.json` y los scripts;
+6. copia `database\`, `feeds.csv`, `entity_config.json` y los scripts;
 7. genera el instalador con Inno Setup.
 
 Para probar sin MSVC/Inno: `make windows` (desde WSL/Git Bash, con
@@ -225,12 +225,12 @@ Inno copia los ficheros, para los servicios de una instalacion anterior
 2. `initdb` con `scram-sha-256`, codificacion UTF8, locale ICU `es` (fallback a
    `C`), puerto **55432** y `listen_addresses=127.0.0.1`;
 3. registra y arranca `RSS2Postgres`;
-4. crea la base `rss` y aplica **solo las migraciones pendientes** con
-   `migrate.ps1` (registro con checksum en `app.schema_migrations`);
+4. crea la base `rss` y aplica `database\schema.sql` + `database\seed\core.sql`
+   (registro con checksum en `app.schema`);
 5. siembra `feeds.csv` si la tabla `feeds` esta vacia;
 6. activa las feature flags SQL disponibles;
 7. escribe `rss2.env` (incluye `SERVER_HOST=127.0.0.1`, `PG_BIN_DIR`,
-   `DOCKER_CONTROL_ENABLED=false`, `REDIS_URL=` vacio);
+   `REDIS_URL=` vacio);
 8. registra cada servicio con **WinSW** (no con `New-Service`: un `.exe` normal
    no implementa el protocolo del SCM y falla con el error 1053);
 9. espera `http://127.0.0.1:8080/health` y **aborta con error visible** si no
@@ -248,20 +248,8 @@ powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" `
   -AppDir "C:\Program Files\RSS2"
 ```
 
-Conserva `pgdata`, `rss2.env`, la contrasena y `SECRET_KEY`; solo aplica las
-migraciones nuevas y reinstala los servicios. Para ver el estado del esquema:
-
-```powershell
-powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode status
-```
-
-Si la base viene de una instalacion anterior al registro de migraciones o de la
-edicion Docker (cuyo entrypoint aplica `init-db/` sin registrar nada), `apply`
-se niega a correr encima. En ese caso, una sola vez:
-
-```powershell
-powershell -File "C:\Program Files\RSS2\migrate.ps1" -AppDir "C:\Program Files\RSS2" -Mode baseline
-```
+Conserva `pgdata`, `rss2.env`, la contrasena y `SECRET_KEY`; reinstala los
+servicios y aplica `database\schema.sql` solo si la base está vacía.
 
 ### Comprobar la instalacion
 
@@ -270,7 +258,7 @@ powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RS
 ```
 
 Muestra la cuenta y el estado de cada servicio, `/health`, la SPA, `pg_dump`,
-migraciones, feeds y noticias. Desde una cuenta estandar omite las
+el esquema, feeds y noticias. Desde una cuenta estandar omite las
 comprobaciones de base de datos (no puede leer `rss2.env`) con un aviso: para
 el diagnostico completo hace falta elevacion.
 
@@ -320,11 +308,9 @@ No se abre ningun puerto en la LAN ni se crean reglas de firewall.
 
 ## Que NO incluye
 
-- **Docker**: no se usa en ningun punto del paquete.
 - **Redis**: la cache es en memoria (`internal/cache/memory.go`).
 - **remote-worker**: cliente de traduccion distribuida; no aplica a una
   instalacion local.
-- **nginx**: el propio `server.exe` sirve la SPA.
 
 ---
 

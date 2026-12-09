@@ -7,14 +7,16 @@ import { apiService, Stats } from '../services/api'
 import { Link, useNavigate } from 'react-router-dom'
 import { 
   Globe, TrendingUp, Activity, Newspaper, 
-  MapPin, Radio, Languages, ArrowUp, ArrowDown, Clock, Hash
+  MapPin, Radio, Languages
 } from 'lucide-react'
 import { useState, useMemo } from 'react'
 import { WorldMap } from '../components/ui/WorldMap'
+import { useI18n } from '../i18n/I18nContext'
 
 // Simple SVG-based bar chart component
 function MiniBarChart({ data, color }: { data: Array<{ hour: string; total: number }>; color: string }) {
-  if (!data || data.length === 0) return <div className="h-full flex items-center justify-center text-gray-500 text-xs">No data</div>
+  const { t } = useI18n()
+  if (!data || data.length === 0) return <div className="h-full flex items-center justify-center text-rss-text-secondary text-xs">{t('Sin datos')}</div>
   
   const max = Math.max(...data.map(d => d.total), 1)
   // Con pocos puntos una barra flex-1 ocupa todo el ancho y parece un bloque;
@@ -46,36 +48,38 @@ function MiniBarChart({ data, color }: { data: Array<{ hour: string; total: numb
 
 // Language bar component
 function LanguageBar({ lang, count, max, flag }: { lang: string; count: number; max: number; flag: string }) {
+  const { formatNumber } = useI18n()
   const width = (count / max) * 100
   return (
     <div className="flex items-center gap-2">
       <span className="text-lg w-7 shrink-0 leading-none">{flag}</span>
-      <span className="w-12 text-xs font-mono text-gray-400">{lang.toUpperCase()}</span>
+      <span className="w-12 text-xs font-mono text-rss-text-secondary">{lang.toUpperCase()}</span>
       <div className="flex-1 h-2 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
         <div 
           className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${width}%`, backgroundColor: '#72FF8A' }}
+          style={{ width: `${width}%`, backgroundColor: '#47B881' }}
         />
       </div>
-      <span className="w-16 text-right text-xs font-mono text-gray-300">{count.toLocaleString()}</span>
+      <span className="w-16 text-right text-xs font-mono text-rss-text-secondary">{formatNumber(count)}</span>
     </div>
   )
 }
 
 // Category bar component  
 function CategoryBar({ name, count, max, color }: { name: string; count: number; max: number; color: string }) {
+  const { formatNumber } = useI18n()
   const width = (count / max) * 100
   return (
     <div className="flex items-center gap-2">
       <span className="w-4 h-4 rounded" style={{ backgroundColor: color }} />
-      <span className="flex-1 text-sm text-gray-300 truncate">{name}</span>
+      <span className="flex-1 text-sm text-rss-text-primary truncate">{name}</span>
       <div className="w-24 h-2 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
         <div 
           className="h-full rounded-full transition-all duration-500"
           style={{ width: `${width}%`, backgroundColor: color }}
         />
       </div>
-      <span className="w-16 text-right text-xs font-mono text-gray-400">{count.toLocaleString()}</span>
+      <span className="w-16 text-right text-xs font-mono text-rss-text-secondary">{formatNumber(count)}</span>
     </div>
   )
 }
@@ -86,11 +90,22 @@ const CATEGORY_COLORS = [
 ]
 
 export function GlobalMonitor() {
+  const { t, locale, formatNumber } = useI18n()
   const { data: stats } = useQuery<Stats>({
     queryKey: ['stats'],
     queryFn: () => apiService.getStats(),
     refetchInterval: 30000,
   })
+
+  // Fallback cuando /stats devuelve 0 fuentes (caché antigua o arranque frío).
+  const missingActiveFeeds = !(stats?.active_feeds || stats?.total_feeds)
+  const { data: activeFeedsFallback } = useQuery({
+    queryKey: ['active-feeds-count'],
+    queryFn: () => apiService.getFeeds({ activo: 'true', per_page: 1 }),
+    enabled: missingActiveFeeds,
+    refetchInterval: 60000,
+  })
+  const activeFeeds = stats?.active_feeds || stats?.total_feeds || activeFeedsFallback?.total || 0
 
   const [timeRange, setTimeRange] = useState<'12h' | '24h' | '2d' | '3d'>('24h')
   const [selectedCountry, setSelectedCountry] = useState<number | undefined>()
@@ -145,17 +160,17 @@ export function GlobalMonitor() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50 flex items-center gap-3">
-            <Globe className="h-6 w-6 text-primary-50" />
-            Global Intelligence
+          <h1 className="text-2xl font-bold text-rss-text-primary flex items-center gap-3">
+            <Globe className="h-6 w-6 text-rss-green-phosphor" />
+            {t('Inteligencia global')}
           </h1>
-          <p className="text-sm text-gray-400 mt-1">
-            Real-time news aggregation and translation monitoring
+          <p className="text-sm text-rss-text-secondary mt-1">
+            {t('Monitorización en tiempo real de la agregación y traducción de noticias')}
           </p>
         </div>
         <div className="flex items-center gap-2 text-xs font-mono">
-          <span className="w-2 h-2 rounded-full bg-primary-50 animate-pulse" />
-          <span className="text-gray-400">Live</span>
+          <span className="w-2 h-2 rounded-full bg-rss-green-phosphor animate-pulse" />
+          <span className="text-rss-text-secondary">{t('En vivo')}</span>
         </div>
       </div>
 
@@ -163,61 +178,58 @@ export function GlobalMonitor() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="panel relative overflow-hidden">
           <div className="absolute inset-0 opacity-10">
-            <MiniBarChart data={activityData.slice(-12)} color="#72FF8A" />
+            <MiniBarChart data={activityData.slice(-12)} color="#47B881" />
           </div>
           <div className="relative">
             <div className="flex items-center gap-2 mb-2">
-              <Newspaper className="h-4 w-4 text-primary-50" />
-              <span className="text-xs font-mono uppercase text-gray-400">Total News</span>
+              <Newspaper className="h-4 w-4 text-rss-green-phosphor" />
+              <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Noticias totales')}</span>
             </div>
-            <div className="text-3xl font-bold text-gray-50 font-mono">
-              {stats?.total_news?.toLocaleString() || '—'}
+            <div className="text-3xl font-bold text-rss-text-primary font-mono">
+              {stats?.total_news?.toLocaleString(locale) || '—'}
             </div>
             <div className="flex items-center gap-3 mt-2 text-xs">
-              <span className="text-gray-400">Today: <span className="text-primary-50 font-mono">{stats?.news_today?.toLocaleString() || 0}</span></span>
-              <span className="text-gray-500">|</span>
-              <span className="text-gray-400">Week: <span className="text-gray-300 font-mono">{stats?.news_this_week?.toLocaleString() || 0}</span></span>
+              <span className="text-rss-text-secondary">{t('Hoy')}: <span className="text-rss-green-phosphor font-mono">{formatNumber(stats?.news_today || 0)}</span></span>
+              <span className="text-rss-text-secondary">|</span>
+              <span className="text-rss-text-secondary">{t('Esta semana')}: <span className="text-rss-text-primary font-mono">{formatNumber(stats?.news_this_week || 0)}</span></span>
             </div>
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
-            <Radio className="h-4 w-4 text-blue-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">Active Feeds</span>
+            <Radio className="h-4 w-4 text-rss-blue" />
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Fuentes activas')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.total_feeds?.toLocaleString() || '—'}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {formatNumber(activeFeeds)}
           </div>
           <div className="flex items-center gap-2 mt-2 text-xs">
-            <span className="text-gray-400">Sources monitored</span>
+            <span className="text-rss-text-secondary">{t('Fuentes monitorizadas')}</span>
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
-            <Hash className="h-4 w-4 text-purple-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">Translated</span>
+            <span className="text-base leading-none" aria-hidden="true">🇪🇸</span>
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Traducidas')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.total_translated?.toLocaleString() || '—'}
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {stats?.total_translated?.toLocaleString(locale) || '—'}
           </div>
           <div className="flex items-center gap-3 mt-2 text-xs">
-            <span className="text-gray-400">Pending: <span className="text-amber-400 font-mono">{stats?.translations_pending || 0}</span></span>
-            <span className="text-gray-400">Error: <span className="text-rss-red font-mono">{stats?.translations_error || 0}</span></span>
+            <span className="text-rss-text-secondary">{t('Pendientes:')} <span className="text-rss-amber font-mono">{formatNumber(stats?.translations_pending || 0)}</span></span>
+            <span className="text-rss-text-secondary">{t('Errores:')} <span className="text-rss-red font-mono">{formatNumber(stats?.translations_error || 0)}</span></span>
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 mb-2">
-            <Activity className="h-4 w-4 text-amber-400" />
-            <span className="text-xs font-mono uppercase text-gray-400">This Month</span>
+            <Activity className="h-4 w-4 text-rss-amber" />
+            <span className="text-xs font-mono uppercase text-rss-text-secondary">{t('Noticias este mes')}</span>
           </div>
-          <div className="text-3xl font-bold text-gray-50 font-mono">
-            {stats?.news_this_month?.toLocaleString() || '—'}
-          </div>
-          <div className="flex items-center gap-2 mt-2 text-xs">
-            <span className="text-gray-400">News aggregated</span>
+          <div className="text-3xl font-bold text-rss-text-primary font-mono">
+            {stats?.news_this_month?.toLocaleString(locale) || '—'}
           </div>
         </div>
       </div>
@@ -226,12 +238,15 @@ export function GlobalMonitor() {
       <div className="panel">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2">
-              <TrendingUp className="h-5 w-5 text-primary-50" />
-              Translation Activity
+            <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-rss-green-phosphor" />
+              {t('Actividad de traducción')}
             </h2>
-            <p className="text-xs text-gray-400 mt-1">
-              {totalActivity.toLocaleString()} translations · {totalItems.toLocaleString()} items processed
+            <p className="text-xs text-rss-text-secondary mt-1">
+              {t('{{count}} traducciones · {{items}} elementos procesados', {
+                count: formatNumber(totalActivity),
+                items: formatNumber(totalItems),
+              })}
             </p>
           </div>
           <div className="flex gap-1">
@@ -241,7 +256,7 @@ export function GlobalMonitor() {
                 onClick={() => setTimeRange(range)}
                 className={`px-3 py-1.5 text-xs font-mono rounded transition-all ${
                   timeRange === range
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-rss-green-bright text-white'
                     : 'bg-rss-bg-secondary text-rss-text-secondary hover:bg-rss-green-dim'
                 }`}
               >
@@ -252,12 +267,12 @@ export function GlobalMonitor() {
         </div>
         
         <div className="h-32">
-          <MiniBarChart data={activityData} color="#72FF8A" />
+          <MiniBarChart data={activityData} color="#47B881" />
         </div>
         
-        <div className="flex justify-between mt-2 text-xs font-mono text-gray-500">
+        <div className="flex justify-between mt-2 text-xs font-mono text-rss-text-secondary">
           {activityData.slice(0, 1).map(d => <span key={d.hour}>{d.hour}</span>)}
-          <span>Now</span>
+          <span>{t('Ahora')}</span>
         </div>
       </div>
 
@@ -266,20 +281,19 @@ export function GlobalMonitor() {
         <div className="panel lg:col-span-2">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2">
-                <MapPin className="h-5 w-5 text-primary-50" />
-                Cobertura global
+              <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2">
+                <MapPin className="h-5 w-5 text-rss-green-phosphor" />
+                {t('Cobertura global')}
               </h2>
-              <p className="text-xs text-gray-400 mt-1">
-                Distribución geográfica de las noticias indexadas. Pasa el cursor por un país y
-                pulsa para filtrar el buscador.
+              <p className="text-xs text-rss-text-secondary mt-1">
+                {t('Distribución geográfica de las noticias indexadas. Pasa el cursor por un país y pulsa para filtrar el buscador.')}
               </p>
             </div>
             <Link
               to="/feeds"
-              className="text-xs text-primary-300 hover:text-primary-50 whitespace-nowrap"
+              className="text-xs text-rss-green-phosphor hover:text-rss-green-dim whitespace-nowrap"
             >
-              Ver fuentes →
+              {t('Ver fuentes')} →
             </Link>
           </div>
           <div className="h-72 sm:h-80 xl:h-[26rem]">
@@ -293,9 +307,9 @@ export function GlobalMonitor() {
         </div>
 
         <div className="panel">
-          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
-            <MapPin className="h-5 w-5 text-primary-50" />
-            Países con más cobertura
+          <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
+            <MapPin className="h-5 w-5 text-rss-green-phosphor" />
+            {t('Países con más cobertura')}
           </h2>
           <div className="space-y-2">
             {(stats?.top_countries || []).slice(0, 10).map((country, idx) => (
@@ -304,21 +318,21 @@ export function GlobalMonitor() {
                 onClick={() => handleCountryClick(country.pais_id)}
                 className="w-full flex items-center gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-rss-bg-secondary transition-colors"
               >
-                <span className="w-4 text-xs font-mono text-gray-500">{idx + 1}</span>
-                <span className="flex-1 truncate text-sm text-gray-300">{country.pais_nombre}</span>
+                <span className="w-4 text-xs font-mono text-rss-text-secondary">{idx + 1}</span>
+                <span className="flex-1 truncate text-sm text-rss-text-primary">{country.pais_nombre}</span>
                 <span className="w-20 h-1.5 shrink-0 bg-rss-bg-secondary border border-rss-border rounded-full overflow-hidden">
                   <span
-                    className="block h-full rounded-full bg-emerald-600"
+                    className="block h-full rounded-full bg-rss-green-bright"
                     style={{ width: `${Math.max(3, (country.count / maxCountryCount) * 100)}%` }}
                   />
                 </span>
-                <span className="w-16 text-right text-xs font-mono text-gray-400">
-                  {country.count.toLocaleString('es-ES')}
+                <span className="w-16 text-right text-xs font-mono text-rss-text-secondary">
+                  {formatNumber(country.count)}
                 </span>
               </button>
             ))}
             {(!stats?.top_countries || stats.top_countries.length === 0) && (
-              <p className="text-xs text-gray-500 py-6 text-center">Sin datos de cobertura todavía</p>
+              <p className="text-xs text-rss-text-secondary py-6 text-center">{t('Sin datos de cobertura todavía')}</p>
             )}
           </div>
         </div>
@@ -328,9 +342,9 @@ export function GlobalMonitor() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Languages */}
         <div className="panel">
-          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
-            <Languages className="h-5 w-5 text-primary-50" />
-            Languages
+          <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
+            <Languages className="h-5 w-5 text-rss-green-phosphor" />
+            {t('Idiomas')}
           </h2>
           <div className="space-y-3">
             {stats?.top_languages?.slice(0, 8).map((lang) => (
@@ -344,17 +358,17 @@ export function GlobalMonitor() {
             ))}
           </div>
           {stats?.top_languages && stats.top_languages.length > 8 && (
-            <p className="text-xs text-gray-500 mt-3 text-center">
-              +{stats.top_languages.length - 8} more languages
+            <p className="text-xs text-rss-text-secondary mt-3 text-center">
+              {t('+{{count}} idiomas más', { count: stats.top_languages.length - 8 })}
             </p>
           )}
         </div>
 
         {/* Categories */}
         <div className="panel">
-          <h2 className="text-lg font-semibold text-gray-50 flex items-center gap-2 mb-4">
-            <Activity className="h-5 w-5 text-primary-50" />
-            Categories
+          <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2 mb-4">
+            <Activity className="h-5 w-5 text-rss-green-phosphor" />
+            {t('Categorías')}
           </h2>
           <div className="space-y-3">
             {stats?.top_categories?.slice(0, 8).map((cat, idx) => (
@@ -368,41 +382,11 @@ export function GlobalMonitor() {
             ))}
           </div>
           {stats?.top_categories && stats.top_categories.length > 8 && (
-            <p className="text-xs text-gray-500 mt-3 text-center">
-              +{stats.top_categories.length - 8} more categories
+            <p className="text-xs text-rss-text-secondary mt-3 text-center">
+              {t('+{{count}} categorías más', { count: stats.top_categories.length - 8 })}
             </p>
           )}
         </div>
-
-        {/* Countries Map (eliminado: ahora ocupa el bloque superior) */}
-      </div>
-
-      {/* Bottom Row - Quick Stats */}
-      <div className="grid grid-cols-3 lg:grid-cols-6 gap-4">
-        <Link to="/search" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">Search</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">News</div>
-        </Link>
-        <Link to="/search?translated_only=true" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">Translated</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">Only</div>
-        </Link>
-        <Link to="/search?semantic=true" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">Semantic</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">Search</div>
-        </Link>
-        <Link to="/populares" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">Entity</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">Network</div>
-        </Link>
-        <Link to="/alertas" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">Alert</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">Center</div>
-        </Link>
-        <Link to="/analisis" className="panel hover:border-primary-500/50 transition-colors group">
-          <div className="text-xs font-mono uppercase text-gray-500 mb-1">News</div>
-          <div className="text-lg font-bold text-gray-50 group-hover:text-primary-50">Evolution</div>
-        </Link>
       </div>
     </div>
   )

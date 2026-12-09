@@ -26,15 +26,15 @@
 
 ```bash
 # 1. Copia verificada ANTES de cualquier migración
-docker compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/backup.dump
-docker compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/backup.dump   # verifica
-docker compose exec -T db pg_restore -U rss -d rss -l /tmp/restore.list /tmp/backup.dump  # lista
+nativo compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/backup.dump
+nativo compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/backup.dump   # verifica
+nativo compose exec -T db pg_restore -U rss -d rss -l /tmp/restore.list /tmp/backup.dump  # lista
 
 # 2. Tras tocar la imagen del backend, recrear las réplicas NO gestionadas por compose
-docker ps --filter name=rss2-backend-run-   # 5 contenedores: NO los toca docker compose
+ps -ef --filter name=rss2-backend-run-   # 5 servicios: NO los toca nativo compose
 
-# 3. nginx usa resolver dinámico: tras recrear `backend` hay que reiniciar nginx
-docker compose restart nginx
+# 3. API usa resolver dinámico: tras recrear `backend` hay que reiniciar API
+systemctl restart API
 ```
 
 ---
@@ -78,7 +78,7 @@ nuevas P-09 (horizonte del backlog) y P-10 (recortar la oferta).
 1. **W0 antes que nada.** Con los tests rojos no se puede distinguir "mi cambio rompió algo" de
    "ya estaba roto".
 2. **W1 (métricas) antes que W3/W7/W8**: sin medir, la optimización es una opinión.
-3. **W2/W4/W5 en paralelo**: no se tocan entre sí (el único solape es `docker-compose.yml`, que
+3. **W2/W4/W5 en paralelo**: no se tocan entre sí (el único solape es `rss/systemd/`, que
    exige serializar los commits).
 4. **W6/W7/W8 requieren decisiones del propietario** (ver `DECISIONS.md` Parte C).
 5. **W6.0 (migración) es un commit propio y reversible**, antes de la funcionalidad.
@@ -99,7 +99,7 @@ nuevas P-09 (horizonte del backlog) y P-10 (recortar la oferta).
 | ISS-016a | Los tests de alertas deben **enviar un JWT** o hacer `t.Skip` si la API responde 401 | `backend/internal/entitycheck/alertas_api_test.go` | Bajo |
 | ISS-016b | `checkPopulares` no debe tratar `total == 0` como error (la API lo devuelve **a propósito** en la ruta con `country_id`): comprobar `len(r.Entities) > 0` | `backend/internal/entitycheck/api_test.go:79-82` | Bajo |
 | ISS-017 | **Re-ejecutar el seed del blocklist**: `make entities-scan` (dry-run) → revisar → `make entities-scan-apply` | `entityscan` (binario) | 🟠 **Escribe en `entity_blocklist`** — revisar el dry-run |
-| ISS-018 | Instalar Node.js (nvm o apt) **o** documentar que los tests del frontend sólo corren en Docker/CI | entorno | Bajo |
+| ISS-018 | Instalar Node.js (nvm o apt) **o** documentar que los tests del frontend sólo corren en nativo/CI | entorno | Bajo |
 
 **Nota sobre ISS-017.** Es la única acción de todo el plan que **escribe datos de producción**.
 Justificación: el blocklist se sembró antes del truncado del corpus (2026-10-25) y hoy hay un falso
@@ -208,7 +208,7 @@ curl -s "http://localhost:8888/api/search?q=ucrania&lang=es&per_page=1" | grep -
 | ISS-003b | `GetFeeds`: dejar de ordenar por `p.nombre`/`c.nombre` (columnas de tablas unidas). Ordenar por `feeds` o enrich en Go | `backend/internal/handlers/feed.go:102-115` | La consulta más cara de la API |
 | ISS-024 | Escribir `embedding_vector` por lotes (`execute_values` con la expresión vectorial, o `COPY` a tabla temporal + `INSERT…SELECT`) | `workers/embeddings_worker.py:206-312` | −128 idas y vueltas por lote |
 | ISS-023 | No resetear el cursor a `None` cuando el lote viene vacío | `workers/embeddings_worker.py:466-472` | Evita re-escanear `noticias` cada 5 s en reposo |
-| ISS-004 | Envolver `resp.Body` con `io.LimitReader` (p. ej. 16 MB) antes de `fp.Parse`; devolver error explícito si se excede | `rss-ingestor-go/main.go:407` | Cierra la vía de OOM (límite del contenedor: 512 MB) |
+| ISS-004 | Envolver `resp.Body` con `io.LimitReader` (p. ej. 16 MB) antes de `fp.Parse`; devolver error explícito si se excede | `rss-ingestor-go/main.go:407` | Cierra la vía de OOM (límite del servicio: 512 MB) |
 | ISS-026 | Reutilizar `normalizeURL` en el scraper para el id | `backend/cmd/scraper/main.go:354` | Evita duplicados ingestor↔scraper |
 | ISS-022 | `FOR UPDATE … OF t` en el traductor (deja de bloquear `noticias`) y mover el `commit` **después** del `UPDATE locked_at` | `translator/workers/ctranslator_worker.py:456-463, 680-693` | Menos contención con `langdetect`/`topics`; cierra la ventana de doble reclamo |
 
@@ -233,17 +233,17 @@ horario de ingesta** o con `CREATE INDEX CONCURRENTLY` (no bloquea escrituras, p
 
 | # | Acción | Fichero |
 |---|---|---|
-| ISS-010a | Sustituir los valores fijos de compose por `${VAR:-default}`: `RSS_MAX_WORKERS`, `RSS_POKE_INTERVAL_MIN`, `EMB_BATCH`, `EMB_LIMIT`, `ALERTS_SCAN_INTERVAL_MIN`, `TTS_MAX_ATTEMPTS` (este último **no** llega hoy al backend) | `docker-compose.yml` |
-| ISS-010b | **Eliminar código muerto**: `handlers.GetAdminStats`, `handlers.GetModelDownloadURL`, `services.Translate`, `services.ExtractEntities`, `config.{JWTExpiration(ya…), NEWSPerPage, OllamaURL, DockerComposeDir}`, `cache.{NewsKey, EntityKey, StatsTopKey}` + sus invalidaciones, `services/apiClient.ts` + `contexts/AppContext.tsx`, páginas `Home/LoginPage/OnboardingPage/SettingsPage/Layout`, el `Dockerfile` de la raíz, el binario `rss-ingestor-go/rss-ingestor` versionado en git | varios |
+| ISS-010a | Sustituir los valores fijos de compose por `${VAR:-default}`: `RSS_MAX_WORKERS`, `RSS_POKE_INTERVAL_MIN`, `EMB_BATCH`, `EMB_LIMIT`, `ALERTS_SCAN_INTERVAL_MIN`, `TTS_MAX_ATTEMPTS` (este último **no** llega hoy al backend) | `rss/systemd/` |
+| ISS-010b | **Eliminar código muerto**: `handlers.GetAdminStats`, `handlers.GetModelDownloadURL`, `services.Translate`, `services.ExtractEntities`, `config.{JWTExpiration(ya…), NEWSPerPage, OllamaURL, nativoComposeDir}`, `cache.{NewsKey, EntityKey, StatsTopKey}` + sus invalidaciones, `services/apiClient.ts` + `contexts/AppContext.tsx`, páginas `Home/LoginPage/OnboardingPage/SettingsPage/Layout`, el `build script` de la raíz, el binario `rss-ingestor-go/rss-ingestor` versionado en git | varios |
 | ISS-010c | `NER_LANG`: o se usa para filtrar los `lang_to` que se procesan, o se elimina | `workers/ner_worker.py:46` |
-| ISS-020 | `depends_on: db: service_healthy` también en `translator` y `translator-gpu` | `docker-compose.yml` |
-| ISS-008 | Diagnosticar por qué la cola Redis del TTS no conecta (`REDIS_URL` del contenedor es válida). Si es intencionado, **eliminar el `LPUSH`** y dejar Postgres como único mecanismo | `workers/tts/queue.py`, `backend/internal/cache/redis.go:109-119` |
-| ISS-025 | Redis `--maxmemory-policy volatile-lru` (sólo evicta claves con TTL) o TTL a `tts:queue` | `docker-compose.yml` (servicio `redis`) |
+| ISS-020 | `depends_on: db: service_healthy` también en `translator` y `translator-gpu` | `rss/systemd/` |
+| ISS-008 | Diagnosticar por qué la cola Redis del TTS no conecta (`REDIS_URL` del servicio es válida). Si es intencionado, **eliminar el `LPUSH`** y dejar Postgres como único mecanismo | `workers/tts/queue.py`, `backend/internal/cache/redis.go:109-119` |
+| ISS-025 | Redis `--maxmemory-policy volatile-lru` (sólo evicta claves con TTL) o TTL a `tts:queue` | `rss/systemd/` (servicio `redis`) |
 
 **Verificación.**
 ```bash
 # ISS-010a: cambiar una variable en .env y comprobar que surte efecto
-docker compose config | grep RSS_MAX_WORKERS
+rss2ctl status | grep RSS_MAX_WORKERS
 # ISS-010b: buscar residuos
 grep -rn "GetAdminStats\|services.Translate\|apiClient" --include=*.go --include=*.ts --include=*.tsx .
 ```
@@ -365,7 +365,7 @@ sistema). El propietario pidió explícitamente *"primero las más recientes"*, 
 #   1) MAX_SRC_TOKENS=1024 MAX_NEW_TOKENS=1024 MAX_SEQ_PER_CALL=8  → medir items/min y RSS
 #   2) MAX_SRC_TOKENS=1024 MAX_NEW_TOKENS=1024 MAX_SEQ_PER_CALL=16 → medir items/min y RSS
 #   3) MAX_SRC_TOKENS=2048 MAX_NEW_TOKENS=2048 MAX_SEQ_PER_CALL=8  → referencia (config actual)
-# RSS del contenedor: docker stats rss2_translator --no-stream
+# RSS del servicio: ps -o rss rss2_translator --no-stream
 # Regla: el pico de RSS debe quedar < 2,5 GB (margen bajo el límite de 3 GB)
 ```
 ⚠️ **El cgroup cuenta las páginas swapeadas**: subir el lote sin medir puede provocar un OOM
@@ -390,7 +390,7 @@ suma su throughput sin tocar el host principal.
 
 #### W7.3 — Escala vertical: GPU
 
-El perfil `gpu` ya existe (`translator-gpu`, `translator/Dockerfile.gpu`, `float16`/cuda).
+El perfil `gpu` ya existe (`translator-gpu`, `rss/scripts/ai-setup.sh`, `float16`/cuda).
 Con `MAX_SEQ_PER_CALL` hasta 128 en GPU, un translator-GPU podría cubrir **gran parte del hueco
 por sí solo**.
 
@@ -411,9 +411,9 @@ Herramienta existente: el borrado masivo con su precondición 428 (`POST /api/fe
 
 | Prohibido | Motivo |
 |---|---|
-| Subir `MAX_SEQ_PER_CALL` sin medir el RSS | 32 → ~3,1 GiB ⇒ **OOM** con el límite de 3 GB. Las mediciones están en `docker-compose.yml:97-99` |
-| Ampliar el swap del host esperando que lo arregle | El cgroup cuenta las páginas swapeadas: el pico del **contenedor** es el límite |
-| Añadir más contenedores `translator` en esta máquina | 4 cores, load ≈15. La CPU ya es el recurso escaso |
+| Subir `MAX_SEQ_PER_CALL` sin medir el RSS | 32 → ~3,1 GiB ⇒ **OOM** con el límite de 3 GB. Las mediciones están en `rss/systemd/:97-99` |
+| Ampliar el swap del host esperando que lo arregle | El cgroup cuenta las páginas swapeadas: el pico del **servicio** es el límite |
+| Añadir más servicios `translator` en esta máquina | 4 cores, load ≈15. La CPU ya es el recurso escaso |
 | Cambiar `feeds.traducido` | Es una lista curada a mano |
 
 #### W7.5 — El reparto justo (opcional, decisión del propietario)
@@ -504,7 +504,7 @@ Con las métricas de W1: series de `pending` (debe bajar) y de items/min (debe s
 
 | # | Acción | Nota |
 |---|---|---|
-| W8.2a | `Dockerfile.tts` con torch **CUDA** + perfil de compose | El contenedor ya tiene 8 GB de límite |
+| W8.2a | `scripts/ai-setup.sh` con torch **CUDA** + perfil de compose | El servicio ya tiene 8 GB de límite |
 | W8.2b | **Evaluar la paralelización**: Chatterbox es stateful (el clonado muta `model.conds`) y el servicio usa un lock ⇒ paralelizar exige un modelo por proceso o un modelo por voz | ⚠️ Es el punto más delicado de todo el plan |
 | W8.2c | Precargar el motor de la voz por defecto **de cada voz activa**, no sólo el default | Hoy la primera locución tras un reinicio espera 91 s de carga |
 
@@ -599,8 +599,8 @@ salida **no lleva marca de agua antiabuso**. Al sacarlo de producción desaparec
 | Regresión silenciosa en el ingestor | `textclean` tiene 28 tests + fuzz; ejecutar `make parity` y `go test` en cada commit |
 | El consumidor del Noticiario (`translated_only`) cambia de comportamiento al tocar `search.go` | Verificar `/api/search` con `translated_only=true` **y** `LEFT JOIN` (ISS-003/ISS-011 tocan ese mismo fichero) |
 | Un `CREATE INDEX` bloquea la ingesta | `CREATE INDEX CONCURRENTLY` o fuera de la ventana de ingesta |
-| Subir la carga de la CPU del host | El host está sobrecargado (load ≈15 con 4 cores). Antes de añadir contenedores, medir |
-| Un despliegue recrea el backend y nginx conserva la IP vieja | `docker compose restart nginx` tras cualquier recreación de `backend` |
+| Subir la carga de la CPU del host | El host está sobrecargado (load ≈15 con 4 cores). Antes de añadir servicios, medir |
+| Un despliegue recrea el backend y API conserva la IP vieja | `systemctl restart API` tras cualquier recreación de `backend` |
 | Se pierde el trabajo de los `rss2-backend-run-*` | Recrearlos a mano tras cambiar la imagen del backend |
 
 ---
@@ -623,19 +623,19 @@ salida **no lleva marca de agua antiabuso**. Al sacarlo de producción desaparec
 
 ```bash
 # 1. Copia verificada
-docker compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/pre-wave.dump
-docker compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/pre-wave.dump
+nativo compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/pre-wave.dump
+nativo compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/pre-wave.dump
 
 # 2. Construir (de uno en uno: misma etiqueta de imagen para varios servicios)
-docker compose build backend
-docker compose build ingestion-scheduler && docker compose build embeddings
+make build backend
+make build ingestion-scheduler && make build embeddings
 
 # 3. Recrear sólo lo necesario
-docker compose up -d --no-deps --force-recreate backend
-docker compose restart nginx                      # resolver dinámico
+rss2ctl start --no-deps --force-recreate backend
+systemctl restart API                      # resolver dinámico
 
 # 4. Recrear las réplicas NO gestionadas por compose
-docker ps --filter name=rss2-backend-run-        # recrear a mano si cambió la imagen
+ps -ef --filter name=rss2-backend-run-        # recrear a mano si cambió la imagen
 
 # 5. Verificar
 curl -s localhost:8888/health

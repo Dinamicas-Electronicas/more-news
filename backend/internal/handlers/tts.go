@@ -190,7 +190,7 @@ func ListTTSVoice(c *gin.Context) {
 
 // CreateTTSVoice registra una muestra de voz propia.
 // La muestra se guarda en el volumen del servicio de TTS, nunca en el
-// backend ni en un directorio publicado por nginx.
+// backend ni en un directorio publicado por un proxy externo.
 // @Summary Registra una muestra de voz
 // @Tags tts
 // @Accept mp3
@@ -1263,7 +1263,7 @@ func GetTTSAudio(c *gin.Context) {
 // GetTTSAudioFile sirve el archivo de audio.
 //
 // El archivo se sirve desde el backend con autenticacion: no esta publicado
-// por nginx y no se puede descargar sin token.
+// por un proxy externo y no se puede descargar sin token.
 // @Summary Descarga el audio generado
 // @Tags tts
 // @Produce audio/wav

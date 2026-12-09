@@ -6,10 +6,12 @@ import { useState, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../services/api'
 import { WikiTooltip } from '../components/ui/WikiTooltip'
+import { SourceBadge } from '../components/ui/SourceBadge'
 import { SaveSearchModal } from '../components/SaveSearchModal'
 import { EntityGraph } from '../components/ui/EntityGraph'
 import { useApiSavedSearches } from '../hooks/useApiFavorites'
 import { Bookmark, Network, ChevronDown, ChevronUp } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface Entity {
   valor: string
@@ -36,17 +38,17 @@ interface ConfigModal {
 }
 
 const TIPOS = [
-  { value: 'persona', label: '👤 Person', color: 'bg-blue-900/30 text-blue-400 border border-blue-500/30' },
-  { value: 'organizacion', label: '🏢 Organization', color: 'bg-purple-900/30 text-purple-400 border border-purple-500/30' },
-  { value: 'lugar', label: '📍 Place', color: 'bg-green-900/30 text-green-400 border border-green-500/30' },
-  { value: 'tema', label: '📰 Topic', color: 'bg-amber-900/30 text-amber-400 border border-amber-500/30' },
+  { value: 'persona', label: '👤 Persona', color: 'bg-blue-900/30 text-blue-400 border border-blue-500/30' },
+  { value: 'organizacion', label: '🏢 Organización', color: 'bg-purple-900/30 text-purple-400 border border-purple-500/30' },
+  { value: 'lugar', label: '📍 Lugar', color: 'bg-green-900/30 text-green-400 border border-green-500/30' },
+  { value: 'tema', label: '📰 Tema', color: 'bg-amber-900/30 text-amber-400 border border-amber-500/30' },
 ]
 
 const TIMELINE_WINDOWS: { key: string; label: string; title: string; days: number }[] = [
-  { key: '1', label: '24h', title: 'last 24 hours', days: 1 },
-  { key: '2', label: '2d', title: 'last 2 days', days: 2 },
-  { key: '3', label: '3d', title: 'last 3 days', days: 3 },
-  { key: '7', label: '7d', title: 'last 7 days', days: 7 },
+  { key: '1', label: '24h', title: 'últimas 24 horas', days: 1 },
+  { key: '2', label: '2d', title: 'últimos 2 días', days: 2 },
+  { key: '3', label: '3d', title: 'últimos 3 días', days: 3 },
+  { key: '7', label: '7d', title: 'últimos 7 días', days: 7 },
 ]
 
 function getTipoInfo(tipo: string) {
@@ -54,6 +56,7 @@ function getTipoInfo(tipo: string) {
 }
 
 export function Populares() {
+  const { t, formatNumber, formatDate } = useI18n()
   const [entities, setEntities] = useState<Entity[]>([])
   const [categories, setCategories] = useState<Category[]>([])
   const [countries, setCountries] = useState<Country[]>([])
@@ -74,7 +77,7 @@ export function Populares() {
 
   const [newsModal, setNewsModal] = useState<Entity | null>(null)
   const [newsModalMode, setNewsModalMode] = useState<'news' | 'timeline'>('news')
-  const [timelineLabel, setTimelineLabel] = useState('last 24 hours')
+  const [timelineLabel, setTimelineLabel] = useState('últimas 24 horas')
   const [entityNews, setEntityNews] = useState<any[]>([])
   const [newsLoading, setNewsLoading] = useState(false)
   const [newsTotal, setNewsTotal] = useState(0)
@@ -159,7 +162,7 @@ export function Populares() {
     const timeout = setTimeout(() => {
       if (newsAbortRef.current) {
         newsAbortRef.current.abort()
-        setNewsError('Request timed out. This entity may have too much data.')
+        setNewsError(t('Se agotó el tiempo de espera. Esta entidad puede tener demasiados datos.'))
         setNewsLoading(false)
       }
     }, 60000)
@@ -179,7 +182,7 @@ export function Populares() {
         return
       }
       console.error(err)
-      setNewsError('Failed to load news. Please try again.')
+      setNewsError(t('No se pudieron cargar las noticias. Inténtalo de nuevo.'))
     } finally {
       setNewsLoading(false)
     }
@@ -203,7 +206,7 @@ export function Populares() {
     const timeout = setTimeout(() => {
       if (newsAbortRef.current) {
         newsAbortRef.current.abort()
-        setNewsError('Request timed out. This entity may have too much data.')
+        setNewsError(t('Se agotó el tiempo de espera. Esta entidad puede tener demasiados datos.'))
         setNewsLoading(false)
       }
     }, 60000)
@@ -224,7 +227,7 @@ export function Populares() {
         return
       }
       console.error(err)
-      setNewsError('Failed to load news. Please try again.')
+      setNewsError(t('No se pudieron cargar las noticias. Inténtalo de nuevo.'))
     } finally {
       setNewsLoading(false)
     }
@@ -238,11 +241,11 @@ export function Populares() {
         valor: configModal.entity.valor,
         new_tipo: newTipo,
       })
-      setSuccessMsg(`✅ Type changed to "${getTipoInfo(newTipo).label}"`)
+      setSuccessMsg(t('✅ Tipo cambiado a «{{tipo}}»', { tipo: t(getTipoInfo(newTipo).label) }))
       setConfigModal(null)
       fetchEntities()
     } catch (err: any) {
-      setSuccessMsg(`❌ Error: ${err?.response?.data?.error || 'Unknown error'}`)
+      setSuccessMsg(t('❌ Error: {{error}}', { error: err?.response?.data?.error || t('Error desconocido') }))
     } finally {
       setSaving(false)
     }
@@ -262,11 +265,14 @@ export function Populares() {
         canonical_name: canonicalInput.trim(),
         tipo: configModal?.entity.tipo || newTipo,
       })
-      setSuccessMsg(`✅ ${aliasesList.length} aliases created and merged into "${canonicalInput}"`)
+      setSuccessMsg(t('✅ {{count}} alias creados y fusionados en «{{name}}»', {
+        count: formatNumber(aliasesList.length),
+        name: canonicalInput,
+      }))
       setAliasInput('')
       fetchEntities()
     } catch (err: any) {
-      setSuccessMsg(`❌ Error: ${err?.response?.data?.error || 'Alias already exists'}`)
+      setSuccessMsg(t('❌ Error: {{error}}', { error: err?.response?.data?.error || t('El alias ya existe') }))
     } finally {
       setSaving(false)
     }
@@ -292,9 +298,12 @@ export function Populares() {
     formData.append('file', file)
     try {
       const res = await api.post('/admin/aliases/import', formData, { headers: { 'Content-Type': 'multipart/form-data' } })
-      alert(`✅ Imported: ${res.data.inserted}, Skipped: ${res.data.skipped}`)
+      alert(t('✅ Importados: {{inserted}}, omitidos: {{skipped}}', {
+        inserted: formatNumber(res.data.inserted),
+        skipped: formatNumber(res.data.skipped),
+      }))
       e.target.value = ''
-    } catch { alert('❌ Error importing CSV') }
+    } catch { alert(t('❌ Error al importar el CSV')) }
   }
 
   const handleBackupDB = async () => {
@@ -309,7 +318,7 @@ export function Populares() {
       link.click()
       link.remove()
     } catch (err: any) {
-      alert('❌ Error generating backup. Check that pg_dump is available.')
+      alert(t('❌ Error al generar la copia de seguridad. Comprueba que pg_dump esté disponible.'))
     }
   }
 
@@ -319,8 +328,8 @@ export function Populares() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50">Entity Network</h1>
-          <p className="text-sm text-gray-400 mt-1">Explore entities, people, places and organizations</p>
+          <h1 className="text-2xl font-bold text-rss-text-primary">{t('Red de entidades')}</h1>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Explora entidades, personas, lugares y organizaciones')}</p>
         </div>
       </div>
 
@@ -331,20 +340,20 @@ export function Populares() {
           className={`px-4 py-2 text-sm font-medium rounded-t transition-colors ${
             viewMode === 'list' 
               ? 'bg-rss-green-dim/20 text-rss-green-phosphor border-b-2 border-rss-green-phosphor' 
-              : 'text-gray-400 hover:text-gray-200'
+              : 'text-rss-text-secondary hover:text-rss-text-primary'
           }`}
         >
-          📋 List View
+          📋 {t('Vista de lista')}
         </button>
         <button
           onClick={() => setViewMode('network')}
           className={`px-4 py-2 text-sm font-medium rounded-t transition-colors ${
             viewMode === 'network' 
               ? 'bg-rss-green-dim/20 text-rss-green-phosphor border-b-2 border-rss-green-phosphor' 
-              : 'text-gray-400 hover:text-gray-200'
+              : 'text-rss-text-secondary hover:text-rss-text-primary'
           }`}
         >
-          🔗 Network Graph
+          🔗 {t('Grafo de red')}
         </button>
       </div>
 
@@ -363,23 +372,23 @@ export function Populares() {
             onClick={() => setAllExpanded(p => !p)}
             className="px-3 py-1.5 text-sm border border-gray-700 rounded hover:bg-gray-800 transition-colors"
           >
-            {allExpanded ? <><ChevronUp className="w-4 h-4 inline" /> Collapse all</> : <><ChevronDown className="w-4 h-4 inline" /> Expand all</>}
+            {allExpanded ? <><ChevronUp className="w-4 h-4 inline" /> {t('Contraer todo')}</> : <><ChevronDown className="w-4 h-4 inline" /> {t('Expandir todo')}</>}
           </button>
         </div>
         <div className="flex flex-wrap gap-2">
           <button onClick={handleExportAliases} className="px-3 py-1.5 text-sm border border-gray-700 rounded hover:bg-gray-800">
-            📤 Export aliases
+            📤 {t('Exportar alias')}
           </button>
           <label className="px-3 py-1.5 text-sm border border-gray-700 rounded hover:bg-gray-800 cursor-pointer">
-            📥 Import aliases
+            📥 {t('Importar alias')}
             <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportAliases} className="hidden" />
           </label>
           <button onClick={handleBackupDB} className="px-3 py-1.5 text-sm bg-amber-600 hover:bg-amber-500 text-white rounded font-medium">
-            💾 Backup DB
+            💾 {t('Copia de la base de datos')}
           </button>
           {hasEntityFilters && (
             <button onClick={() => setShowSaveModal(true)} className="px-3 py-1.5 text-sm border border-gray-700 rounded hover:bg-gray-800">
-              <Bookmark className="h-4 w-4 inline mr-1" /> Save
+              <Bookmark className="h-4 w-4 inline mr-1" /> {t('Guardar')}
             </button>
           )}
         </div>
@@ -389,48 +398,48 @@ export function Populares() {
       <div className="panel">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Type</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Tipo')}</label>
             <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="input">
-              {TIPOS.map(t => (
-                <option key={t.value} value={t.value}>{t.label}</option>
+              {TIPOS.map(item => (
+                <option key={item.value} value={item.value}>{t(item.label)}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Country</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('País')}</label>
             <select value={countryId} onChange={(e) => setCountryId(e.target.value)} className="input">
-              <option value="">🌍 Global</option>
+              <option value="">🌍 {t('Global')}</option>
               {countries.map(c => (
                 <option key={c.id} value={c.id}>{c.nombre}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Category</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Categoría')}</label>
             <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className="input">
-              <option value="">All categories</option>
+              <option value="">{t('Todas las categorías')}</option>
               {categories.map(c => (
                 <option key={c.id} value={c.id}>{c.nombre}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Sort by</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Ordenar por')}</label>
             <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="input">
-              <option value="count">Most mentions</option>
-              <option value="name">Name A-Z</option>
-              <option value="recent">Most recent</option>
+              <option value="count">{t('Más menciones')}</option>
+              <option value="name">{t('Nombre A-Z')}</option>
+              <option value="recent">{t('Más recientes')}</option>
             </select>
           </div>
           <div>
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Search</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Buscar')}</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && setActiveSearch(searchQuery)}
-                placeholder="Term or alias..."
+                placeholder={t('Término o alias...')}
                 className="input flex-1"
               />
               <button
@@ -450,15 +459,15 @@ export function Populares() {
           <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary-50" />
         </div>
       ) : entities.length === 0 ? (
-        <div className="panel p-16 text-center text-gray-400">
+        <div className="panel p-16 text-center text-rss-text-secondary">
           <Network className="w-12 h-12 mx-auto mb-4 text-gray-600" />
-          No entities found
+          {t('No se encontraron entidades')}
         </div>
       ) : (
         <div className="panel overflow-hidden">
           <div className="p-4 border-b border-gray-700">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-gray-400 font-mono">{entities.length} entities</span>
+              <span className="text-sm text-rss-text-secondary font-mono">{t('{{count}} entidades', { count: formatNumber(entities.length) })}</span>
             </div>
           </div>
           <div className="p-4 space-y-2">
@@ -485,33 +494,33 @@ export function Populares() {
                           <WikiTooltip name={entity.valor} summary={entity.wiki_summary} imagePath={entity.image_path} wikiUrl={entity.wiki_url}>
                             <span className="font-semibold text-lg text-primary-50 hover:text-primary-300 transition-colors">{entity.valor}</span>
                           </WikiTooltip>
-                          <span className="text-sm text-gray-500 shrink-0 font-mono">#{entity.count}</span>
+                          <span className="text-sm text-rss-text-secondary shrink-0 font-mono">#{formatNumber(entity.count)}</span>
                         </div>
                         {entity.wiki_summary && (
-                          <p className="text-sm text-gray-400 mt-1 line-clamp-2 leading-relaxed">{entity.wiki_summary}</p>
+                          <p className="text-sm text-rss-text-secondary mt-1 line-clamp-2 leading-relaxed">{entity.wiki_summary}</p>
                         )}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className={`inline-flex items-center px-3 py-1 rounded-lg text-sm font-semibold ${tipoInfo.color}`}>
-                        {tipoInfo.label}
+                        {t(tipoInfo.label)}
                       </span>
-                      <span className="text-gray-500">{entity.count}</span>
+                      <span className="text-rss-text-secondary">{formatNumber(entity.count)}</span>
                     </div>
                   </div>
                   {isExpanded && (
                     <div className="p-3 pt-0">
                       <div className="flex items-center gap-2 mb-2">
                         <button onClick={() => openNews(entity)} className="px-2 py-1 text-xs rounded border border-gray-700 hover:bg-gray-800 transition-colors">
-                          🔍 View news
+                          🔍 {t('Ver noticias')}
                         </button>
                         <button onClick={() => openConfig(entity)} className="px-2 py-1 text-xs rounded border border-gray-700 hover:bg-gray-800 transition-colors">
-                          ⚙️ Configure
+                          ⚙️ {t('Configurar')}
                         </button>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {TIMELINE_WINDOWS.map((win) => (
-                          <button key={win.key} onClick={() => openTimeline(entity, win)} className="inline-flex items-center px-2 py-0.5 text-xs rounded bg-primary-900/30 text-primary-50 hover:bg-primary-900/50 border border-primary-500/30 transition-colors" title={win.title}>
+                          <button key={win.key} onClick={() => openTimeline(entity, win)} className="inline-flex items-center px-2 py-0.5 text-xs rounded bg-primary-900/30 text-primary-50 hover:bg-primary-900/50 border border-primary-500/30 transition-colors" title={t(win.title)}>
                             {win.label}
                           </button>
                         ))}
@@ -528,12 +537,12 @@ export function Populares() {
       {/* Pagination */}
       {!loading && entities.length > 0 && totalPages > 1 && (
         <div className="flex items-center justify-between gap-4 bg-gray-900 p-4 rounded-lg border border-gray-700">
-          <div className="text-gray-400 text-sm">
-            Page <span className="font-semibold text-gray-50">{page}</span> of <span className="font-semibold text-gray-50">{totalPages}</span>
+          <div className="text-rss-text-secondary text-sm">
+            {t('Página')} <span className="font-semibold text-rss-text-primary">{formatNumber(page)}</span> {t('de')} <span className="font-semibold text-rss-text-primary">{formatNumber(totalPages)}</span>
           </div>
           <div className="flex gap-2">
-            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="btn-secondary disabled:opacity-50">Previous</button>
-            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="btn-secondary disabled:opacity-50">Next</button>
+            <button onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1} className="btn-secondary disabled:opacity-50">{t('Anterior')}</button>
+            <button onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page >= totalPages} className="btn-secondary disabled:opacity-50">{t('Siguiente')}</button>
           </div>
         </div>
       )}
@@ -548,54 +557,54 @@ export function Populares() {
               )}
               <div>
                 <h2 className="text-xl font-bold text-gray-50">{configModal.entity.valor}</h2>
-                <p className="text-sm text-gray-400 mt-1">Configure entity</p>
+                <p className="text-sm text-gray-400 mt-1">{t('Configurar entidad')}</p>
               </div>
               <button onClick={closeConfig} className="text-gray-400 hover:text-gray-200 text-xl leading-none">✕</button>
             </div>
             <div className="flex border-b border-gray-700">
               <button onClick={() => { setActiveTab('tipo'); setSuccessMsg('') }} className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'tipo' ? 'border-b-2 border-primary-50 text-primary-50' : 'text-gray-400 hover:text-gray-200'}`}>
-                🔄 Change type
+                🔄 {t('Cambiar tipo')}
               </button>
               <button onClick={() => { setActiveTab('alias'); setSuccessMsg('') }} className={`flex-1 py-3 text-sm font-medium transition-colors ${activeTab === 'alias' ? 'border-b-2 border-primary-50 text-primary-50' : 'text-gray-400 hover:text-gray-200'}`}>
-                🔁 Create alias
+                🔁 {t('Crear alias')}
               </button>
             </div>
             <div className="p-6">
               {activeTab === 'tipo' && (
                 <div>
                   <p className="text-sm text-gray-400 mb-4">
-                    Move "<strong>{configModal.entity.valor}</strong>" to another category. Affects all tags with this value in the database.
+                    {t('Mueve «{{name}}» a otra categoría. Afecta a todas las etiquetas con este valor en la base de datos.', { name: configModal.entity.valor })}
                   </p>
                   <div className="grid grid-cols-2 gap-2 mb-4">
-                    {TIPOS.map(t => (
-                      <button key={t.value} onClick={() => setNewTipo(t.value)} className={`px-4 py-3 rounded-xl border-2 text-base font-semibold transition-all ${newTipo === t.value ? 'border-primary-50 bg-primary-900/30 text-primary-50' : 'border-gray-700 hover:border-gray-600'}`}>
-                        {t.label}
-                        {t.value === configModal.entity.tipo && <span className="ml-1 text-xs text-gray-500">(current)</span>}
+                    {TIPOS.map(item => (
+                      <button key={item.value} onClick={() => setNewTipo(item.value)} className={`px-4 py-3 rounded-xl border-2 text-base font-semibold transition-all ${newTipo === item.value ? 'border-primary-50 bg-primary-900/30 text-primary-50' : 'border-gray-700 hover:border-gray-600'}`}>
+                        {t(item.label)}
+                        {item.value === configModal.entity.tipo && <span className="ml-1 text-xs text-gray-500">{t('(actual)')}</span>}
                       </button>
                     ))}
                   </div>
                   {successMsg && <p className="text-sm mb-3 py-2 px-3 rounded bg-gray-800">{successMsg}</p>}
                   <button onClick={handleSaveTipo} disabled={saving || newTipo === configModal.entity.tipo} className="w-full py-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-medium text-sm transition-colors">
-                    {saving ? 'Saving...' : 'Change type'}
+                    {saving ? t('Guardando...') : t('Cambiar tipo')}
                   </button>
                 </div>
               )}
               {activeTab === 'alias' && (
                 <div>
                   <p className="text-sm text-gray-400 mb-4">
-                    Create an alias to normalize name variants. The alias will map to the canonical name you define.
+                    {t('Crea un alias para normalizar variantes del nombre. El alias se asignará al nombre canónico que definas.')}
                   </p>
                   <div className="mb-3">
-                    <label className="block text-sm font-medium mb-1">Aliases <span className="text-gray-500 font-normal">(separated by commas or newlines)</span></label>
-                    <textarea value={aliasInput} onChange={e => setAliasInput(e.target.value)} className="input min-h-[80px] resize-y" placeholder="e.g.: donald trump, the president&#10;trump" />
+                    <label className="block text-sm font-medium mb-1">{t('Alias')} <span className="text-gray-500 font-normal">{t('(separados por comas o saltos de línea)')}</span></label>
+                    <textarea value={aliasInput} onChange={e => setAliasInput(e.target.value)} className="input min-h-[80px] resize-y" placeholder={t('p. ej.: donald trump, el presidente\ntrump')} />
                   </div>
                   <div className="mb-4">
-                    <label className="block text-sm font-medium mb-1">Canonical name <span className="text-gray-500 font-normal">(correct normalized name)</span></label>
-                    <input type="text" value={canonicalInput} onChange={e => setCanonicalInput(e.target.value)} className="input" placeholder="e.g.: Donald Trump" />
+                    <label className="block text-sm font-medium mb-1">{t('Nombre canónico')} <span className="text-gray-500 font-normal">{t('(nombre normalizado correcto)')}</span></label>
+                    <input type="text" value={canonicalInput} onChange={e => setCanonicalInput(e.target.value)} className="input" placeholder={t('p. ej.: Donald Trump')} />
                   </div>
                   {successMsg && <p className="text-sm mb-3 py-2 px-3 rounded bg-gray-800">{successMsg}</p>}
                   <button onClick={handleSaveAlias} disabled={saving || !aliasInput.trim() || !canonicalInput.trim()} className="w-full py-2 bg-green-600 hover:bg-green-500 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-medium text-sm transition-colors">
-                    {saving ? 'Creating...' : 'Create alias'}
+                    {saving ? t('Creando...') : t('Crear alias')}
                   </button>
                 </div>
               )}
@@ -614,10 +623,19 @@ export function Populares() {
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-700">
               <div>
                 <h2 className="text-lg font-bold text-gray-50">
-                  {newsModalMode === 'timeline' ? <>📈 Timeline of &quot;{newsModal.valor}&quot;</> : <>News about &quot;{newsModal.valor}&quot;</>}
+                  {newsModalMode === 'timeline' ? <>📈 {t('Cronología de «{{valor}}»', { valor: newsModal.valor })}</> : <>{t('Noticias sobre «{{valor}}»', { valor: newsModal.valor })}</>}
                 </h2>
                 <p className="text-sm text-gray-400 mt-0.5">
-                  {newsModalMode === 'timeline' ? `Latest ${Math.min(entityNews.length, 50)} news · ${timelineLabel} (${getTipoInfo(newsModal.tipo).label})` : `${newsTotal} news found (${getTipoInfo(newsModal.tipo).label})`}
+                  {newsModalMode === 'timeline'
+                    ? t('Últimas {{count}} noticias · {{window}} ({{tipo}})', {
+                        count: formatNumber(Math.min(entityNews.length, 50)),
+                        window: t(timelineLabel),
+                        tipo: t(getTipoInfo(newsModal.tipo).label),
+                      })
+                    : t('{{count}} noticias encontradas ({{tipo}})', {
+                        count: formatNumber(newsTotal),
+                        tipo: t(getTipoInfo(newsModal.tipo).label),
+                      })}
                 </p>
               </div>
               <button onClick={() => setNewsModal(null)} className="text-gray-400 hover:text-gray-200 text-xl leading-none">✕</button>
@@ -630,17 +648,17 @@ export function Populares() {
                     onClick={() => newsModal && openNews(newsModal)} 
                     className="btn-secondary text-sm"
                   >
-                    Retry
+                    {t('Reintentar')}
                   </button>
                 </div>
               ) : newsLoading ? (
                 <div className="text-center py-10 flex flex-col items-center">
                   <div className="w-8 h-8 border-2 border-gray-700 border-t-primary-50 rounded-full animate-spin mb-3" />
-                  <span className="text-gray-400">Loading news...</span>
+                  <span className="text-gray-400">{t('Cargando noticias...')}</span>
                 </div>
               ) : entityNews.length === 0 ? (
                 <div className="text-center py-10 text-gray-400">
-                  {newsModalMode === 'timeline' ? `No news for this entity in ${timelineLabel}.` : 'No news mentions this entity.'}
+                  {newsModalMode === 'timeline' ? t('No hay noticias de esta entidad en {{window}}.', { window: t(timelineLabel) }) : t('Ninguna noticia menciona esta entidad.')}
                 </div>
               ) : newsModalMode === 'timeline' ? (
                 <ol className="relative border-l-2 border-primary-500/30 ml-2 space-y-4">
@@ -650,12 +668,12 @@ export function Populares() {
                       <div className="flex items-baseline gap-2">
                         {n.fecha && (
                           <span className="text-[11px] font-semibold text-primary-400 shrink-0 tabular-nums">
-                            {new Date(n.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                            {formatDate(n.fecha, { hour: '2-digit', minute: '2-digit' })}
                           </span>
                         )}
                         {n.fecha && (
                           <span className="text-[10px] text-gray-500 shrink-0 tabular-nums">
-                            {new Date(n.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: '2-digit' })}
+                            {formatDate(n.fecha, { day: '2-digit', month: '2-digit', year: '2-digit' })}
                           </span>
                         )}
                       </div>
@@ -665,6 +683,9 @@ export function Populares() {
                           <div className="min-w-0">
                             <div className="font-medium text-sm text-gray-50 line-clamp-2">{n.title_translated || n.titulo}</div>
                             <p className="text-xs text-gray-400 mt-1 line-clamp-2">{n.summary_translated || n.resumen}</p>
+                            <div className="mt-1 text-[11px] text-gray-400">
+                              <SourceBadge news={n} />
+                            </div>
                           </div>
                         </div>
                       </Link>
@@ -681,7 +702,10 @@ export function Populares() {
                           <div className="min-w-0">
                             <div className="font-medium text-sm text-gray-50 line-clamp-2">{n.title_translated || n.titulo}</div>
                             <p className="text-xs text-gray-400 mt-1 line-clamp-2">{n.summary_translated || n.resumen}</p>
-                            {n.fecha && <span className="text-[11px] text-gray-500 mt-1 block font-mono">{new Date(n.fecha).toLocaleDateString('es-ES')}</span>}
+                            {n.fecha && <span className="text-[11px] text-gray-500 mt-1 block font-mono">{formatDate(n.fecha)}</span>}
+                            <div className="mt-1 text-[11px] text-gray-400">
+                              <SourceBadge news={n} />
+                            </div>
                           </div>
                         </div>
                       </Link>
@@ -704,7 +728,7 @@ export function Populares() {
           if (activeSearch) params.q = activeSearch
           createSearch('entity', label, params)
         }}
-        typeLabel={`search of ${getTipoInfo(tipo).label}`}
+        typeLabel={t('búsqueda de {{tipo}}', { tipo: t(getTipoInfo(tipo).label) })}
       />
     </div>
   )

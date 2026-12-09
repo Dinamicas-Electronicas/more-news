@@ -4,27 +4,36 @@
 
 import { useState, useEffect } from 'react'
 import { News } from '../services/api'
-import { Heart, Trash2, ExternalLink, Calendar, Newspaper, Search, Play, Edit2, Check, X, FolderPlus, Folder, Plus, Minus, Globe, Lightbulb, Sparkles, Clock, LayoutGrid } from 'lucide-react'
+import { Heart, Trash2, ExternalLink, Calendar, Search, Play, Edit2, Check, X, FolderPlus, Folder, Plus, Minus, Globe, Lightbulb, Sparkles, Clock, LayoutGrid } from 'lucide-react'
 import { useNavigate, Link } from 'react-router-dom'
 import { CreateListModal } from '../components/CreateListModal'
 import { NewsCard } from '../components/ui/NewsCard'
+import { SourceBadge } from '../components/ui/SourceBadge'
 import { TagCloud } from '../components/ui/TagCloud'
 import { ListShareButtons } from '../components/ui/ListShareButtons'
 import { useApiFavorites, useApiLists, useApiSavedSearches } from '../hooks/useApiFavorites'
+import { useI18n } from '../i18n/I18nContext'
 
 type Tab = 'news' | 'lists' | 'searches'
 
 const TIPO_LABELS: Record<string, string> = {
-  persona: '👤 Persona',
-  organizacion: '🏢 Organización',
-  lugar: '📍 Lugar',
-  tema: '📰 Tema',
+  persona: 'Persona',
+  organizacion: 'Organización',
+  lugar: 'Lugar',
+  tema: 'Tema',
 }
 
-function formatDate(dateStr?: string) {
+const TIPO_EMOJI: Record<string, string> = {
+  persona: '👤',
+  organizacion: '🏢',
+  lugar: '📍',
+  tema: '📰',
+}
+
+function formatShortDate(dateStr: string | undefined, locale: string) {
   if (!dateStr) return '-'
   const date = new Date(dateStr)
-  return date.toLocaleDateString('es', { day: '2-digit', month: 'short', year: 'numeric' })
+  return date.toLocaleDateString(locale, { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 // --- SavedSearchCard ---
@@ -35,11 +44,15 @@ function SavedSearchCard({ search, onRemove, onUpdateLabel, onUse }: {
   onUse: (id: number) => void
 }) {
   const navigate = useNavigate()
+  const { t, locale } = useI18n()
   const [editing, setEditing] = useState(false)
   const [editLabel, setEditLabel] = useState(search.label)
 
   const isNews = search.type === 'news'
-  const tipoIcon = isNews ? '📰' : TIPO_LABELS[search.params.tipo as string] || '📰'
+  const tipoId = String(search.params.tipo || '')
+  const tipoIcon = isNews
+    ? '📰'
+    : `${TIPO_EMOJI[tipoId] || '📰'} ${t(TIPO_LABELS[tipoId] || 'Noticia')}`
 
   const handleExecute = () => {
     onUse(search.id)
@@ -85,24 +98,24 @@ function SavedSearchCard({ search, onRemove, onUpdateLabel, onUse }: {
               </div>
             ) : (
               <>
-                <span className="font-semibold text-gray-50">{search.label}</span>
-                <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300" title="Editar">
+                <span className="font-semibold text-rss-text-primary">{search.label}</span>
+                <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300" title={t('Editar')}>
                   <Edit2 className="h-3 w-3" />
                 </button>
               </>
             )}
           </div>
-          {paramsDisplay && <p className="text-xs text-gray-400 mb-2">{paramsDisplay}</p>}
-          <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
+          {paramsDisplay && <p className="text-xs text-rss-text-secondary mb-2">{paramsDisplay}</p>}
+          <div className="flex items-center gap-3 mt-2 text-xs text-rss-text-secondary">
             <button onClick={handleExecute} className="inline-flex items-center gap-1 text-primary-600 hover:text-primary-400 font-medium">
-              <Play className="h-3 w-3" /> Ejecutar
+              <Play className="h-3 w-3" /> {t('Ejecutar')}
             </button>
-            <span>{search.use_count} usos</span>
-            {search.last_used && <span>• Último uso {formatDate(search.last_used)}</span>}
-            {!search.last_used && <span>• Creado {formatDate(search.created_at)}</span>}
+            <span>{t('{{count}} usos', { count: search.use_count })}</span>
+            {search.last_used && <span>• {t('Último uso {{date}}', { date: formatShortDate(search.last_used, locale) })}</span>}
+            {!search.last_used && <span>• {t('Creado {{date}}', { date: formatShortDate(search.created_at, locale) })}</span>}
           </div>
         </div>
-        <button onClick={() => onRemove(search.id)} className="text-red-500 hover:text-red-600 p-1" title="Eliminar">
+        <button onClick={() => onRemove(search.id)} className="text-red-500 hover:text-red-600 p-1" title={t('Eliminar')}>
           <Trash2 className="h-4 w-4" />
         </button>
       </div>
@@ -116,6 +129,7 @@ function FavoriteCard({ news, onRemove, onAddToList }: {
   onRemove: (id: string) => void
   onAddToList: (news: News) => void
 }) {
+  const { t, locale } = useI18n()
   return (
     <div className="card p-5 hover:border-rss-green-dim transition-shadow">
       <div className="flex gap-4">
@@ -125,29 +139,29 @@ function FavoriteCard({ news, onRemove, onAddToList }: {
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h3 className="text-lg font-semibold text-gray-50 line-clamp-2">
+              <h3 className="text-lg font-semibold text-rss-text-primary line-clamp-2">
                 {news.title_translated || news.titulo}
               </h3>
-              <p className="text-sm text-gray-300 mt-1 line-clamp-2">
+              <p className="text-sm text-rss-text-secondary mt-1 line-clamp-2">
                 {news.summary_translated || news.resumen}
               </p>
             </div>
             <div className="flex items-center gap-1">
-              <button onClick={() => onAddToList(news)} className="text-blue-500 hover:text-blue-600 p-1" title="Añadir a lista">
+              <button onClick={() => onAddToList(news)} className="text-blue-500 hover:text-blue-600 p-1" title={t('Añadir a lista')}>
                 <FolderPlus className="h-5 w-5" />
               </button>
-              <button onClick={() => onRemove(news.id)} className="text-red-500 hover:text-red-600 p-1" title="Quitar de favoritos">
+              <button onClick={() => onRemove(news.id)} className="text-red-500 hover:text-red-600 p-1" title={t('Quitar de favoritos')}>
                 <Heart className="h-5 w-5 fill-current" />
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-4 mt-3 text-sm text-gray-400">
-            <span className="flex items-center gap-1"><Newspaper className="h-4 w-4" />{news.fuente_nombre}</span>
-            <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{formatDate(news.fecha)}</span>
+          <div className="flex items-center gap-4 mt-3 text-sm text-rss-text-secondary">
+            <SourceBadge news={news} />
+            <span className="flex items-center gap-1"><Calendar className="h-4 w-4" />{formatShortDate(news.fecha, locale)}</span>
           </div>
           <a href={news.url} target="_blank" rel="noopener noreferrer"
             className="text-primary-600 hover:underline text-sm mt-2 inline-flex items-center gap-1">
-            <ExternalLink className="h-3 w-3" /> Ver original
+            <ExternalLink className="h-3 w-3" /> {t('Ver original')}
           </a>
         </div>
       </div>
@@ -161,6 +175,7 @@ function ListCard({ list, onOpen, onDelete }: {
   onOpen: (id: number, name: string, keywords?: string) => void
   onDelete: (id: number) => void
 }) {
+  const { t } = useI18n()
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(list.name)
 
@@ -182,8 +197,8 @@ function ListCard({ list, onOpen, onDelete }: {
             </div>
           ) : (
             <button onClick={() => onOpen(list.id, list.name, list.keywords)} className="flex-1 text-left">
-              <span className="font-semibold text-gray-50 hover:text-primary-300">{list.name}</span>
-              <span className="text-sm text-gray-400 ml-2">{list.item_count} noticias</span>
+              <span className="font-semibold text-rss-text-primary hover:text-primary-300">{list.name}</span>
+              <span className="text-sm text-rss-text-secondary ml-2">{t('{{count}} noticias', { count: list.item_count })}</span>
               {list.keywords && (
                 <span className="ml-2 text-xs text-primary-600 bg-primary-50 px-2 py-0.5 rounded-full">
                   ✨
@@ -193,16 +208,16 @@ function ListCard({ list, onOpen, onDelete }: {
           )}
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300" title="Renombrar">
+          <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300" title={t('Renombrar')}>
             <Edit2 className="h-4 w-4" />
           </button>
-          <button onClick={() => onDelete(list.id)} className="p-1 text-red-500 hover:text-red-600" title="Eliminar lista">
+          <button onClick={() => onDelete(list.id)} className="p-1 text-red-500 hover:text-red-600" title={t('Eliminar lista')}>
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
       {list.keywords && !editing && (
-        <p className="text-xs text-gray-400 mt-2 truncate">{list.keywords}</p>
+        <p className="text-xs text-rss-text-secondary mt-2 truncate">{list.keywords}</p>
       )}
     </div>
   )
@@ -240,6 +255,7 @@ function ListDetailView({
   relatedNews?: News[]
   onAddRelatedNews?: (news: News) => void
 }) {
+  const { t, formatDate } = useI18n()
   const [editing, setEditing] = useState(false)
   const [editName, setEditName] = useState(listName)
   const [editingKeywords, setEditingKeywords] = useState(false)
@@ -256,7 +272,7 @@ function ListDetailView({
     <div>
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
-          <button onClick={onClose} className="btn-secondary">← Volver</button>
+          <button onClick={onClose} className="btn-secondary">← {t('Volver')}</button>
           <Folder className="h-6 w-6 text-blue-500" />
           {editing ? (
             <div className="flex items-center gap-2">
@@ -268,27 +284,27 @@ function ListDetailView({
             </div>
           ) : (
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold text-gray-50">{listName}</h1>
-              <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300">
+              <h1 className="text-2xl font-bold text-rss-text-primary">{listName}</h1>
+              <button onClick={() => setEditing(true)} className="p-1 text-gray-400 hover:text-gray-300" title={t('Renombrar')}>
                 <Edit2 className="h-4 w-4" />
               </button>
             </div>
           )}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-gray-400">{news.length} noticias</span>
+          <span className="text-rss-text-secondary">{t('{{count}} noticias', { count: news.length })}</span>
           <div className="flex items-center border rounded-lg overflow-hidden">
             <button
               onClick={() => setViewMode('grid')}
               className={`p-2 ${viewMode === 'grid' ? 'bg-primary-100 text-primary-600' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
-              title="Vista de cuadrícula"
+              title={t('Vista de cuadrícula')}
             >
               <LayoutGrid className="h-4 w-4" />
             </button>
             <button
               onClick={() => setViewMode('timeline')}
               className={`p-2 ${viewMode === 'timeline' ? 'bg-primary-100 text-primary-600' : 'bg-gray-800 text-gray-400 hover:bg-gray-700'}`}
-              title="Vista de timeline"
+              title={t('Vista de timeline')}
             >
               <Clock className="h-4 w-4" />
             </button>
@@ -301,7 +317,7 @@ function ListDetailView({
       <div className="card p-4 mb-6 bg-gradient-to-r from-primary-50 to-blue-50">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="h-5 w-5 text-primary-600" />
-          <span className="font-semibold text-gray-50">Palabras clave</span>
+          <span className="font-semibold text-rss-text-primary">{t('Palabras clave')}</span>
           {editingKeywords ? (
             <div className="flex items-center gap-2 ml-auto">
               <input
@@ -309,7 +325,7 @@ function ListDetailView({
                 value={editKeywords}
                 onChange={e => setEditKeywords(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') handleSaveKeywords(); if (e.key === 'Escape') setEditingKeywords(false) }}
-                placeholder=" palabra1, palabra2, palabra3"
+                placeholder={t('palabra1, palabra2, palabra3')}
                 className="input py-1 px-2 text-sm flex-1"
                 autoFocus
               />
@@ -325,18 +341,18 @@ function ListDetailView({
           )}
         </div>
         {keywords ? (
-          <p className="text-sm text-gray-300">{keywords}</p>
+          <p className="text-sm text-rss-text-secondary">{keywords}</p>
         ) : (
-          <p className="text-sm text-gray-400 italic">No hay palabras clave configuradas</p>
+          <p className="text-sm text-rss-text-secondary italic">{t('No hay palabras clave configuradas')}</p>
         )}
-        <p className="text-xs text-gray-400 mt-1">El sistema busca noticias relacionadas automáticamente</p>
+        <p className="text-xs text-rss-text-secondary mt-1">{t('El sistema busca noticias relacionadas automáticamente')}</p>
       </div>
 
       {/* Tags Cloud Section */}
       {tags.length > 0 && (
         <div className="card p-4 mb-6">
-          <h3 className="font-semibold text-gray-50 mb-3 flex items-center gap-2">
-            <span>🏷️</span> Etiquetas de la lista
+          <h3 className="font-semibold text-rss-text-primary mb-3 flex items-center gap-2">
+            <span>🏷️</span> {t('Etiquetas de la lista')}
           </h3>
           <TagCloud tags={tags} />
         </div>
@@ -350,8 +366,8 @@ function ListDetailView({
             className="flex items-center gap-2 w-full text-left"
           >
             <Lightbulb className="h-5 w-5 text-primary-600" />
-            <span className="font-semibold text-gray-50">
-              Noticias relacionadas encontradas ({relatedNews.length})
+            <span className="font-semibold text-rss-text-primary">
+              {t('Noticias relacionadas encontradas ({{count}})', { count: relatedNews.length })}
             </span>
             <span className="ml-auto text-gray-400">{showRelated ? '▲' : '▼'}</span>
           </button>
@@ -364,16 +380,16 @@ function ListDetailView({
                     <img src={n.imagen_url} alt={n.titulo} className="w-16 h-16 object-cover rounded flex-shrink-0" />
                   )}
                   <div className="flex-1 min-w-0">
-                    <Link to={`/news/${n.id}`} className="text-sm font-medium text-gray-50 hover:text-primary-300 line-clamp-2">
+                    <Link to={`/news/${n.id}`} className="text-sm font-medium text-rss-text-primary hover:text-primary-300 line-clamp-2">
                       {n.title_translated || n.titulo}
                     </Link>
-                    <p className="text-xs text-gray-400 mt-0.5">{n.fuente_nombre}</p>
+                    <p className="text-xs text-rss-text-secondary mt-0.5"><SourceBadge news={n} /></p>
                     {onAddRelatedNews && (
                       <button
                         onClick={() => onAddRelatedNews(n)}
                         className="mt-1 text-xs text-primary-600 hover:text-primary-400 flex items-center gap-1"
                       >
-                        <Plus className="h-3 w-3" /> Añadir a lista
+                        <Plus className="h-3 w-3" /> {t('Añadir a lista')}
                       </button>
                     )}
                   </div>
@@ -388,8 +404,8 @@ function ListDetailView({
       {news.length === 0 ? (
         <div className="card p-12 text-center">
           <Folder className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-          <h2 className="text-xl font-semibold text-gray-200 mb-2">Lista vacía</h2>
-          <p className="text-gray-400">Añade noticias desde el carrusel de noticias</p>
+          <h2 className="text-xl font-semibold text-rss-text-primary mb-2">{t('Lista vacía')}</h2>
+          <p className="text-rss-text-secondary">{t('Añade noticias desde el carrusel de noticias')}</p>
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -400,19 +416,18 @@ function ListDetailView({
                   <img src={n.imagen_url} alt={n.titulo} className="w-full h-36 object-cover rounded-t-xl" />
                 )}
                 <div className="p-3">
-                  <div className="flex items-center gap-2 text-xs text-gray-400 mb-1">
-                    <Newspaper className="h-3 w-3" />
-                    <span className="truncate">{n.fuente_nombre}</span>
+                  <div className="flex items-center gap-2 text-xs text-rss-text-secondary mb-1">
+                    <SourceBadge news={n} />
                     {n.title_translated && (
                       <span className="flex items-center gap-1 bg-primary-100 text-primary-700 px-1.5 py-0.5 rounded text-xs">
                         <Globe className="h-3 w-3" />ES
                       </span>
                     )}
                   </div>
-                  <h3 className="text-sm font-semibold text-gray-50 line-clamp-2 mb-1">
+                  <h3 className="text-sm font-semibold text-rss-text-primary line-clamp-2 mb-1">
                     {n.title_translated || n.titulo}
                   </h3>
-                  <p className="text-xs text-gray-300 line-clamp-2">
+                  <p className="text-xs text-rss-text-secondary line-clamp-2">
                     {n.summary_translated || n.resumen}
                   </p>
                 </div>
@@ -420,7 +435,7 @@ function ListDetailView({
               <button
                 onClick={() => onRemoveNews(n.id)}
                 className="absolute top-2 right-2 bg-gray-900/90 hover:bg-red-50 text-red-500 p-1.5 rounded-full shadow"
-                title="Quitar de lista"
+                title={t('Quitar de lista')}
               >
                 <Minus className="h-4 w-4" />
               </button>
@@ -447,10 +462,10 @@ function ListDetailView({
                         {n.fecha && (
                           <>
                             <span className="text-sm font-bold text-primary-600 dark:text-primary-400 tabular-nums block">
-                              {new Date(n.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                              {formatDate(n.fecha, { hour: '2-digit', minute: '2-digit' })}
                             </span>
-                            <span className="text-[11px] text-gray-400 tabular-nums">
-                              {new Date(n.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' })}
+                            <span className="text-[11px] text-rss-text-secondary tabular-nums">
+                              {formatDate(n.fecha, { day: '2-digit', month: 'short' })}
                             </span>
                           </>
                         )}
@@ -471,27 +486,26 @@ function ListDetailView({
                       <img src={n.imagen_url} alt={n.titulo} className="w-full h-36 object-cover rounded-t-xl" />
                     )}
                     <div className="p-3">
-                      <div className="flex items-center gap-2 text-xs text-gray-400 mb-1">
-                        <Newspaper className="h-3 w-3" />
-                        <span className="truncate">{n.fuente_nombre}</span>
+                      <div className="flex items-center gap-2 text-xs text-rss-text-secondary mb-1">
+                        <SourceBadge news={n} />
                         {n.title_translated && (
                           <span className="flex items-center gap-1 bg-primary-100 text-primary-700 px-1.5 py-0.5 rounded text-xs">
                             <Globe className="h-3 w-3" />ES
                           </span>
                         )}
                       </div>
-                      <h3 className="text-sm font-semibold text-gray-50 line-clamp-2 mb-1">
+                      <h3 className="text-sm font-semibold text-rss-text-primary line-clamp-2 mb-1">
                         {n.title_translated || n.titulo}
                       </h3>
-                      <p className="text-xs text-gray-300 line-clamp-2">
+                      <p className="text-xs text-rss-text-secondary line-clamp-2">
                         {n.summary_translated || n.resumen}
                       </p>
                       {n.fecha && (
-                        <div className="mt-2 text-[10px] text-gray-400 flex items-center gap-1">
+                        <div className="mt-2 text-[10px] text-rss-text-secondary flex items-center gap-1">
                           <Clock className="h-3 w-3" />
-                          {new Date(n.fecha).toLocaleDateString('es-ES', { day: '2-digit', month: 'short', year: 'numeric' })}
+                          {formatDate(n.fecha, { day: '2-digit', month: 'short', year: 'numeric' })}
                           {' · '}
-                          {new Date(n.fecha).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}
+                          {formatDate(n.fecha, { hour: '2-digit', minute: '2-digit' })}
                         </div>
                       )}
                     </div>
@@ -499,7 +513,7 @@ function ListDetailView({
                   <button
                     onClick={() => onRemoveNews(n.id)}
                     className="absolute top-2 right-2 bg-gray-900/90 hover:bg-red-50 text-red-500 p-1.5 rounded-full shadow"
-                    title="Quitar de lista"
+                    title={t('Quitar de lista')}
                   >
                     <Minus className="h-4 w-4" />
                   </button>
@@ -514,6 +528,7 @@ function ListDetailView({
 
 // --- Main Favorites component ---
 export function Favorites() {
+  const { t } = useI18n()
   const [tab, setTab] = useState<Tab>('news')
   const [showCreateListModal, setShowCreateListModal] = useState(false)
   const [showAddToListModal, setShowAddToListModal] = useState(false)
@@ -541,6 +556,24 @@ export function Favorites() {
     document.addEventListener('visibilitychange', handleVisibilityChange)
     return () => document.removeEventListener('visibilitychange', handleVisibilityChange)
   }, [refreshFavorites])
+
+  // Si se borra una fuente desde una noticia, las listas también cambian.
+  useEffect(() => {
+    const handler = async () => {
+      refreshFavorites()
+      refreshLists()
+      if (activeListId !== null) {
+        const [items, related] = await Promise.all([
+          getListItems(activeListId),
+          getListRelatedNews(activeListId),
+        ])
+        setActiveListNews(items)
+        setActiveListRelatedNews(related)
+      }
+    }
+    window.addEventListener('rss2:source-deleted', handler)
+    return () => window.removeEventListener('rss2:source-deleted', handler)
+  }, [activeListId, getListItems, getListRelatedNews, refreshFavorites, refreshLists])
 
   const handleAddToList = (news: News) => {
     setSelectedNewsForList(news)
@@ -652,26 +685,26 @@ export function Favorites() {
       {/* Tabs */}
       <div className="flex border-b border-gray-700 mb-6">
         <button onClick={() => setTab('news')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'news' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
+          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'news' ? 'border-primary-500 text-primary-600' : 'border-transparent text-rss-text-secondary hover:text-rss-text-primary'}`}>
           <span className="flex items-center gap-2">
             <Heart className="h-4 w-4" />
-            Noticias guardadas
+            {t('Noticias guardadas')}
             <span className="text-xs bg-gray-800 dark:bg-gray-700 px-2 py-0.5 rounded-full">{favorites.length}</span>
           </span>
         </button>
         <button onClick={() => setTab('lists')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'lists' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
+          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'lists' ? 'border-primary-500 text-primary-600' : 'border-transparent text-rss-text-secondary hover:text-rss-text-primary'}`}>
           <span className="flex items-center gap-2">
             <Folder className="h-4 w-4" />
-            Listas
+            {t('Listas')}
             <span className="text-xs bg-gray-800 dark:bg-gray-700 px-2 py-0.5 rounded-full">{lists.length}</span>
           </span>
         </button>
         <button onClick={() => setTab('searches')}
-          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'searches' ? 'border-primary-500 text-primary-600' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
+          className={`px-4 py-2 font-medium border-b-2 transition-colors ${tab === 'searches' ? 'border-primary-500 text-primary-600' : 'border-transparent text-rss-text-secondary hover:text-rss-text-primary'}`}>
           <span className="flex items-center gap-2">
             <Search className="h-4 w-4" />
-            Búsquedas guardadas
+            {t('Búsquedas guardadas')}
             <span className="text-xs bg-gray-800 dark:bg-gray-700 px-2 py-0.5 rounded-full">{searches.length}</span>
           </span>
         </button>
@@ -682,8 +715,8 @@ export function Favorites() {
         favorites.length === 0 ? (
           <div className="card p-12 text-center">
             <Heart className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-            <h2 className="text-xl font-semibold text-gray-200 mb-2">No hay noticias guardadas</h2>
-            <p className="text-gray-400">Guarda noticias en favoritos haciendo clic en el corazón de cualquier noticia.</p>
+            <h2 className="text-xl font-semibold text-rss-text-primary mb-2">{t('No hay noticias guardadas')}</h2>
+            <p className="text-rss-text-secondary">{t('Guarda noticias en favoritos haciendo clic en el corazón de cualquier noticia.')}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -703,21 +736,21 @@ export function Favorites() {
               onChange={(e) => setListSortBy(e.target.value)}
               className="input w-auto"
             >
-              <option value="updated_at">Última modificación</option>
-              <option value="created_at">Fecha creación</option>
-              <option value="name">Nombre A-Z</option>
-              <option value="item_count">Más noticias</option>
+              <option value="updated_at">{t('Última modificación')}</option>
+              <option value="created_at">{t('Fecha creación')}</option>
+              <option value="name">{t('Nombre A-Z')}</option>
+              <option value="item_count">{t('Más noticias')}</option>
             </select>
             <button onClick={() => setShowCreateListModal(true)} className="btn-primary flex items-center gap-2">
               <Plus className="h-4 w-4" />
-              Nueva lista
+              {t('Nueva lista')}
             </button>
           </div>
           {lists.length === 0 ? (
             <div className="card p-12 text-center">
               <Folder className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-gray-200 mb-2">No hay listas creadas</h2>
-              <p className="text-gray-400">Crea listas para agrupar noticias por tema.</p>
+              <h2 className="text-xl font-semibold text-rss-text-primary mb-2">{t('No hay listas creadas')}</h2>
+              <p className="text-rss-text-secondary">{t('Crea listas para agrupar noticias por tema.')}</p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -738,17 +771,17 @@ export function Favorites() {
               onChange={(e) => setSearchSortBy(e.target.value)}
               className="input w-auto"
             >
-              <option value="last_used">Último uso</option>
-              <option value="created_at">Fecha creación</option>
-              <option value="use_count">Más usos</option>
-              <option value="label">Nombre A-Z</option>
+              <option value="last_used">{t('Último uso')}</option>
+              <option value="created_at">{t('Fecha creación')}</option>
+              <option value="use_count">{t('Más usos')}</option>
+              <option value="label">{t('Nombre A-Z')}</option>
             </select>
           </div>
           {searches.length === 0 ? (
             <div className="card p-12 text-center">
               <Search className="h-16 w-16 text-gray-300 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-gray-200 mb-2">No hay búsquedas guardadas</h2>
-              <p className="text-gray-400">Guarda tus búsquedas haciendo clic en el botón "💾" en Search o Populares.</p>
+              <h2 className="text-xl font-semibold text-rss-text-primary mb-2">{t('No hay búsquedas guardadas')}</h2>
+              <p className="text-rss-text-secondary">{t('Guarda tus búsquedas haciendo clic en el botón "💾" en Search o Populares.')}</p>
             </div>
           ) : (
             <div className="space-y-4">

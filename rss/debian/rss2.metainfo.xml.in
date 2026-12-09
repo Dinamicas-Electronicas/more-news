@@ -13,7 +13,7 @@
   <project_license>MIT</project_license>
 
   <name>RSS2</name>
-  <summary>Agregador multilingüe de noticias RSS con traducción local</summary>
+  <summary>Las noticias del mundo, en español y en tu ordenador</summary>
 
   <developer id="com.dinamicas-electronicas">
     <name>Dinámicas Electrónicas</name>
@@ -21,22 +21,30 @@
 
   <description>
     <p>
-      RSS2 reúne cientos de fuentes RSS y Atom en un solo panel, detecta el
-      idioma de cada noticia y la traduce al español en el propio equipo.
+      RSS2 reúne las noticias de cientos de medios internacionales, las ordena,
+      las traduce al español y te deja buscar, seguir temas, recibir avisos y
+      hasta escuchar un resumen. Todo funciona en tu propio equipo: no depende
+      de una web de terceros ni de una cuenta en la nube.
+    </p>
+    <p>
+      En una frase: un lector de noticias que trabaja para ti. Él lee por ti
+      cientos de medios, en muchos idiomas, y te deja lo importante en el idioma
+      que entiendes.
     </p>
     <p>Con RSS2 puedes:</p>
     <ul>
-      <li>Monitorizar miles de fuentes y ver la cobertura por país en un mapa mundial.</li>
-      <li>Traducir noticias con NLLB en local: nada sale del equipo.</li>
+      <li>Suscribirte a cientos de canales RSS y ver la cobertura por país en un mapa mundial.</li>
+      <li>Traducir las noticias al español con NLLB en local: nada sale del equipo.</li>
       <li>Buscar por texto o de forma semántica sobre todo el archivo histórico.</li>
-      <li>Seguir entidades (personas, lugares, organizaciones y temas) y recibir alertas cuando su cobertura se dispara.</li>
-      <li>Agrupar noticias en eventos, descargar el contenido completo y resumir con Wikipedia.</li>
+      <li>Seguir personas, organizaciones, lugares y temas, con alertas cuando su cobertura se dispara.</li>
+      <li>Agrupar noticias del mismo asunto, descargar el contenido completo y resumir con Wikipedia.</li>
+      <li>Guardar favoritos, crear listas y preparar un noticiario de voz con las noticias que elijas.</li>
     </ul>
     <p>
-      Funciona sin Docker ni servicios en la nube: PostgreSQL con pgvector, el
-      API Go con la interfaz web embebida y los workers corren como servicios
-      systemd. Arranca solo en la primera instalación y queda escuchando en
-      127.0.0.1.
+      Todo se queda en tu ordenador: PostgreSQL con pgvector, el API Go con la
+      interfaz web embebida y los workers corren como servicios systemd. Solo
+      escucha en 127.0.0.1 y no abre puertos en la red local. El primer usuario
+      que se registre será el administrador.
     </p>
     <p>
       El pack de IA (detección de idioma, NER, embeddings y traducción NLLB) se
@@ -44,7 +52,7 @@
     </p>
   </description>
 
-  <launchable type="desktop-id">rss2.desktop</launchable>
+  <launchable type="desktop-id">com.dinamicas.rss2.desktop</launchable>
   <icon type="stock">rss2</icon>
 
   <url type="homepage">https://github.com/Dinamicas-Electronicas/rss2</url>

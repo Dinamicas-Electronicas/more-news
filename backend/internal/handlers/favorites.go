@@ -25,10 +25,12 @@ func GetFavorites(c *gin.Context) {
 	rows, err := db.GetPool().Query(ctx, `
 		SELECT n.id, n.titulo, n.resumen, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre,
+		       COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 		       t.titulo_trad as title_translated, t.resumen_trad as summary_translated, 
 		       t.contenido_trad as content_translated, t.lang_to as lang_translated
 		FROM user_favorites uf
 		JOIN noticias n ON uf.noticia_id = n.id
+		LEFT JOIN feeds fd ON fd.id = n.feed_id
 		LEFT JOIN traducciones t ON n.id = t.noticia_id AND t.lang_to = 'es'
 		WHERE uf.user_id = $1
 		ORDER BY uf.created_at DESC
@@ -51,13 +53,16 @@ func GetFavorites(c *gin.Context) {
 			CategoriaID       sql.NullInt64
 			PaisID            sql.NullInt64
 			FuenteNombre      sql.NullString
+			FeedID            int64
+			FeedURL           string
 			TitleTranslated   sql.NullString
 			SummaryTranslated sql.NullString
 			ContentTranslated sql.NullString
 			LangTranslated    sql.NullString
 		}
 		if err := rows.Scan(&f.ID, &f.Titulo, &f.Resumen, &f.URL, &f.Fecha, &f.ImagenURL,
-			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.TitleTranslated,
+			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.FeedID, &f.FeedURL,
+			&f.TitleTranslated,
 			&f.SummaryTranslated, &f.ContentTranslated, &f.LangTranslated); err != nil {
 			continue
 		}
@@ -70,6 +75,8 @@ func GetFavorites(c *gin.Context) {
 			"categoria_id":       f.CategoriaID.Int64,
 			"pais_id":            f.PaisID.Int64,
 			"fuente_nombre":      f.FuenteNombre.String,
+			"feed_id":            f.FeedID,
+			"feed_url":           f.FeedURL,
 			"title_translated":   f.TitleTranslated.String,
 			"summary_translated": f.SummaryTranslated.String,
 			"content_translated": f.ContentTranslated.String,
@@ -323,11 +330,13 @@ func GetListItems(c *gin.Context) {
 	rows, err := db.GetPool().Query(ctx, fmt.Sprintf(`
 		SELECT n.id, n.titulo, n.resumen, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre, n.created_at as news_created_at,
+		       COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 		       t.titulo_trad as title_translated, t.resumen_trad as summary_translated, 
 		       t.contenido_trad as content_translated, t.lang_to as lang_translated,
 		       uli.created_at as added_at
 		FROM user_list_items uli
 		JOIN noticias n ON uli.noticia_id = n.id
+		LEFT JOIN feeds fd ON fd.id = n.feed_id
 		LEFT JOIN traducciones t ON n.id = t.noticia_id AND t.lang_to = 'es'
 		WHERE uli.list_id = $1
 		ORDER BY %s
@@ -351,6 +360,8 @@ func GetListItems(c *gin.Context) {
 			PaisID            sql.NullInt64
 			FuenteNombre      sql.NullString
 			NewsCreatedAt     sql.NullTime
+			FeedID            int64
+			FeedURL           string
 			TitleTranslated   sql.NullString
 			SummaryTranslated sql.NullString
 			ContentTranslated sql.NullString
@@ -359,6 +370,7 @@ func GetListItems(c *gin.Context) {
 		}
 		if err := rows.Scan(&f.ID, &f.Titulo, &f.Resumen, &f.URL, &f.Fecha, &f.ImagenURL,
 			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.NewsCreatedAt,
+			&f.FeedID, &f.FeedURL,
 			&f.TitleTranslated, &f.SummaryTranslated, &f.ContentTranslated, &f.LangTranslated,
 			&f.AddedAt); err != nil {
 			continue
@@ -372,6 +384,8 @@ func GetListItems(c *gin.Context) {
 			"categoria_id":       f.CategoriaID.Int64,
 			"pais_id":            f.PaisID.Int64,
 			"fuente_nombre":      f.FuenteNombre.String,
+			"feed_id":            f.FeedID,
+			"feed_url":           f.FeedURL,
 			"title_translated":   f.TitleTranslated.String,
 			"summary_translated": f.SummaryTranslated.String,
 			"content_translated": f.ContentTranslated.String,
@@ -855,9 +869,11 @@ func GetListRelatedNews(c *gin.Context) {
 	rows, err := db.GetPool().Query(ctx, `
 		SELECT DISTINCT n.id, n.titulo, n.resumen, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre,
+		       COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 		       t.titulo_trad as title_translated, t.resumen_trad as summary_translated,
 		       t.contenido_trad as content_translated, t.lang_to as lang_translated
 		FROM noticias n
+		LEFT JOIN feeds fd ON fd.id = n.feed_id
 		LEFT JOIN traducciones t ON n.id = t.noticia_id AND t.lang_to = 'es'
 		WHERE n.search_vector_es @@ to_tsquery('spanish', $1)
 		  AND n.id NOT IN (SELECT noticia_id FROM user_list_items WHERE list_id = $2)
@@ -884,9 +900,11 @@ func GetListRelatedNews(c *gin.Context) {
 			query := fmt.Sprintf(`
 				SELECT DISTINCT n.id, n.titulo, n.resumen, n.url, n.fecha, n.imagen_url,
 				       n.categoria_id, n.pais_id, n.fuente_nombre,
+				       COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 				       t.titulo_trad as title_translated, t.resumen_trad as summary_translated,
 				       t.contenido_trad as content_translated, t.lang_to as lang_translated
 				FROM noticias n
+				LEFT JOIN feeds fd ON fd.id = n.feed_id
 				LEFT JOIN traducciones t ON n.id = t.noticia_id AND t.lang_to = 'es'
 				WHERE (%s)
 				  AND n.id NOT IN (SELECT noticia_id FROM user_list_items WHERE list_id = $1)
@@ -914,13 +932,16 @@ func GetListRelatedNews(c *gin.Context) {
 			CategoriaID       sql.NullInt64
 			PaisID            sql.NullInt64
 			FuenteNombre      sql.NullString
+			FeedID            int64
+			FeedURL           string
 			TitleTranslated   sql.NullString
 			SummaryTranslated sql.NullString
 			ContentTranslated sql.NullString
 			LangTranslated    sql.NullString
 		}
 		if err := rows.Scan(&f.ID, &f.Titulo, &f.Resumen, &f.URL, &f.Fecha, &f.ImagenURL,
-			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.TitleTranslated,
+			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.FeedID, &f.FeedURL,
+			&f.TitleTranslated,
 			&f.SummaryTranslated, &f.ContentTranslated, &f.LangTranslated); err != nil {
 			continue
 		}
@@ -933,6 +954,8 @@ func GetListRelatedNews(c *gin.Context) {
 			"categoria_id":       f.CategoriaID.Int64,
 			"pais_id":            f.PaisID.Int64,
 			"fuente_nombre":      f.FuenteNombre.String,
+			"feed_id":            f.FeedID,
+			"feed_url":           f.FeedURL,
 			"title_translated":   f.TitleTranslated.String,
 			"summary_translated": f.SummaryTranslated.String,
 			"content_translated": f.ContentTranslated.String,
@@ -1006,9 +1029,11 @@ func GetSuggestedNews(c *gin.Context) {
 	listRows, err := db.GetPool().Query(ctx, `
 		SELECT DISTINCT n.id, n.titulo, n.resumen, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre,
+		       COALESCE(n.feed_id, 0), COALESCE(fd.url, '') AS feed_url,
 		       t.titulo_trad as title_translated, t.resumen_trad as summary_translated,
 		       t.contenido_trad as content_translated, t.lang_to as lang_translated
 		FROM noticias n
+		LEFT JOIN feeds fd ON fd.id = n.feed_id
 		LEFT JOIN traducciones t ON n.id = t.noticia_id AND t.lang_to = 'es'
 		WHERE n.search_vector_es @@ to_tsquery('spanish', $1)
 		  AND n.fecha >= NOW() - INTERVAL '7 days'
@@ -1039,13 +1064,16 @@ func GetSuggestedNews(c *gin.Context) {
 			CategoriaID       sql.NullInt64
 			PaisID            sql.NullInt64
 			FuenteNombre      sql.NullString
+			FeedID            int64
+			FeedURL           string
 			TitleTranslated   sql.NullString
 			SummaryTranslated sql.NullString
 			ContentTranslated sql.NullString
 			LangTranslated    sql.NullString
 		}
 		if err := listRows.Scan(&f.ID, &f.Titulo, &f.Resumen, &f.URL, &f.Fecha, &f.ImagenURL,
-			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.TitleTranslated,
+			&f.CategoriaID, &f.PaisID, &f.FuenteNombre, &f.FeedID, &f.FeedURL,
+			&f.TitleTranslated,
 			&f.SummaryTranslated, &f.ContentTranslated, &f.LangTranslated); err != nil {
 			continue
 		}
@@ -1058,6 +1086,8 @@ func GetSuggestedNews(c *gin.Context) {
 			"categoria_id":       f.CategoriaID.Int64,
 			"pais_id":            f.PaisID.Int64,
 			"fuente_nombre":      f.FuenteNombre.String,
+			"feed_id":            f.FeedID,
+			"feed_url":           f.FeedURL,
 			"title_translated":   f.TitleTranslated.String,
 			"summary_translated": f.SummaryTranslated.String,
 			"content_translated": f.ContentTranslated.String,

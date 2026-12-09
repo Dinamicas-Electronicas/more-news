@@ -7,7 +7,7 @@
     python workers/tts_worker.py
 
 Arranca la API interna y el worker de sintesis en el mismo proceso. El
-servicio no se expone fuera de la red de Docker: no publica puertos.
+servicio se expone solo en loopback: no publica puertos en la LAN.
 """
 
 from __future__ import annotations

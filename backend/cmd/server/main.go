@@ -353,10 +353,8 @@ func Main() {
 
 	r := gin.Default()
 
-	// Trust Docker networks + loopback so ClientIP() returns the real client
-	// IP from X-Forwarded-For (set by nginx). Without this, every request
-	// appears to come from the Docker gateway and all clients share a single
-	// rate-limit bucket, causing spurious 429s under normal browsing.
+	// Confía en loopback y redes privadas para que ClientIP() lea bien
+	// X-Forwarded-For si se pone un proxy delante (Caddy, Traefik...).
 	if err := r.SetTrustedProxies([]string{"127.0.0.1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}); err != nil {
 		log.Warn().Err(err).Msg("Failed to set trusted proxies")
 	}
@@ -557,7 +555,7 @@ func Main() {
 
 		// Narracion de noticias (TTS).
 		//
-		// El servicio de TTS es interno (no se publica por nginx). El backend
+		// El servicio de TTS es interno (solo loopback). El backend
 		// expone la API editorial: guiones, tareas y audios. El audio se sirve
 		// con autenticacion y queda 'pending_review' hasta que un editor lo
 		// aprueba: nada se publica automaticamente.
@@ -611,8 +609,8 @@ func Main() {
 	addr := fmt.Sprintf("%s:%s", cfg.ServerHost, port)
 
 	// Create HTTP server with proper timeouts for WebSocket connections
-	// En la instalacion Windows la SPA va dentro del binario (-tags webui).
-	// Con nginx (Docker) esto no hace nada.
+	// El binario puede servir la SPA embebida (-tags webui). Sin el tag,
+	// Register no hace nada y la SPA se sirve por un proxy externo opcional.
 	webui.Register(r)
 	if webui.Enabled() {
 		log.Info().Msg("Frontend embebido: sirviendo la SPA desde el binario")
@@ -637,8 +635,8 @@ func Main() {
 	handlers.StartAlertScanner()
 	handlers.StartStaleJobCleanup() // Cleanup stuck jobs from disconnected workers
 	handlers.StartEntityStatsRefresher()
-	// Escalado del traductor en la edición nativa: mantiene el número de
-	// instancias igual a config.translator_workers (en Docker no hace nada).
+	// Escalado del traductor: mantiene el número de instancias igual a
+	// config.translator_workers (unidades systemd o servicios de Windows).
 	handlers.StartTranslatorReconciler(context.Background())
 
 	// Adaptador Go del planificador SQL (ADR-003): ejecuta las funciones SQL

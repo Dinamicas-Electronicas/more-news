@@ -100,7 +100,7 @@ def analyze_sample(
     try:
         import numpy as np
         import soundfile
-    except ImportError as exc:  # pragma: no cover - dependencia del contenedor
+    except ImportError as exc:  # pragma: no cover - dependencia del entorno
         raise VoiceError("audio_tooling_missing", str(exc)) from exc
 
     try:

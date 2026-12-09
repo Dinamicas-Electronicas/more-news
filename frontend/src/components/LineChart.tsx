@@ -18,6 +18,23 @@ interface Props {
   height?: number
 }
 
+/**
+ * Etiqueta corta del eje X. Acepta fechas "YYYY-MM-DD HH:MM",
+ * "YYYY-MM-DDTHH:MM" (actividad por minuto) y "YYYY-MM-DD" (por día).
+ */
+function shortLabel(fecha: string | undefined): string {
+  if (!fecha) return ''
+  const value = fecha.replace('T', ' ')
+  // Con hora incluida mostramos HH:MM; si no, MM-DD.
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value)) return value.slice(11, 16)
+  return value.slice(5)
+}
+
+function fullLabel(fecha: string | undefined): string {
+  if (!fecha) return ''
+  return fecha.replace('T', ' ')
+}
+
 export function LineChart({ series, height = 320 }: Props) {
   const [hover, setHover] = useState<number | null>(null)
   const width = 1000
@@ -29,6 +46,11 @@ export function LineChart({ series, height = 320 }: Props) {
   const plotH = height - padT - padB
 
   const days = series[0]?.data?.length ?? 0
+  // Con cientos de puntos (actividad por minuto) no se dibuja un círculo por
+  // punto: solo la línea y el punto bajo el cursor.
+  const dense = days > 120
+  // Aun así se marcan ~24 puntos de control para que la escala se lea.
+  const pointStep = dense ? Math.max(1, Math.ceil(days / 24)) : 1
 
   const max = useMemo(() => {
     let m = 0
@@ -61,11 +83,11 @@ export function LineChart({ series, height = 320 }: Props) {
   const xLabels: { i: number; label: string }[] = []
   for (let i = 0; i < days; i += xLabelStep) {
     if (days > 0 && i % xLabelStep === 0) {
-      xLabels.push({ i, label: series[0]?.data[i]?.fecha?.slice(5) || '' })
+      xLabels.push({ i, label: shortLabel(series[0]?.data[i]?.fecha) })
     }
   }
   if (days > 0 && xLabels[xLabels.length - 1]?.i !== days - 1) {
-    xLabels.push({ i: days - 1, label: series[0]?.data[days - 1]?.fecha?.slice(5) || '' })
+    xLabels.push({ i: days - 1, label: shortLabel(series[0]?.data[days - 1]?.fecha) })
   }
 
   const handleMove = (e: React.MouseEvent<SVGSVGElement>) => {
@@ -112,15 +134,18 @@ export function LineChart({ series, height = 320 }: Props) {
           <path key={color} d={d} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {paths.map(({ color, s }, si) =>
-          s.data.map((p, i) => (
-            <circle
-              key={`${si}-${i}`}
-              cx={xAt(i)}
-              cy={yAt(p.count)}
-              r={hover === i ? 4.5 : 2.5}
-              fill={color}
-            />
-          )),
+          s.data.map((p, i) => {
+            if (dense && i % pointStep !== 0 && hover !== i) return null
+            return (
+              <circle
+                key={`${si}-${i}`}
+                cx={xAt(i)}
+                cy={yAt(p.count)}
+                r={hover === i ? 4.5 : dense ? 2 : 2.5}
+                fill={color}
+              />
+            )
+          }),
         )}
         {hover !== null && (
           <g>
@@ -131,7 +156,7 @@ export function LineChart({ series, height = 320 }: Props) {
             <g transform={`translate(${Math.min(hoverX + 12, width - 220)}, ${padT})`}>
               <rect width={208} height={20 + paths.length * 18} rx={6} fill="#111827" opacity={0.92} />
               <text x={10} y={16} fontSize={11} fill="#e5e7eb" fontWeight={600}>
-                {series[0]?.data[hover]?.fecha || ''}
+                {fullLabel(series[0]?.data[hover]?.fecha)}
               </text>
               {paths.map(({ color, s }, si) => (
                 <g key={color}>

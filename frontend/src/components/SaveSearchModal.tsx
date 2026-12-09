@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { X } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface SaveSearchModalProps {
   isOpen: boolean
@@ -13,6 +14,7 @@ interface SaveSearchModalProps {
 }
 
 export function SaveSearchModal({ isOpen, onClose, onSave, typeLabel }: SaveSearchModalProps) {
+  const { t } = useI18n()
   const [label, setLabel] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -43,12 +45,16 @@ export function SaveSearchModal({ isOpen, onClose, onSave, typeLabel }: SaveSear
       >
         <div className="flex items-center justify-between px-6 py-4 border-b dark:border-gray-700">
           <div>
-            <h2 className="text-lg font-bold">Guardar búsqueda</h2>
-            <p className="text-sm text-gray-500 mt-0.5">Guardar {typeLabel} en favoritos</p>
+            <h2 className="text-lg font-bold">{t('Guardar búsqueda')}</h2>
+            <p className="text-sm text-rss-text-secondary mt-0.5">
+              {t('Guardar {{type}} en favoritos', { type: typeLabel })}
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none"
+            className="text-rss-text-secondary hover:text-gray-600 dark:hover:text-gray-200 text-xl leading-none"
+            title={t('Cerrar')}
+            aria-label={t('Cerrar')}
           >
             <X className="h-5 w-5" />
           </button>
@@ -56,14 +62,14 @@ export function SaveSearchModal({ isOpen, onClose, onSave, typeLabel }: SaveSear
 
         <div className="p-6">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-200 mb-2">
-            Nombre para esta búsqueda
+            {t('Nombre para esta búsqueda')}
           </label>
           <input
             type="text"
             value={label}
             onChange={e => setLabel(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="ej: Noticias de tecnología"
+            placeholder={t('ej: Noticias de tecnología')}
             className="input w-full mb-4"
             autoFocus
           />
@@ -72,14 +78,14 @@ export function SaveSearchModal({ isOpen, onClose, onSave, typeLabel }: SaveSear
               onClick={onClose}
               className="flex-1 btn-secondary"
             >
-              Cancelar
+              {t('Cancelar')}
             </button>
             <button
               onClick={handleSave}
               disabled={!label.trim() || saving}
               className="flex-1 btn-primary disabled:opacity-50"
             >
-              {saving ? 'Guardando...' : 'Guardar'}
+              {saving ? t('Guardando...') : t('Guardar')}
             </button>
           </div>
         </div>

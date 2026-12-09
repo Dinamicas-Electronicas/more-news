@@ -24,7 +24,6 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/config"
 	"github.com/rss2/backend/internal/db"
 )
 
@@ -150,6 +149,9 @@ func getHardware() systemHardware {
 				h.DiskFreeMB = df / (1024 * 1024)
 			}
 		}
+	}
+	if runtime.GOOS != "windows" {
+		fillHostHardware(&h)
 	}
 	hwCache.v = h
 	hwCache.at = time.Now()
@@ -296,18 +298,11 @@ func GetSystemInfo(c *gin.Context) {
 	ctx := c.Request.Context()
 
 	var pending, done, failed, last5 int64
-	var elapsed float64
 	db.GetPool().QueryRow(ctx, `SELECT
 		(SELECT COUNT(*) FROM traducciones WHERE status='pending'),
 		(SELECT COUNT(*) FROM traducciones WHERE status='done'),
 		(SELECT COUNT(*) FROM traducciones WHERE status='error')`).Scan(&pending, &done, &failed)
-	db.GetPool().QueryRow(ctx, `SELECT COALESCE(SUM(items_translated),0), COALESCE(SUM(elapsed_ms),0)
-		FROM translation_stats WHERE created_at >= NOW() - INTERVAL '5 minutes'`).Scan(&last5, &elapsed)
-
-	rate := 0.0
-	if elapsed > 0 {
-		rate = float64(last5) / (elapsed / 60000.0)
-	}
+	last5, rate := translatorAggregate(ctx, "5 minutes")
 
 	var newsTotal, feedsTotal int64
 	db.GetPool().QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM noticias), (SELECT COUNT(*) FROM feeds WHERE activo=true)`).
@@ -318,16 +313,13 @@ func GetSystemInfo(c *gin.Context) {
 	_ = db.GetPool().QueryRow(ctx, "SELECT COALESCE((SELECT value FROM config WHERE key='translator_workers'),'2')").Scan(&wWorkersRaw)
 	_ = db.GetPool().QueryRow(ctx, "SELECT COALESCE((SELECT value FROM config WHERE key='translator_status'),'stopped')").Scan(&wStatus)
 	wWorkers, _ := strconv.Atoi(wWorkersRaw)
+	mode := "native"
 	if runtime.GOOS == "windows" {
 		if queryServiceState("RSS2Translator") == "running" {
 			wStatus = "running"
 		} else {
 			wStatus = "stopped"
 		}
-	}
-	mode := "native"
-	if runtime.GOOS != "windows" {
-		mode = "docker"
 	}
 
 	services := make([]systemServiceInfo, 0, len(systemServices))
@@ -345,7 +337,7 @@ func GetSystemInfo(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{
 		"translations": systemTranslations{
 			Pending: pending, Done: done, Error: failed,
-			Last5Min: last5, RatePerMin: float64(int(rate*10)) / 10,
+			Last5Min: last5, RatePerMin: round1(rate),
 		},
 		"news":     gin.H{"total": newsTotal, "feeds": feedsTotal},
 		"workers":  systemWorkers{Type: wType, Workers: wWorkers, Status: wStatus, Mode: mode},
@@ -448,7 +440,7 @@ func PostSystemWorkers(c *gin.Context) {
 		} else {
 			warning = "Configuración guardada, pero no se pudo reiniciar el traductor: " + err.Error()
 		}
-	} else if !config.Get().DockerControl {
+	} else {
 		// Edición nativa Linux: el tipo (CPU/GPU) se cambia con un drop-in de
 		// systemd; aquí solo se puede ajustar el número de instancias.
 		if _, _, err := ensureTranslatorInstances(req.Workers); err != nil {

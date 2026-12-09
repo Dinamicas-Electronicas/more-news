@@ -395,7 +395,7 @@ tras la revisión y puede estar truncado/normalizado) → la estimación puede d
 
 | Aspecto | Valor |
 |---|---|
-| Ruta en el contenedor | `/app/data/tts_audio` (`TTS_AUDIO_DIR`) |
+| Ruta en el servicio | `/app/data/tts_audio` (`TTS_AUDIO_DIR`) |
 | Ruta en el host | `./data/tts_audio` (rw en `tts`, **ro** en `backend`) |
 | Pieza | `<audio_dir>/<script_id>/job-<job_id>.wav` |
 | Boletín | `<audio_dir>/bulletins/bulletin-<bulletin_id>.wav` |
@@ -428,7 +428,7 @@ Noticiario 1 montado: 6 noticias, 138.0s de audio
 
 **Factor de tiempo real ≈ 18,6×** (327 s de cómputo para 17,6 s de audio) con Chatterbox en CPU
 (4 cores saturados, `OMP_NUM_THREADS=2`). Extrapolando: el boletín de 138 s de audio costó
-**~33 minutos** de reloj. Ver `KNOWN_ISSUES.md` ISS-002. `[DB] docker compose logs tts]`
+**~33 minutos** de reloj. Ver `KNOWN_ISSUES.md` ISS-002. `[DB] journalctl tts]`
 
 ---
 
@@ -447,7 +447,7 @@ Noticiario 1 montado: 6 noticias, 138.0s de audio
 | TTS (motor) | Reintento si `retryable` | Watchdog a los 30 s | No |
 | TTS (ensamblado) | Boletín `failed` | Manual | Sí (el audio no se genera) |
 | Redis | **fail-open**: se sirve de Postgres | Automático | No |
-| Postgres | Todo se detiene | Los contenedores reintentan (`restart: unless-stopped`) | No, si el volumen persiste |
+| Postgres | Todo se detiene | Los servicios reintentan (`restart: unless-stopped`) | No, si el volumen persiste |
 
 **Conclusión operativa:** el único punto de pérdida de datos real es el **batch insert del ingestor**
 (no hay cola de reintento) y el estado `error` del traductor (terminal, sin re-encolado automático).

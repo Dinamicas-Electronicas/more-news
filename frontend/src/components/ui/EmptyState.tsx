@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Search, Rss, Globe, AlertTriangle, Inbox } from 'lucide-react'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface EmptyStateProps {
   icon?: 'search' | 'rss' | 'globe' | 'alert' | 'inbox'
@@ -37,8 +38,8 @@ export function EmptyState({
       <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
         <Icon className="w-8 h-8 text-gray-400" />
       </div>
-      <h3 className="text-lg font-medium text-gray-900 mb-2">{title}</h3>
-      <p className="text-gray-500 max-w-md mb-6">{description}</p>
+      <h3 className="text-lg font-medium text-rss-text-primary mb-2">{title}</h3>
+      <p className="text-rss-text-secondary max-w-md mb-6">{description}</p>
       {action && (
         <button
           onClick={action.onClick}
@@ -58,15 +59,16 @@ export function NoResultsFound({
   query?: string
   onClearFilters?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="search"
-      title="No se encontraron resultados"
+      title={t('No se encontraron resultados')}
       description={query
-        ? `No hay noticias que coincidan con "${query}". Intenta con otros términos de búsqueda.`
-        : 'No hay noticias que coincidan con los filtros seleccionados.'}
+        ? t('No hay noticias que coincidan con «{{query}}». Intenta con otros términos de búsqueda.', { query })
+        : t('No hay noticias que coincidan con los filtros seleccionados.')}
       action={onClearFilters ? {
-        label: 'Limpiar filtros',
+        label: t('Limpiar filtros'),
         onClick: onClearFilters
       } : undefined}
     />
@@ -78,13 +80,14 @@ export function NoNewsYet({
 }: {
   onAddFeed?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="rss"
-      title="No hay noticias todavía"
-      description="Aún no se han agregado fuentes RSS. Agrega tu primera fuente para empezar a ver noticias."
+      title={t('No hay noticias todavía')}
+      description={t('Aún no se han agregado fuentes RSS. Agrega tu primera fuente para empezar a ver noticias.')}
       action={onAddFeed ? {
-        label: 'Agregar fuente RSS',
+        label: t('Agregar fuente RSS'),
         onClick: onAddFeed
       } : undefined}
     />
@@ -96,13 +99,14 @@ export function NoFeedsConfigured({
 }: {
   onAddFeed?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="rss"
-      title="No hay fuentes configuradas"
-      description="No se han agregado fuentes RSS. Agrega tu primera fuente para empezar a recibir noticias."
+      title={t('No hay fuentes configuradas')}
+      description={t('No se han agregado fuentes RSS. Agrega tu primera fuente para empezar a recibir noticias.')}
       action={onAddFeed ? {
-        label: 'Agregar fuente RSS',
+        label: t('Agregar fuente RSS'),
         onClick: onAddFeed
       } : undefined}
     />
@@ -116,15 +120,16 @@ export function NoSearchResults({
   query?: string
   onSearch?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="search"
-      title="Sin resultados"
+      title={t('Sin resultados')}
       description={query
-        ? `No se encontraron resultados para "${query}". Prueba con términos más generales.`
-        : 'Ingresa un término de búsqueda para encontrar noticias.'}
+        ? t('No se encontraron resultados para «{{query}}». Prueba con términos más generales.', { query })
+        : t('Ingresa un término de búsqueda para encontrar noticias.')}
       action={onSearch ? {
-        label: 'Nueva búsqueda',
+        label: t('Nueva búsqueda'),
         onClick: onSearch
       } : undefined}
     />
@@ -136,13 +141,14 @@ export function OfflineState({
 }: {
   onRetry?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="alert"
-      title="Sin conexión"
-      description="No se puede conectar al servidor. Verifica tu conexión a internet e intenta de nuevo."
+      title={t('Sin conexión')}
+      description={t('No se puede conectar al servidor. Verifica tu conexión a internet e intenta de nuevo.')}
       action={onRetry ? {
-        label: 'Reintentar',
+        label: t('Reintentar'),
         onClick: onRetry
       } : undefined}
     />
@@ -156,13 +162,14 @@ export function ErrorState({
   message?: string
   onRetry?: () => void
 }) {
+  const { t } = useI18n()
   return (
     <EmptyState
       icon="alert"
-      title="Error"
-      description={message}
+      title={t('Error')}
+      description={t(message)}
       action={onRetry ? {
-        label: 'Reintentar',
+        label: t('Reintentar'),
         onClick: onRetry
       } : undefined}
     />

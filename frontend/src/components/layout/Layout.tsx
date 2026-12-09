@@ -11,8 +11,10 @@ import { SuggestedNewsSidebar } from '../ui/SuggestedNewsSidebar'
 import { CreateListModal } from '../CreateListModal'
 import { News } from '../../services/api'
 import { useApiLists } from '../../hooks/useApiFavorites'
+import { useI18n } from '../../i18n/I18nContext'
 
 export function Layout() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const location = useLocation()
   const [isLoggedIn, setIsLoggedIn] = useState(false)
@@ -113,27 +115,27 @@ export function Layout() {
               <div className="hidden sm:flex ml-10 space-x-8">
                 <Link to="/" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <HomeIcon className="h-4 w-4" />
-                  Home
+                  {t('Inicio')}
                 </Link>
                 <Link to="/feeds" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <Rss className="h-4 w-4" />
-                  Feeds
+                  {t('Fuentes')}
                 </Link>
                 <Link to="/search" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <Search className="h-4 w-4" />
-                  Search
+                  {t('Buscar')}
                 </Link>
                 <Link to="/populares" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <Flame className="h-4 w-4" />
-                  Popular
+                  {t('Populares')}
                 </Link>
                 <Link to="/analisis" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <TrendingUp className="h-4 w-4" />
-                  Evolución
+                  {t('Evolución')}
                 </Link>
                 <Link to="/alertas" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors relative">
                   <Bell className="h-4 w-4" />
-                  Alertas
+                  {t('Alertas')}
                   {nuevasAlertas > 0 && (
                     <span className="absolute -top-1.5 -right-3 bg-red-600 text-white text-[10px] font-bold min-w-[16px] h-4 px-1 rounded-full flex items-center justify-center">
                       {nuevasAlertas > 99 ? '99+' : nuevasAlertas}
@@ -142,7 +144,7 @@ export function Layout() {
                 </Link>
                 <Link to="/stats" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <BarChart3 className="h-4 w-4" />
-                  Stats
+                  {t('Estadísticas')}
                 </Link>
                 {isAdmin && (
                   <div className="relative">
@@ -151,7 +153,7 @@ export function Layout() {
                       className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors"
                     >
                       <Settings className="h-4 w-4" />
-                      Admin
+                      {t('Administración')}
                     </button>
                     {showAdminMenu && (
                       <div className="absolute left-0 mt-2 w-48 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-md shadow-lg py-1 z-50">
@@ -161,7 +163,7 @@ export function Layout() {
                           onClick={() => setShowAdminMenu(false)}
                         >
                           <Server className="h-4 w-4" />
-                          Workers
+                          {t('Workers')}
                         </Link>
                         <Link 
                           to="/populares" 
@@ -169,7 +171,7 @@ export function Layout() {
                           onClick={() => setShowAdminMenu(false)}
                         >
                           <Tags className="h-4 w-4" />
-                          Alias / Tipos (Popular)
+                          {t('Alias / Tipos (Popular)')}
                         </Link>
                         <Link 
                           to="/admin/users" 
@@ -177,7 +179,7 @@ export function Layout() {
                           onClick={() => setShowAdminMenu(false)}
                         >
                           <Users className="h-4 w-4" />
-                          Usuarios
+                          {t('Usuarios')}
                         </Link>
                         <Link 
                           to="/admin/settings" 
@@ -185,7 +187,7 @@ export function Layout() {
                           onClick={() => setShowAdminMenu(false)}
                         >
                           <Database className="h-4 w-4" />
-                          Configuración
+                          {t('Configuración')}
                         </Link>
                       </div>
                     )}
@@ -193,7 +195,7 @@ export function Layout() {
                 )}
                 <Link to="/favorites" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">
                   <Heart className="h-4 w-4" />
-                  Favorites
+                  {t('Favoritos')}
                 </Link>
               </div>
             </div>
@@ -205,12 +207,12 @@ export function Layout() {
                     {username}
                   </Link>
                   <button onClick={handleLogout} className="btn-secondary">
-                    Logout
+                    {t('Cerrar sesión')}
                   </button>
                 </>
               ) : (
                 <Link to="/login" className="btn-secondary">
-                  Login
+                  {t('Iniciar sesión')}
                 </Link>
               )}
             </div>
@@ -243,10 +245,10 @@ export function Layout() {
                   <div className="p-2 border-b border-gray-100 bg-gradient-to-r from-blue-50 to-primary-50 rounded-t-lg">
                     <div className="flex items-center gap-2">
                       <Rss className="h-4 w-4 text-blue-600" />
-                      <span className="font-semibold text-sm text-gray-900">Novedades</span>
+                      <span className="font-semibold text-sm text-gray-900">{t('Novedades')}</span>
                     </div>
-                    <p className="text-xs text-gray-500 mt-0.5">
-                      Últimas noticias
+                    <p className="text-xs text-rss-text-secondary mt-0.5">
+                      {t('Últimas noticias')}
                     </p>
                   </div>
                   <div className="p-2 space-y-1">
@@ -255,7 +257,7 @@ export function Layout() {
                         <p className="text-xs font-medium text-gray-700 hover:text-primary-600 line-clamp-2 leading-tight">
                           {n.title_translated || n.titulo}
                         </p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">{n.fuente_nombre}</p>
+                        <p className="text-[10px] text-rss-text-secondary mt-0.5">{n.fuente_nombre}</p>
                       </Link>
                     ))}
                   </div>
@@ -268,9 +270,9 @@ export function Layout() {
 
       {/* Footer */}
       <footer className="border-t border-gray-200 bg-white mt-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-gray-500">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-sm text-rss-text-secondary">
           <p>
-            © {new Date().getFullYear()} Dinámicas Electrónicas — Código creado por Dinámicas Electrónicas.
+            © {new Date().getFullYear()} Dinámicas Electrónicas — {t('Código creado por Dinámicas Electrónicas')}.
           </p>
           <a
             href="mailto:dinamicas.electronicas@gmail.com"

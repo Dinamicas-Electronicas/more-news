@@ -27,7 +27,7 @@ var (
 	pool          *pgxpool.Pool
 	sleepInterval = 30
 	batchSize     = 40
-	imagesDir     = envOr("WIKI_IMAGES_PATH", "/app/data/wiki_images")
+	imagesDir     = envOr("WIKI_IMAGES_PATH", "data/wiki_images")
 	maxImageBytes = int64(2 << 20)
 )
 
@@ -519,7 +519,7 @@ func main() {
 }
 
 // envOr lee una variable de entorno o devuelve el valor por defecto. La usa
-// imagesDir: la ruta /app/... no existe en Windows.
+// imagesDir: ruta absoluta del directorio de imágenes de Wikipedia.
 func envOr(key, def string) string {
 	if v := os.Getenv(key); v != "" {
 		return v

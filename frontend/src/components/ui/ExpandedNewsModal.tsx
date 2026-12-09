@@ -6,9 +6,10 @@ import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { X, Heart, FolderPlus, Globe, ExternalLink, MapPin } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { News } from '../../services/api'
 import { ShareButtons } from './ShareButtons'
+import { SourceBadge } from './SourceBadge'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface ExpandedNewsModalProps {
   news: News | null
@@ -27,6 +28,7 @@ export function ExpandedNewsModal({
   onToggleFavorite,
   onAddToList,
 }: ExpandedNewsModalProps) {
+  const { t, dateLocale } = useI18n()
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -109,10 +111,10 @@ export function ExpandedNewsModal({
               {news.title_translated || news.titulo}
             </h2>
             <div className="flex items-center gap-3 text-sm text-white/80 flex-wrap">
-              {news.fuente_nombre && <span>{news.fuente_nombre}</span>}
+              <SourceBadge news={news} />
               {news.fecha && (
                 <span>
-                  {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: es })}
+                  {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: dateLocale })}
                 </span>
               )}
               {countryName && (
@@ -122,7 +124,7 @@ export function ExpandedNewsModal({
               )}
               {news.title_translated && (
                 <span className="flex items-center gap-1 bg-white/20 px-2 py-0.5 rounded">
-                  <Globe className="h-3 w-3" /> Traducido
+                  <Globe className="h-3 w-3" /> {t('Traducido')}
                 </span>
               )}
             </div>
@@ -144,7 +146,7 @@ export function ExpandedNewsModal({
               className="btn-secondary flex items-center gap-2"
             >
               <ExternalLink className="h-4 w-4" />
-              Ver original
+              {t('Ver original')}
             </a>
             <button
               onClick={() => onToggleFavorite(news)}
@@ -153,14 +155,14 @@ export function ExpandedNewsModal({
               }`}
             >
               <Heart className={`h-4 w-4 ${isFavorite ? 'fill-current' : ''}`} />
-              {isFavorite ? 'Quitar de favoritos' : 'Favorito'}
+              {isFavorite ? t('Quitar de favoritos') : t('Favorito')}
             </button>
             <button
               onClick={() => onAddToList(news)}
               className="btn-secondary flex items-center gap-2"
             >
               <FolderPlus className="h-4 w-4" />
-              Añadir a lista
+              {t('Añadir a lista')}
             </button>
             <ShareButtons news={news} size="md" />
             <Link
@@ -168,7 +170,7 @@ export function ExpandedNewsModal({
               className="btn-primary flex items-center gap-2 ml-auto"
               onClick={onClose}
             >
-              Ver detalle →
+              {t('Ver detalle')} →
             </Link>
           </div>
         </div>

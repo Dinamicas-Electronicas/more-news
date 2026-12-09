@@ -4,6 +4,7 @@
 
 import { useMemo, useState } from 'react'
 import { WORLD_PATHS, WORLD_VIEWBOX } from './worldMapPaths'
+import { useI18n } from '../../i18n/I18nContext'
 
 export interface CountryCoverage {
   pais_id: number
@@ -48,6 +49,7 @@ for (const c of WORLD_PATHS) {
 }
 
 export function WorldMap({ countries, selectedCountry, onCountryClick, maxCount }: WorldMapProps) {
+  const { t, formatNumber } = useI18n()
   const [hovered, setHovered] = useState<CountryCoverage | null>(null)
   const [hoveredCode, setHoveredCode] = useState<string | null>(null)
 
@@ -88,7 +90,7 @@ export function WorldMap({ countries, selectedCountry, onCountryClick, maxCount 
         className="w-full h-full"
         preserveAspectRatio="xMidYMid meet"
         role="img"
-        aria-label="Mapa mundial de cobertura por país"
+        aria-label={t('Mapa mundial de cobertura por país')}
       >
         <rect x="0" y="0" width="1000" height="520" fill="#f7fbf9" />
         {WORLD_PATHS.map((country) => {
@@ -118,7 +120,9 @@ export function WorldMap({ countries, selectedCountry, onCountryClick, maxCount 
             >
               <title>
                 {country.name}
-                {data ? `: ${count.toLocaleString('es-ES')} noticias` : ' (sin cobertura)'}
+                {data
+                  ? `: ${t('{{count}} noticias', { count: formatNumber(count) })}`
+                  : ` ${t('(sin cobertura)')}`}
               </title>
             </path>
           )
@@ -128,40 +132,44 @@ export function WorldMap({ countries, selectedCountry, onCountryClick, maxCount 
       {/* Tarjeta flotante con el país bajo el cursor */}
       {hovered && (
         <div className="absolute top-3 left-3 rounded-lg border border-rss-border bg-rss-bg-panel/95 px-3 py-2 shadow-lg pointer-events-none">
-          <div className="text-sm font-semibold text-gray-100">{hovered.pais_nombre}</div>
+          <div className="text-sm font-semibold text-rss-text-primary">{hovered.pais_nombre}</div>
           <div className="text-xs font-mono text-primary-50">
-            {hovered.count.toLocaleString('es-ES')} noticias
+            {t('{{count}} noticias', { count: formatNumber(hovered.count) })}
           </div>
-          <div className="text-[11px] text-gray-500">
-            {Math.round((hovered.count / Math.max(1, totalCount(countries))) * 1000) / 10}% del total
+          <div className="text-[11px] text-rss-text-secondary">
+            {t('{{percent}}% del total', {
+              percent: formatNumber(
+                Math.round((hovered.count / Math.max(1, totalCount(countries))) * 1000) / 10,
+              ),
+            })}
           </div>
         </div>
       )}
 
       {/* Leyenda */}
       <div className="absolute bottom-3 left-3 rounded-lg border border-rss-border bg-rss-bg-panel/90 backdrop-blur-sm px-3 py-2">
-        <div className="text-[10px] font-mono uppercase tracking-wider text-gray-500 mb-1">
-          Cobertura
+        <div className="text-[10px] font-mono uppercase tracking-wider text-rss-text-secondary mb-1">
+          {t('Cobertura')}
         </div>
         <div className="flex flex-col gap-0.5">
           {[...LEVELS].reverse().map((level) => (
             <div key={level.label} className="flex items-center gap-2">
               <span className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: level.color }} />
-              <span className="text-[11px] text-gray-400">{level.label}</span>
+              <span className="text-[11px] text-rss-text-secondary">{t(level.label)}</span>
             </div>
           ))}
           <div className="flex items-center gap-2">
             <span className="w-3 h-2.5 rounded-sm" style={{ backgroundColor: NO_DATA }} />
-            <span className="text-[11px] text-gray-500">Sin datos</span>
+            <span className="text-[11px] text-rss-text-secondary">{t('Sin datos')}</span>
           </div>
         </div>
       </div>
 
       {/* Resumen */}
       <div className="absolute top-3 right-3 rounded-lg border border-rss-border bg-rss-bg-panel/90 backdrop-blur-sm px-3 py-2 text-right">
-        <div className="text-lg font-bold font-mono text-gray-100 leading-none">{withData}</div>
-        <div className="text-[10px] font-mono uppercase tracking-wider text-gray-500">
-          países con cobertura
+        <div className="text-lg font-bold font-mono text-rss-text-primary leading-none">{formatNumber(withData)}</div>
+        <div className="text-[10px] font-mono uppercase tracking-wider text-rss-text-secondary">
+          {t('países con cobertura')}
         </div>
       </div>
     </div>

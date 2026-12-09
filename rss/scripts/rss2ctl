@@ -16,6 +16,7 @@
 #   rss2ctl workers [N|status]     instancias del traductor (2..N = rss2-translator@N)
 #   rss2ctl url                    URL local de la aplicación
 #   rss2ctl credentials            datos de acceso (sin secretos)
+#   rss2ctl purge                  borra datos, configuración y usuario (root)
 #
 # SPDX-License-Identifier: MIT
 set -uo pipefail
@@ -110,6 +111,9 @@ cmd_control() {
     local units
     if [ "$#" -gt 0 ]; then
         units="$*"
+    elif [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+        # El pack de IA, si esta instalado, forma parte del arranque normal.
+        units="rss2-postgres $RSS2_APP_UNITS $RSS2_AI_UNITS"
     else
         units="rss2-postgres $RSS2_APP_UNITS"
     fi
@@ -522,9 +526,37 @@ cmd_credentials() {
     fi
 }
 
+cmd_purge() {
+    need_root purge
+    cat <<EOF
+Esto borrará DEFINITIVAMENTE:
+  - la base de datos y las noticias: $RSS2_STATE/pgdata
+  - usuarios, audios, imágenes, backups y modelos de IA: $RSS2_STATE
+  - la configuración y los secretos: $RSS2_ETC
+  - el usuario de sistema rss2
+
+El paquete seguirá instalado; después puedes quitarlo con:
+  sudo apt remove rss2
+EOF
+    printf '\nEscribe BORRAR para continuar: '
+    read -r answer || answer=""
+    if [ "$answer" != "BORRAR" ]; then
+        echo "Cancelado."
+        exit 1
+    fi
+    if rss2_have_systemd; then
+        systemctl stop $RSS2_APP_UNITS $RSS2_AI_UNITS 2>/dev/null || true
+        systemctl stop rss2-postgres.service 2>/dev/null || true
+        systemctl disable $RSS2_APP_UNITS $RSS2_AI_UNITS rss2-postgres.service 2>/dev/null || true
+    fi
+    rm -rf "$RSS2_STATE" "$RSS2_ETC"
+    userdel --system rss2 2>/dev/null || true
+    echo "Datos, configuración y usuario eliminados."
+}
+
 case "${1:-}" in
     status) cmd_status ;;
-    start|stop|restart) shift; cmd_control "$@" ;;
+    start|stop|restart) action="$1"; shift; cmd_control "$action" "$@" ;;
     logs) shift; cmd_logs "$@" ;;
     verify) cmd_verify ;;
     db) shift; cmd_db "$@" ;;
@@ -532,13 +564,14 @@ case "${1:-}" in
     workers) shift; cmd_workers "$@" ;;
     url) cmd_url ;;
     credentials|creds) shift; cmd_credentials "$@" ;;
+    purge) cmd_purge ;;
     version|--version|-V) printf 'rss2ctl %s\n' "$VERSION" ;;
     ""|-h|--help|help)
-        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
         ;;
     *)
         printf 'Orden desconocida: %s\n\n' "$1" >&2
-        sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2
+        sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//' >&2
         exit 2
         ;;
 esac

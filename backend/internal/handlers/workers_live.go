@@ -4,10 +4,9 @@
 // la configuración), a qué velocidad va cada uno y permite añadir o quitar
 // instancias sin tocar la consola.
 //
-// La parte de plataforma (systemd / Docker / SCM) vive en service_*.go:
-//   - backend/internal/handlers/service_other.go   (Docker)
-//   - backend/internal/handlers/service_windows.go (SCM)
-//   - rss/overlay/.../service_other.go             (systemd, edición .deb)
+// La parte de plataforma (systemd / SCM) vive en service_*.go:
+//   - backend/internal/handlers/service_other.go   (systemd, Linux)
+//   - backend/internal/handlers/service_windows.go (SCM, Windows)
 //
 // SPDX-License-Identifier: MIT
 package handlers
@@ -21,12 +20,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/config"
 	"github.com/rss2/backend/internal/db"
 )
 
-// translatorInstance es una instancia real del traductor (unidad systemd,
-// contenedor o servicio), no el número configurado.
+// translatorInstance es una instancia real del traductor (unidad systemd o
+// servicio), no el número configurado.
 type translatorInstance struct {
 	ID    string `json:"id"`
 	State string `json:"state"`
@@ -43,7 +41,7 @@ type translatorWorkerStat struct {
 }
 
 type translatorLiveResponse struct {
-	Mode       string                 `json:"mode"`       // native | docker
+	Mode       string                 `json:"mode"`       // native
 	PackReady  bool                   `json:"pack_ready"` // modelo NLLB presente
 	Configured int                    `json:"configured"` // config.translator_workers
 	Capacity   int                    `json:"capacity"`   // máximo que cabe en RAM (0 = sin límite)
@@ -121,11 +119,7 @@ func ScaleWorkers(c *gin.Context) {
 // StartTranslatorReconciler mantiene el número de instancias igual a la
 // configuración. Es lo que hace que el ajuste sobreviva a un reinicio: en
 // systemd cada instancia extra se arranca por nombre, sin ficheros enable.
-// En Docker no se ejecuta (allí manda docker compose).
 func StartTranslatorReconciler(ctx context.Context) {
-	if config.Get().DockerControl {
-		return
-	}
 	go func() {
 		// Margen para que Postgres y systemd estén listos tras el arranque.
 		select {
@@ -177,9 +171,6 @@ func collectTranslatorLive(ctx context.Context) translatorLiveResponse {
 		Capacity:   translatorCapacity(),
 		Instances:  translatorInstances(),
 	}
-	if config.Get().DockerControl {
-		out.Mode = "docker"
-	}
 
 	var pending, done, failed int64
 	_ = db.GetPool().QueryRow(ctx, `SELECT
@@ -203,6 +194,7 @@ func collectTranslatorLive(ctx context.Context) translatorLiveResponse {
 		ORDER BY 2 DESC`)
 	if err == nil {
 		defer rows.Close()
+		var totalRate float64
 		for rows.Next() {
 			var w translatorWorkerStat
 			var elapsedMs, ageS int64
@@ -227,22 +219,18 @@ func collectTranslatorLive(ctx context.Context) translatorLiveResponse {
 			}
 			out.Workers = append(out.Workers, w)
 			out.Last5Min += w.Items5m
+			totalRate += w.RatePerMin
 		}
+		// El ritmo global es la SUMA de los ritmos de cada traductor. Antes se
+		// calculaba pooled (items/tiempo total), que da un valor menor que la
+		// suma cuando varios workers trabajan en paralelo y no cuadraba con la
+		// tabla por worker.
+		out.RatePerMin = round1(totalRate)
 	} else {
 		log.Printf("workers live: %v", err)
 	}
 	if out.Workers == nil {
 		out.Workers = []translatorWorkerStat{}
-	}
-
-	// Ritmo global con la MISMA ventana que las filas por worker (10 min):
-	// si se mezclan ventanas, el panel enseña 0 arriba y 30/min en la tabla y
-	// parece que una de las dos miente.
-	var items, elapsed float64
-	_ = db.GetPool().QueryRow(ctx, `SELECT COALESCE(SUM(items_translated),0), COALESCE(SUM(elapsed_ms),0)
-		FROM translation_stats WHERE created_at >= NOW() - INTERVAL '10 minutes'`).Scan(&items, &elapsed)
-	if elapsed > 0 {
-		out.RatePerMin = round1(items / (elapsed / 60000.0))
 	}
 
 	if out.Instances == nil {
@@ -261,4 +249,25 @@ func collectTranslatorLive(ctx context.Context) translatorLiveResponse {
 
 func round1(f float64) float64 {
 	return float64(int(f*10+0.5)) / 10
+}
+
+// translatorAggregate devuelve las noticias traducidas y el ritmo/minuto
+// agregado de todos los traductores. El ritmo es la SUMA de los ritmos por
+// host (no items/tiempo pooled), para que coincida con la tabla del panel.
+func translatorAggregate(ctx context.Context, window string) (int64, float64) {
+	var items int64
+	var rate float64
+	_ = db.GetPool().QueryRow(ctx, `
+		SELECT COALESCE(SUM(items), 0), COALESCE(SUM(rate), 0)
+		FROM (
+			SELECT SUM(items_translated) AS items,
+			       CASE WHEN SUM(elapsed_ms) > 0
+			            THEN SUM(items_translated)::float / (SUM(elapsed_ms) / 60000.0)
+			            ELSE 0 END AS rate
+			FROM translation_stats
+			WHERE created_at >= NOW() - $1::interval
+			GROUP BY hostname
+		) s
+	`, window).Scan(&items, &rate)
+	return items, rate
 }

@@ -250,18 +250,16 @@ elegida a mano: es una señal estadística de que algo se está moviendo.
 
 ---
 
-## 6. Las tres formas de usar RSS2
+## 6. Las dos formas de usar RSS2
 
 | Edición | Para quién | Cómo se instala |
 |---|---|---|
 | **Windows nativa** | Uso normal en un PC con Windows 11 | Instalador `.msi` |
 | **Linux nativa** | Uso normal en Ubuntu | Paquete `.deb` |
-| **Servidor (Docker)** | Publicarlo en un servidor para varias personas | `docker compose` |
 
-Las tres comparten el mismo código y la misma interfaz. Las ediciones nativas
-no usan Docker: la base de datos y los procesos corren directamente en el
-equipo. La edición de servidor es la que se usa para una instalación
-multi-usuario publicada en internet.
+Las dos comparten el mismo código y la misma interfaz. La base de datos y los
+procesos corren directamente en el equipo, como servicios del sistema. No hay
+servicios externos obligatorios.
 
 Documentación técnica de cada una:
 

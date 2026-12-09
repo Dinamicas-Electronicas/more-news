@@ -5,10 +5,11 @@
 import { Link } from 'react-router-dom'
 import { Heart, Globe, MapPin } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { useState, useRef } from 'react'
 import { News } from '../../services/api'
 import { ShareButtons } from './ShareButtons'
+import { SourceBadge } from './SourceBadge'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface CompactNewsCardProps {
   news: News
@@ -27,6 +28,7 @@ export function CompactNewsCard({
   onAddToList,
   onClick,
 }: CompactNewsCardProps) {
+  const { dateLocale } = useI18n()
   const [showHover, setShowHover] = useState(false)
   const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -67,24 +69,24 @@ export function CompactNewsCard({
           />
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="font-medium text-sm line-clamp-2 mb-1 text-gray-900 dark:text-white">
+          <h3 className="font-medium text-sm line-clamp-2 mb-1 text-rss-text-primary">
             {news.title_translated || news.titulo}
           </h3>
-          <div className="flex items-center gap-2 text-xs text-gray-500 mb-1 flex-wrap">
-            {news.fuente_nombre && <span className="truncate">{news.fuente_nombre}</span>}
+          <div className="flex items-center gap-2 text-xs text-rss-text-secondary mb-1 flex-wrap">
+            <SourceBadge news={news} />
             {news.fecha && (
               <span>
-                {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: es })}
+                {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: dateLocale })}
               </span>
             )}
             {countryName && (
-              <span className="flex items-center gap-0.5 text-emerald-600 dark:text-emerald-400">
+              <span className="flex items-center gap-0.5 text-emerald-600">
                 <MapPin className="h-3 w-3" />
                 {countryName}
               </span>
             )}
           </div>
-          <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+          <p className="text-xs text-rss-text-secondary line-clamp-2">
             {news.summary_translated || news.resumen}
           </p>
         </div>
@@ -117,21 +119,21 @@ export function CompactNewsCard({
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
-          <h3 className="font-bold text-lg text-gray-900 dark:text-white mb-3">
+          <h3 className="font-bold text-lg text-rss-text-primary mb-3">
             {news.title_translated || news.titulo}
           </h3>
-          <p className="text-sm text-gray-700 dark:text-gray-300 mb-4 max-h-40 overflow-y-auto leading-relaxed">
+          <p className="text-sm text-rss-text-secondary mb-4 max-h-40 overflow-y-auto leading-relaxed">
             {news.summary_translated || news.resumen}
           </p>
           {news.content_translated || news.contenido ? (
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 max-h-32 overflow-y-auto leading-relaxed">
+            <p className="text-sm text-rss-text-secondary mb-4 max-h-32 overflow-y-auto leading-relaxed">
               {news.content_translated || news.contenido}
             </p>
           ) : null}
-          <div className="flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400">
-            {news.fuente_nombre && <span className="font-medium">{news.fuente_nombre}</span>}
+          <div className="flex items-center gap-4 text-sm text-rss-text-secondary">
+            <SourceBadge news={news} />
             {news.fecha && (
-              <span>{formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: es })}</span>
+              <span>{formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: dateLocale })}</span>
             )}
             {countryName && (
               <span className="flex items-center gap-1 text-emerald-600">

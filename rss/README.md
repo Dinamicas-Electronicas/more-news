@@ -1,16 +1,16 @@
 # RSS2 para Linux (edición nativa, `.deb`)
 
-Misma aplicación que la edición Docker y que la edición Windows, empaquetada
-para Ubuntu sin Docker, sin Redis y sin nginx: PostgreSQL, el API Go con la SPA
-embebida y los workers corren como servicios systemd en el propio equipo.
+Misma aplicación que la edición Windows, empaquetada para Ubuntu sin
+servicios externos: PostgreSQL, el API Go con la SPA embebida y los workers
+corren como servicios systemd en el propio equipo.
 
 > Guía de usuario de la edición Linux: [`../docs/LINUX.md`](../docs/LINUX.md).
 > Explicación del producto sin tecnicismos: [`../docs/QUE-ES-RSS2.md`](../docs/QUE-ES-RSS2.md).
 
 Este directorio (`rss/`) es una edición aparte: **no modifica** el árbol
 original. El script de build copia `backend/`, `rss-ingestor-go/`, `frontend/`,
-`database/`, `workers/` y `translator/` a `rss/build/` (con un pequeño overlay
-propio), compila allí y ensambla el paquete.
+`database/`, `workers/` y `translator/` a `rss/build/`, compila allí y ensambla
+el paquete.
 
 - Paquete: `rss2_<versión>_amd64.deb` (Ubuntu 24.04 o posterior, x86_64).
 - API y SPA: `http://127.0.0.1:8080` (solo loopback; si ese puerto está
@@ -27,7 +27,7 @@ propio), compila allí y ensambla el paquete.
 | `/usr/lib/rss2/ai/` | código de los workers Python y `requirements-linux.txt` (los modelos se bajan aparte) |
 | `/usr/lib/rss2/scripts/` | `install-db.sh`, `apply-schema.sh`, `seed-feeds.sh`, `ai-setup.sh`, `postgres-start` |
 | `/usr/bin/` | `rss2ctl` (control), `rss2-desktop` (ventana WebKitGTK) |
-| `/usr/share/applications/rss2.desktop` | entrada del menú de aplicaciones |
+| `/usr/share/applications/com.dinamicas.rss2.desktop` | entrada del menú de aplicaciones |
 | `/usr/share/metainfo/rss2.metainfo.xml` | ficha de la tienda (App Center / GNOME Software) |
 | `/usr/share/icons/hicolor/*/apps/rss2.png` | icono (16–512 px) del menú y de la tienda |
 | `/usr/share/doc/rss2/screenshots/` | capturas que usa la ficha de la tienda |
@@ -69,7 +69,7 @@ No se abre ningún puerto en la LAN.
 ## Instalación
 
 ```bash
-sudo apt install ./rss2_1.2.0_amd64.deb
+sudo apt install ./rss2_1.3.0_amd64.deb
 ```
 
 `apt` instala las dependencias (`postgresql`, `postgresql-client` y el paquete
@@ -138,7 +138,7 @@ noticias, traducciones y audios. Los servicios se reinician con los binarios
 nuevos.
 
 ```bash
-sudo apt install ./rss2_1.2.0_amd64.deb
+sudo apt install ./rss2_1.3.0_amd64.deb
 ```
 
 Si el `schema.version` del paquete no coincide con el de la base, `postinst`
@@ -276,8 +276,8 @@ sudo rss2ctl db reset --yes                  # BORRA noticias y usuarios; recrea
 sudo rss2ctl db apply                        # repara esquema/semillas si faltan
 ```
 
-La copia es lógica (`pg_dump -Fc`): sirve entre instalaciones Linux, Windows y
-Docker compatibles. Nunca copies `PGDATA` entre sistemas.
+La copia es lógica (`pg_dump -Fc`): sirve entre instalaciones Linux y Windows.
+Nunca copies `PGDATA` entre sistemas.
 
 ## Mantenimiento
 
@@ -301,7 +301,14 @@ sudo apt purge rss2       # además borra /etc/rss2; los datos siguen en /var/li
 Para empezar de cero:
 
 ```bash
-sudo rm -rf /var/lib/rss2
+sudo rss2ctl purge        # pide confirmación escribiendo BORRAR
+sudo apt remove rss2
+```
+
+También se puede hacer a mano:
+
+```bash
+sudo rm -rf /var/lib/rss2 /etc/rss2
 sudo deluser --system rss2
 ```
 
@@ -321,10 +328,9 @@ descarga las versiones fijadas en `rss/.toolchain/` y verifica su SHA-256.
 ```
 
 Pasos: compila el frontend con Vite, copia las fuentes a `rss/build/src`,
-incrusta la SPA, aplica el overlay de Linux, compila los binarios con
-`-tags webui`, genera el icono y la **ficha AppStream** (con la versión real;
-si `appstreamcli` está instalado, la valida), ensambla el árbol Debian y
-ejecuta `dpkg-deb --build`.
+incrusta la SPA, compila los binarios con `-tags webui`, genera el icono y la
+**ficha AppStream** (con la versión real; si `appstreamcli` está instalado, la
+valida), ensambla el árbol Debian y ejecuta `dpkg-deb --build`.
 
 Salidas en `rss/dist/`: `rss2_<versión>_amd64.deb` y `SHA256SUMS`.
 
@@ -374,29 +380,16 @@ PGVECTOR_ROOT=/tmp/pgvector ./rss/tests/smoke-test.sh
 
 Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
 
-### Overlay de la edición Linux
+## Diferencias con la edición Windows
 
-`rss/overlay/` se copia encima de las fuentes compiladas:
-
-- `backend/internal/handlers/service_other.go`: sustituye el stub de Docker por
-  control real de unidades systemd (el panel **System** puede arrancar, parar y
-  reiniciar los servicios, como en Windows con el SCM).
-- `backend/internal/handlers/system_host_linux.go`: RAM y disco de
-  `/proc/meminfo` y `statfs` en el panel System.
-- `build-deb.sh` engancha `fillHostHardware()` en `getHardware()` y **falla**
-  si el punto de anclaje no existe exactamente una vez (para no producir un
-  panel con ceros en silencio si upstream cambia).
-
-## Diferencias con las otras ediciones
-
-| | Docker | Windows | Esta edición |
-|---|---|---|---|
-| PostgreSQL | contenedor | portable en `Program Files` | paquete del sistema, clúster privado |
-| Caché | Redis | en memoria | en memoria |
-| SPA | nginx | embebida (`-tags webui`) | embebida (`-tags webui`) |
-| Servicios | compose | WinSW | systemd |
-| WebView | navegador | WebView2 | WebKitGTK (o navegador) |
-| Datos | `./data` | `%ProgramData%\RSS2` | `/var/lib/rss2` |
+| | Windows | Esta edición |
+|---|---|---|
+| PostgreSQL | portable en `Program Files` | paquete del sistema, clúster privado |
+| Caché | en memoria | en memoria |
+| SPA | embebida (`-tags webui`) | embebida (`-tags webui`) |
+| Servicios | WinSW | systemd |
+| WebView | WebView2 | WebKitGTK (o navegador) |
+| Datos | `%ProgramData%\RSS2` | `/var/lib/rss2` |
 
 ## Límites conocidos
 
@@ -410,7 +403,7 @@ Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
 - **Arquitectura**: `amd64`. Para ARM64 hay que compilar con
   `ARCH=arm64 ./rss/build-deb.sh` y ajustar el nombre del paquete.
 - **Un solo equipo**: la caché es en memoria, no hay `remote-worker` ni
-  réplicas; los perfiles de monitorización siguen siendo de la edición Docker.
+  réplicas; para monitorización se puede apuntar un Prometheus externo al API.
 - **pgvector**: la extensión la aporta la distribución y debe coincidir con la
   versión mayor de PostgreSQL. Si `rss2ctl verify` la marca como ausente:
   `sudo apt install postgresql-$(ls /usr/lib/postgresql | sort -V | tail -1)-pgvector`.

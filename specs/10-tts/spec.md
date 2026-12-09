@@ -65,7 +65,7 @@ fase.
 | API + worker | `workers/tts/service.py` | Flask + bucle de síntesis |
 | API editorial | `backend/internal/handlers/tts.go` | Guiones, tareas, audios |
 | Cliente Go | `backend/internal/services/tts.go` | HTTP interno hacia el TTS |
-| Imagen | `Dockerfile.tts` | Python 3.11 + torch CPU |
+| Imagen | `build script.tts` | Python 3.11 + torch CPU |
 
 ## 3. Modelo de datos
 
@@ -234,7 +234,7 @@ tamaño) y 503 (servicio TTS no disponible).
 
 ### 5.1 API interna del servicio TTS
 
-No se expone fuera de la red de Docker. Con `TTS_API_KEY` definida exige la
+No se expone fuera de la red de nativo. Con `TTS_API_KEY` definida exige la
 cabecera `X-API-Key` (el backend Go la envía).
 
 | Método | Ruta | Descripción |
@@ -297,7 +297,7 @@ descripción del modelo.
   serializa el acceso al motor. No se cargan varios modelos en memoria.
 - **CPU**: `TTS_DEVICE=cpu`, `TTS_TORCH_THREADS=2` (configurable, no se
   cambia solo: cada hilo consume memoria).
-- **Límites del contenedor**: 3 CPU y 8 GB de memoria (`docker-compose.yml`).
+- **Límites del servicio**: 3 CPU y 8 GB de memoria (`rss/systemd/`).
   Medido en CPU: el arranque con Chatterbox cargado pica **~5,0 GiB** (pesos
   3,2 GB + torch + page cache); el margen extra cubre el KV cache de un
   guion largo. Solo se precarga el motor por defecto (`_preload_engines`) y
@@ -321,7 +321,7 @@ asíncrona y el audio se sirve ya generado.
 
 ## 8. Seguridad y control editorial
 
-- El servicio TTS **no se publica** por nginx ni tiene puertos mapeados.
+- El servicio TTS **no se publica** por API ni tiene puertos mapeados.
 - El audio se sirve por el backend Go con autenticación; la ruta se valida
   contra el directorio de audios (path traversal bloqueado, prueba en
   `backend/internal/handlers/tts_test.go`).

@@ -51,7 +51,7 @@ Agregador multilingüe de noticias RSS que ingiere feeds, detecta idioma, traduc
 1. **NLLB-200-distilled-600M** en CTranslate2 CPU para traducción (int8, 2GB RAM)
 2. **Postgres 16** como fuente de verdad (no cola de mensajes)
 3. **Redis** solo para caché reconstruible (no estado persistente)
-4. **Docker** como unidad de despliegue (un servicio = un contenedor)
+4. **nativo** como unidad de despliegue (un servicio = un servicio)
 5. **Go** para backend API, workers y herramientas
 6. **Python** para workers de ML (translator, embeddings, ner)
 

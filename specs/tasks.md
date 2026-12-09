@@ -16,10 +16,10 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
 - [x] Fix doble-encode de caché (`cache.Set` con structs) + `FLUSHDB`.
 - [x] Register duplicado → 409 + mensaje ES en login.
 - [x] Servicios `ingestor`, `translation-scheduler`, `langdetect`, `ner`.
-- [x] `Dockerfile.scheduler` con `workers/` completo; `Dockerfile.ner` nuevo.
-- [x] `.dockerignore` raíz (data/models/hf_cache/backups).
+- [x] `build script.scheduler` con `workers/` completo; `build script.ner` nuevo.
+- [x] `.nativoignore` raíz (data/models/hf_cache/backups).
 - [x] `translator-gpu` a profile `gpu` (sin NVIDIA aquí).
-- [x] Upstreams nginx a `backend`.
+- [x] Upstreams API a `backend`.
 - [x] Rotación de credenciales: procedimiento `ALTER USER` + recreate.
 - [x] Reset de password admin + verificación JWT.
 - [x] Fixes TS frontend (AdminSettings duplicado/export real, Populares Set).
@@ -44,7 +44,7 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
 - [x] **Documentación de arquitectura** (2026-10-01): Creados 6 documentos en
       `specs/00-architecture/`:
       - 01-system-context.md: Contexto, usuarios, sistemas externos
-      - 02-container-view.md: Topología Docker completa
+      - 02-container-view.md: Topología nativo completa
       - 03-data-flow.md: Pipeline de datos y limpieza de texto
       - 04-component-inventory.md: Componentes, APIs, esquemas BD
       - 05-spec-driven-development.md: Metodología SDD
@@ -66,7 +66,7 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
       /admin/aliases/:id` + `GET /admin/ingest/stats` (2026-09-14, verificado
       en vivo: 401 sin auth = rutas registradas).
 - [x] `ErrorBoundary` frontend (`components/ErrorBoundary.tsx`, envuelve
-      `Routes` en `App.tsx`; build Docker OK).
+      `Routes` en `App.tsx`; build nativo OK).
 - [x] Healthchecks workers (ingestor/scheduler/langdetect/ner/translator/
       wiki/topics vía `grep -q … /proc/1/cmdline`; todos `healthy`).
 - [x] Fix `workers.Connect`: ningún worker Go llamaba a `db.Connect`
@@ -88,28 +88,28 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
       idempotente en el arranque). Verificado: 29 alertas, `ratio`
       coherente con `hits/baseline`.
 - [x] Activados `wiki` y `topics` (reutilizan imagen `rss2-backend`, sin
-      build extra; `Dockerfile.wiki` queda legacy por contexto raíz pesado).
+      build extra; `build script.wiki` queda legacy por contexto raíz pesado).
       Wiki enriquece (`Putin` ya tiene `wiki_summary`); topics procesa
       500/batch (`news_topics` creciendo).
 - [x] Eliminado `backend/cmd/main.go` roto (importaba paquete main; rompía
-      `go vet ./...`). `Dockerfile` compila cada `cmd/*` por separado.
+      `go vet ./...`). `build script` compila cada `cmd/*` por separado.
 - [x] Activados `related`, `qdrant-worker`, `scraper`, `discovery`
       (2026-09-14, reutilizan `rss2-backend` + `entrypoint`, todos
       `healthy`): related 6000+ filas, qdrant subiendo a `news_vectors`,
       scraper enriqueciendo, discovery en espera (`fuentes_url` vacía).
-- [x] Embeddings local (servicio `embeddings`, `Dockerfile.embeddings`,
+- [x] Embeddings local (servicio `embeddings`, `build script.embeddings`,
       MiniLM-L12-v2 desde `hf_cache`; `EMB_MODEL` igual en related).
 - [x] Métricas 429 (`GET /api/stats/ratelimit`, contadores live por
       configuración; verificado: total 0).
 - [x] `WORKER_*_ENABLED` + `TRANSLATOR_URL/_GPU` + `QDRANT_URL` muertos
       eliminados del compose (nada los consumía; `config.go` como prueba).
 - [x] Fix healthcheck `wiki` (`wiki-worker` con guion, no `wiki_worker`).
-- [x] Limpieza disco raíz 100%→85% (cachés + contenedores parados +
+- [x] Limpieza disco raíz 100%→85% (cachés + servicios parados +
       imagen gpu; ver spec 08).
 - [x] Qdrant eliminado por completo (2026-09-15): verificado que nada lo
       leía (`SemanticSearch` stub vacío, sin UI semántica, related por
       SQL). Fuera: servicios `qdrant`+`qdrant-worker`, `backend/cmd/qdrant`,
-      build en `backend/Dockerfile`, `QdrantHost/Port` en config,
+      build en `backend/build script`, `QdrantHost/Port` en config,
       `qdrant-client` en requirements, targets Makefile, checks en scripts,
       vars `QDRANT_*` (.env + examples + generator), ignores y 500M de
       `data/qdrant_storage`. Migraciones `40-add_vectorization_columns.sql`
@@ -124,7 +124,7 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
       sidebar de sugerencias en homepage. Detalle en `specs/09-saved-searches/spec.md`.
 - [x] **Eliminar feeds inactivos por país** (2026-10-04): Nuevo endpoint
       `DELETE /api/feeds/inactive?pais_id=X` y botón en UI de Feeds.
-- [x] **Fix nginx 502** (2026-10-04): nginx añadido a red `backend` para
+- [x] **Fix API 502** (2026-10-04): API añadido a red `backend` para
       conectar correctamente con el API gateway.
 - [ ] Backup pre-rotación (sigue manual).
 

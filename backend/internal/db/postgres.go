@@ -33,9 +33,9 @@ func Connect(databaseURL string) error {
 		return fmt.Errorf("failed to create pool: %w", err)
 	}
 
-	// Al arrancar el host todos los contenedores levantan a la vez: el
+	// Al arrancar el host todos los servicios levantan a la vez: el
 	// Postgres puede tardar unos segundos en aceptar conexiones. Sin esta
-	// espera el proceso muere y Docker lo reinicia con backoff (varios
+	// espera el proceso muere y el servicio se reinicia con backoff (varios
 	// reinicios por arranque). Se reintenta un numero acotado de veces.
 	// Cada intento usa su propio contexto: un unico timeout global podria
 	// expirar antes de agotar los intentos y los ultimos "reintentos" se

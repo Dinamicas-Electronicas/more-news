@@ -371,7 +371,7 @@ func GetModelDownloadURL(c *gin.Context) {
 	`).Scan(&modelPath)
 
 	if modelPath == "" {
-		modelPath = "/app/models/nllb-ct2"
+		modelPath = "models/nllb-ct2"
 	}
 
 	c.JSON(http.StatusOK, gin.H{

@@ -4296,6 +4296,13 @@ CREATE INDEX idx_noticias_lang ON public.noticias USING btree (lang) WHERE ((lan
 
 
 --
+-- Name: idx_noticias_lang_created; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_noticias_lang_created ON public.noticias USING btree (lang, created_at) WHERE ((lang IS NOT NULL) AND (lang <> ''::text));
+
+
+--
 -- Name: idx_noticias_pais; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -4559,6 +4566,13 @@ CREATE INDEX idx_traducciones_created_at ON public.traducciones USING btree (cre
 --
 
 CREATE INDEX idx_traducciones_done_incompletas ON public.traducciones USING btree (lang_to) WHERE (((status)::text = 'done'::text) AND ((titulo_trad IS NULL) OR (resumen_trad IS NULL) OR (contenido_trad IS NULL)));
+
+
+--
+-- Name: idx_traducciones_done_lang_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX idx_traducciones_done_lang_id ON public.traducciones USING btree (lang_to, id) WHERE ((status)::text = 'done'::text);
 
 
 --

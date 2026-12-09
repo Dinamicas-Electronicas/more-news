@@ -14,11 +14,29 @@
 #
 # Es idempotente: las URLs que ya existen se dejan intactas
 # (ON CONFLICT (url) DO NOTHING), así que se puede ejecutar en cada despliegue.
+#
+# Funciona contra PostgreSQL local. La conexión se toma de DATABASE_URL o de
+# DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS. Si existe `/etc/rss2/rss2.env` o
+# `.env`, se cargan primero.
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
+
+load_env_file() {
+    local file="$1"
+    [ -r "$file" ] || return 1
+    set -a
+    # shellcheck disable=SC1090
+    . "$file"
+    set +a
+}
+
+# Orden: entorno del proceso, .env del repo y, por último, la instalación
+# nativa de Linux (solo legible por root:rss2).
+load_env_file "$ROOT_DIR/.env" || true
+load_env_file /etc/rss2/rss2.env || true
 
 CSV="${1:-feeds.csv}"
 if [ ! -f "$CSV" ]; then
@@ -26,26 +44,30 @@ if [ ! -f "$CSV" ]; then
     exit 1
 fi
 
-if [ ! -f .env ]; then
-    echo "ERROR: falta .env (ejecuta ./scripts/bootstrap-env.sh)" >&2
+if ! command -v psql >/dev/null 2>&1; then
+    echo "ERROR: falta psql (instala postgresql-client)." >&2
     exit 1
 fi
 
-# Carga POSTGRES_USER / POSTGRES_DB del .env sin exportar el resto.
-DB_USER="$(grep -E '^POSTGRES_USER=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")"
-DB_NAME="$(grep -E '^POSTGRES_DB=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")"
-DB_USER="${DB_USER:-rss}"
-DB_NAME="${DB_NAME:-rss}"
+if [ -n "${DATABASE_URL:-}" ]; then
+    PSQL=(psql "$DATABASE_URL" -v ON_ERROR_STOP=1)
+else
+    export PGHOST="${DB_HOST:-127.0.0.1}"
+    export PGPORT="${DB_PORT:-5432}"
+    export PGDATABASE="${DB_NAME:-rss}"
+    export PGUSER="${DB_USER:-rss}"
+    export PGPASSWORD="${DB_PASS:-${PG_PASS:-rss}}"
+    PSQL=(psql -v ON_ERROR_STOP=1)
+fi
 
 psql_run() {
-    docker compose exec -T db psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" "$@"
+    "${PSQL[@]}" "$@"
 }
 
 echo "==> Esperando a que el esquema esté inicializado"
-# En el primer arranque Postgres está aceptando conexiones (y pg_isready dice
-# "ok") MIENTRAS se aplica database/schema.sql. Se espera a una tabla de las últimas
-# migraciones (66) para no sembrar ni arrancar el ingestor con un esquema a
-# medias (noticias.feed_id es de la 61 y noticias.lang de la 64).
+# En el primer arranque PostgreSQL puede estar aceptando conexiones mientras
+# se aplica database/schema.sql. Se espera a una tabla de las últimas
+# migraciones para no sembrar con un esquema a medias.
 for _ in $(seq 1 150); do
     if psql_run -tA -c "SELECT to_regclass('public.feeds') IS NOT NULL AND to_regclass('public.noticias_enrich_log') IS NOT NULL" 2>/dev/null | grep -q '^t$'; then
         break
@@ -72,9 +94,9 @@ CREATE UNLOGGED TABLE IF NOT EXISTS _seed_feeds (
 
 psql_run -q -c "TRUNCATE _seed_feeds;"
 
-# \copy es una meta-orden de psql: lee el CSV por la entrada estándar del
-# contenedor (docker compose exec -T), sin montar el fichero en la BD.
-psql_run -q -c "\\copy _seed_feeds FROM pstdin WITH (FORMAT csv, HEADER true)" < "$CSV"
+# \copy es una meta-orden de psql: lee el CSV en el cliente, sin privilegios
+# del servidor.
+psql_run -q -c "\\copy _seed_feeds FROM '$CSV' WITH (FORMAT csv, HEADER true)"
 
 BEFORE="$(psql_run -tA -c "SELECT count(*) FROM feeds;")"
 
@@ -110,16 +132,12 @@ AFTER="$(psql_run -tA -c "SELECT count(*) FROM feeds;")"
 echo "==> Feeds en la base de datos: ${AFTER} (nuevos: $((AFTER - BEFORE)))"
 
 # El INSERT va por SQL directo, así que no pasa por el CRUD y no dispara la
-# invalidación de caché del backend: sin esto, con el backend levantado la
-# lista de feeds seguiría devolviendo total=0 hasta una hora (TTLMedium).
-# Best-effort: si Redis no está levantado (primer arranque) no hay caché que
-# purgar y el script no debe fallar por ello.
-REDIS_PASS="$(grep -E '^REDIS_PASSWORD=' .env | cut -d= -f2- | tr -d '"' | tr -d "'")"
-if docker compose ps --status running --services 2>/dev/null | grep -qx redis; then
-    docker compose exec -T -e REDIS_PASSWORD="$REDIS_PASS" redis sh -lc '
-        redis-cli --no-auth-warning -a "$REDIS_PASSWORD" DEL stats >/dev/null
-        for k in $(redis-cli --no-auth-warning -a "$REDIS_PASSWORD" --scan --pattern "feedlist:*"); do
-            redis-cli --no-auth-warning -a "$REDIS_PASSWORD" DEL "$k" >/dev/null
-        done' >/dev/null 2>&1 || true
+# invalidación de caché del backend. Best-effort: si Redis no está en uso,
+# no hay nada que purgar.
+if [ -n "${REDIS_URL:-}" ] && command -v redis-cli >/dev/null 2>&1; then
+    redis-cli -u "$REDIS_URL" DEL stats stats:v2 >/dev/null 2>&1 || true
+    for k in $(redis-cli -u "$REDIS_URL" --scan --pattern "feedlist:*" 2>/dev/null); do
+        redis-cli -u "$REDIS_URL" DEL "$k" >/dev/null 2>&1 || true
+    done
     echo "==> Caché de stats y listado de feeds invalidada"
 fi

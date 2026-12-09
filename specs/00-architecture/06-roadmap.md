@@ -40,7 +40,7 @@ tags:              ~31,000
 #### 1.2 Re-procesar chrome residual
 - Estado: **Pendiente**
 - 930 noticias con `window._taboola` u otro JS residual
-- Comando: `docker exec rss2_backend sanitize -apply -requeue`
+- Comando: `nativo exec rss2_backend sanitize -apply -requeue`
 - Requiere: rebuild de translators con código de limpieza
 
 #### 1.3 Verificar calidad de traducción

@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { X, ZoomIn, ZoomOut, Maximize2, RefreshCw, Network, Search, Loader2 } from 'lucide-react'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface GraphNode {
   id: number
@@ -42,21 +43,22 @@ const TIPO_COLORS: Record<string, string> = {
 }
 
 const TIPO_LABELS: Record<string, string> = {
-  persona: 'Person',
-  organizacion: 'Organization',
-  lugar: 'Place',
-  tema: 'Topic',
+  persona: 'Persona',
+  organizacion: 'Organización',
+  lugar: 'Lugar',
+  tema: 'Tema',
 }
 
 const TIPO_OPTIONS = [
-  { value: '', label: 'All' },
-  { value: 'persona', label: 'Person' },
-  { value: 'organizacion', label: 'Organization' },
-  { value: 'lugar', label: 'Place' },
-  { value: 'tema', label: 'Topic' },
+  { value: '', label: 'Todos' },
+  { value: 'persona', label: 'Persona' },
+  { value: 'organizacion', label: 'Organización' },
+  { value: 'lugar', label: 'Lugar' },
+  { value: 'tema', label: 'Tema' },
 ]
 
 export function EntityGraph() {
+  const { t, formatNumber } = useI18n()
   const containerRef = useRef<HTMLDivElement>(null)
   const [graphData, setGraphData] = useState<EntityGraphData>({ nodes: [], links: [] })
   const [loading, setLoading] = useState(true)
@@ -150,13 +152,13 @@ export function EntityGraph() {
       queryParams.set('limit', '30')
       
       const response = await fetch(`/api/entities/graph?${queryParams.toString()}`)
-      if (!response.ok) throw new Error('Failed to fetch graph data')
+      if (!response.ok) throw new Error('No se pudo cargar el grafo de entidades')
       
       const data = await response.json()
       const nodesWithLayout = computeLayout(data.nodes || [], data.links || [])
       setGraphData({ nodes: nodesWithLayout, links: data.links || [] })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error')
+      setError(err instanceof Error ? err.message : 'Error desconocido')
     } finally {
       setLoading(false)
     }
@@ -269,7 +271,7 @@ export function EntityGraph() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search entities..."
+            placeholder={t('Buscar entidad...')}
             className="w-full pl-10 pr-4 py-2 bg-rss-bg-panel border border-rss-border rounded-lg text-rss-text placeholder:text-gray-500 focus:outline-none focus:border-rss-green"
           />
           {isSearching && (
@@ -289,10 +291,10 @@ export function EntityGraph() {
                     className="px-2 py-0.5 text-xs rounded"
                     style={{ backgroundColor: TIPO_COLORS[entity.tipo] + '30', color: TIPO_COLORS[entity.tipo] }}
                   >
-                    {TIPO_LABELS[entity.tipo]}
+                    {t(TIPO_LABELS[entity.tipo])}
                   </span>
                   <span className="flex-1 truncate">{entity.valor}</span>
-                  <span className="text-xs text-gray-500">{entity.count}</span>
+                  <span className="text-xs text-rss-text-secondary">{formatNumber(entity.count)}</span>
                 </button>
               ))}
             </div>
@@ -306,17 +308,19 @@ export function EntityGraph() {
           className="px-3 py-2 bg-rss-bg-panel border border-rss-border rounded-lg text-rss-text focus:outline-none focus:border-rss-green"
         >
           {TIPO_OPTIONS.map(opt => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+            <option key={opt.value} value={opt.value}>{t(opt.label)}</option>
           ))}
         </select>
 
         {/* Focused Entity Info */}
         {focusedEntityId && (
           <div className="flex items-center gap-2 px-3 py-1 bg-rss-bg-panel border border-rss-green rounded-lg">
-            <span className="text-sm text-rss-green">Focused on entity</span>
+            <span className="text-sm text-rss-green">{t('Entidad enfocada')}</span>
             <button
               onClick={handleReset}
               className="p-1 hover:bg-rss-border rounded"
+              title={t('Quitar filtro de entidad')}
+              aria-label={t('Quitar filtro de entidad')}
             >
               <X className="w-3 h-3" />
             </button>
@@ -327,7 +331,7 @@ export function EntityGraph() {
         <button
           onClick={handleReset}
           className="p-2 bg-rss-bg-panel border border-rss-border rounded-lg hover:border-rss-green"
-          title="Reset view"
+          title={t('Restablecer vista')}
         >
           <RefreshCw className="w-4 h-4" />
         </button>
@@ -352,22 +356,22 @@ export function EntityGraph() {
         {error && (
           <div className="absolute inset-0 flex items-center justify-center">
             <div className="text-red-400 text-center">
-              <p className="mb-2">Error: {error}</p>
+              <p className="mb-2">{t('Error')}: {t(error)}</p>
               <button
                 onClick={() => fetchGraph({ tipo })}
                 className="px-4 py-2 bg-rss-green/20 hover:bg-rss-green/30 rounded"
               >
-                Retry
+                {t('Reintentar')}
               </button>
             </div>
           </div>
         )}
 
         {!loading && !error && graphData.nodes.length === 0 && (
-          <div className="absolute inset-0 flex items-center justify-center text-gray-500">
+          <div className="absolute inset-0 flex items-center justify-center text-rss-text-secondary">
             <div className="text-center">
               <Network className="w-12 h-12 mx-auto mb-2 opacity-50" />
-              <p>No entities found. Try a different search.</p>
+              <p>{t('Sin entidades')}</p>
             </div>
           </div>
         )}
@@ -432,7 +436,7 @@ export function EntityGraph() {
               className="w-3 h-3 rounded-full"
               style={{ backgroundColor: TIPO_COLORS[tipo] }}
             />
-            <span className="text-gray-400">{label}</span>
+            <span className="text-rss-text-secondary">{t(label)}</span>
           </div>
         ))}
       </div>
@@ -447,27 +451,29 @@ export function EntityGraph() {
                 className="inline-block px-2 py-0.5 text-xs rounded mt-1"
                 style={{ backgroundColor: TIPO_COLORS[selectedNode.tipo] + '30', color: TIPO_COLORS[selectedNode.tipo] }}
               >
-                {TIPO_LABELS[selectedNode.tipo]}
+                {t(TIPO_LABELS[selectedNode.tipo])}
               </span>
             </div>
             <button
               onClick={() => setSelectedNode(null)}
               className="p-1 hover:bg-rss-border rounded"
+              title={t('Cerrar')}
+              aria-label={t('Cerrar')}
             >
               <X className="w-4 h-4" />
             </button>
           </div>
           
           {selectedNode.wiki_summary && (
-            <p className="text-sm text-gray-400 mb-3 line-clamp-3">
+            <p className="text-sm text-rss-text-secondary mb-3 line-clamp-3">
               {selectedNode.wiki_summary}
             </p>
           )}
           
           <div className="flex items-center gap-4 text-sm">
             <div>
-              <span className="text-gray-500">News:</span>{' '}
-              <span className="text-rss-green">{selectedNode.news_count}</span>
+              <span className="text-rss-text-secondary">{t('Noticias')}:</span>{' '}
+              <span className="text-rss-green">{formatNumber(selectedNode.news_count)}</span>
             </div>
             <button
               onClick={() => {
@@ -476,7 +482,7 @@ export function EntityGraph() {
               }}
               className="text-rss-green hover:underline"
             >
-              View relations →
+              {t('Ver relaciones')} →
             </button>
           </div>
         </div>

@@ -156,6 +156,14 @@ func ensureTranslatorInstances(n int) ([]string, []string, error) {
 }
 
 // packReady comprueba que el pack de IA con NLLB está instalado.
+func stopTranslatorInstances() error {
+	if queryServiceState("RSS2Translator") == "not_installed" {
+		return nil
+	}
+	_, err := controlService("RSS2Translator", "stop")
+	return err
+}
+
 func packReady() bool {
 	base := os.Getenv("ProgramData")
 	if base == "" {

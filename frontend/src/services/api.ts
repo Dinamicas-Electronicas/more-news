@@ -58,6 +58,10 @@ export interface News {
   categoria_id?: number
   pais_id?: number
   fuente_nombre: string
+  /** ID de la fuente (feed) que publicó la noticia. 0 si no se conoce. */
+  feed_id?: number
+  /** URL del sitio de la fuente para enlazar desde la noticia. */
+  feed_url?: string
   title_translated?: string
   summary_translated?: string
   content_translated?: string
@@ -87,7 +91,13 @@ export interface Feed {
   last_error?: string
   categoria?: string
   pais?: string
+  pais_iso2?: string
   noticias_count?: number
+  last_fetched?: string
+  created_at?: string
+  updated_at?: string
+  site_url?: string
+  imagen_url?: string
   /** El canal ya publica en espanol: sus noticias no se traducen. */
   traducido?: boolean
 }
@@ -109,6 +119,9 @@ export interface Country {
   id: number
   nombre: string
   continente: string
+  iso2?: string
+  codigo?: string
+  flag_emoji?: string
 }
 
 export interface Idioma {
@@ -161,9 +174,11 @@ export interface Alerta {
 export interface Stats {
   total_news: number
   total_feeds: number
+  active_feeds?: number
   total_users: number
   total_translated: number
   news_today: number
+  news_last_24h?: number
   news_this_week: number
   news_this_month: number
   translations_pending: number
@@ -176,8 +191,12 @@ export interface Stats {
   translation_stats_3d: Array<{ hour: string; total: number; items: number }>
   translation_stats_4d: Array<{ hour: string; total: number; items: number }>
   translation_stats_5d: Array<{ hour: string; total: number; items: number }>
+  /** Actividad de ingesta minuto a minuto de las últimas 24 horas. */
+  news_activity_24h?: Array<{ minute: string; count: number }>
   top_categories: Array<{ categoria_id: number; categoria_nombre: string; count: number }>
   top_countries: Array<{ pais_id: number; pais_nombre: string; iso2?: string; flag_emoji: string; count: number; sources?: Array<{ nombre: string; count: number }> }>
+  top_countries_24h?: Array<{ pais_id: number; pais_nombre: string; iso2?: string; count: number }>
+  top_countries_month?: Array<{ pais_id: number; pais_nombre: string; iso2?: string; count: number }>
   map_countries?: Array<{ pais_id: number; pais_nombre: string; iso2?: string; count: number }>
 }
 

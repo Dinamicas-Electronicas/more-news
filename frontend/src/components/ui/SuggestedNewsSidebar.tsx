@@ -6,6 +6,8 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { News } from '../../services/api'
 import { ChevronDown, ChevronUp, Lightbulb, Plus, X } from 'lucide-react'
+import { useI18n } from '../../i18n/I18nContext'
+import { SourceBadge } from './SourceBadge'
 
 interface SuggestedNewsSidebarProps {
   news: News[]
@@ -13,6 +15,7 @@ interface SuggestedNewsSidebarProps {
 }
 
 export function SuggestedNewsSidebar({ news, onAddToList }: SuggestedNewsSidebarProps) {
+  const { t } = useI18n()
   const [expanded, setExpanded] = useState(false)
 
   if (news.length === 0) {
@@ -27,10 +30,10 @@ export function SuggestedNewsSidebar({ news, onAddToList }: SuggestedNewsSidebar
       <div className="p-3 border-b border-gray-100 bg-gradient-to-r from-primary-50 to-blue-50">
         <div className="flex items-center gap-2">
           <Lightbulb className="h-4 w-4 text-primary-600" />
-          <span className="font-semibold text-sm text-gray-900">Sugerencias para tus listas</span>
+          <span className="font-semibold text-sm text-rss-text-primary">{t('Sugerencias para tus listas')}</span>
         </div>
-        <p className="text-xs text-gray-500 mt-0.5">
-          Noticias relacionadas con tus listas
+        <p className="text-xs text-rss-text-secondary mt-0.5">
+          {t('Noticias relacionadas con tus listas')}
         </p>
       </div>
       
@@ -38,16 +41,16 @@ export function SuggestedNewsSidebar({ news, onAddToList }: SuggestedNewsSidebar
         {displayNews.map(n => (
           <div key={n.id} className="group relative py-1.5 border-b border-gray-50 last:border-0">
             <Link to={`/news/${n.id}`} className="block">
-              <p className="text-xs font-medium text-gray-700 hover:text-primary-600 line-clamp-2 leading-tight">
+              <p className="text-xs font-medium text-rss-text-primary hover:text-primary-600 line-clamp-2 leading-tight">
                 {n.title_translated || n.titulo}
               </p>
-              <p className="text-[10px] text-gray-400 mt-0.5">{n.fuente_nombre}</p>
+              <p className="text-[10px] text-rss-text-secondary mt-0.5"><SourceBadge news={n} /></p>
             </Link>
             {onAddToList && (
               <button
                 onClick={(e) => { e.preventDefault(); onAddToList(n); }}
                 className="absolute right-0 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 p-1 bg-primary-100 hover:bg-primary-200 text-primary-600 rounded transition-opacity"
-                title="Añadir a lista"
+                title={t('Añadir a lista')}
               >
                 <Plus className="h-3 w-3" />
               </button>
@@ -61,9 +64,9 @@ export function SuggestedNewsSidebar({ news, onAddToList }: SuggestedNewsSidebar
             className="w-full mt-2 py-1 text-xs text-primary-600 hover:text-primary-700 flex items-center justify-center gap-1"
           >
             {expanded ? (
-              <><ChevronUp className="h-3 w-3" /> Ver menos</>
+              <><ChevronUp className="h-3 w-3" /> {t('Ver menos')}</>
             ) : (
-              <><ChevronDown className="h-3 w-3" /> Ver {news.length - 5} más</>
+              <><ChevronDown className="h-3 w-3" /> {t('Ver {{count}} más', { count: news.length - 5 })}</>
             )}
           </button>
         )}

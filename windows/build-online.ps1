@@ -1,11 +1,11 @@
 # RSS2 - empaqueta componentes y genera el instalador online.
 #
-#   .\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://.../releases/1.0.0
-#   .\windows\build-online.ps1 -Version 1.0.0 -BaseUrl http://127.0.0.1:8899  # prueba local
+#   .\windows\build-online.ps1 -Version 1.3.0 -BaseUrl https://.../releases/1.0.0
+#   .\windows\build-online.ps1 -Version 1.3.0 -BaseUrl http://127.0.0.1:8899  # prueba local
 #
 # Requiere un payload ya construido (windows\build.ps1) e Inno Setup 6 o 7.
 param(
-    [string]$Version = "1.0.0",
+    [string]$Version = "1.3.0",
     [string]$Payload = "",
     [string]$BaseUrl = "",
     [string]$OutDir = "",

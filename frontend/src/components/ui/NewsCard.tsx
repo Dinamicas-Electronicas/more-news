@@ -3,12 +3,13 @@
 // SPDX-License-Identifier: MIT
 
 import { Link } from 'react-router-dom'
-import { Heart, FolderPlus, Newspaper, Globe, MapPin } from 'lucide-react'
+import { Heart, FolderPlus, MapPin } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import { es } from 'date-fns/locale'
 import { useState, useRef } from 'react'
 import { News } from '../../services/api'
 import { ShareButtons } from './ShareButtons'
+import { SourceBadge } from './SourceBadge'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface NewsCardProps {
   news: News
@@ -33,6 +34,7 @@ export function NewsCard({
   onAddToList,
   className = ''
 }: NewsCardProps) {
+  const { t, dateLocale } = useI18n()
   const [showHover, setShowHover] = useState(false)
   const hoverTimeout = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -82,17 +84,15 @@ export function NewsCard({
         {/* Content - elongated vertical layout */}
         <div className="flex-1 min-w-0 flex flex-col">
           {/* Meta row */}
-          <div className="flex items-center gap-2 text-sm text-gray-400 mb-1.5 flex-wrap">
-            {news.fuente_nombre && (
-              <span className="truncate max-w-[150px] font-medium">{news.fuente_nombre}</span>
-            )}
+          <div className="flex items-center gap-2 text-sm text-rss-text-secondary mb-1.5 flex-wrap">
+            <SourceBadge news={news} />
             {news.fecha && (
               <span className="shrink-0">
-                {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: es })}
+                {formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: dateLocale })}
               </span>
             )}
             {countryName && (
-              <span className="flex items-center gap-0.5 shrink-0 text-emerald-500 dark:text-emerald-400">
+              <span className="flex items-center gap-0.5 shrink-0 text-emerald-600">
                 <MapPin className="h-3.5 w-3.5" />
                 {countryName}
               </span>
@@ -100,12 +100,12 @@ export function NewsCard({
           </div>
 
           {/* Title - larger for better readability */}
-          <h3 className="text-lg font-semibold text-gray-50 mb-1.5 line-clamp-2 leading-snug">
+          <h3 className="text-lg font-semibold text-rss-text-primary mb-1.5 line-clamp-2 leading-snug">
             {news.title_translated || news.titulo}
           </h3>
 
           {/* Summary - larger text */}
-          <p className="text-base text-gray-300 line-clamp-3 leading-relaxed flex-1">
+          <p className="text-base text-rss-text-secondary line-clamp-3 leading-relaxed flex-1">
             {news.summary_translated || news.resumen}
           </p>
 
@@ -119,7 +119,7 @@ export function NewsCard({
                     ? 'text-red-500 bg-red-50 hover:bg-red-100'
                     : 'text-gray-400 hover:text-red-500 hover:bg-red-50'
                 }`}
-                title={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                title={isFavorite ? t('Quitar de favoritos') : t('Añadir a favoritos')}
               >
                 <Heart className={`h-3.5 w-3.5 ${isFavorite ? 'fill-current' : ''}`} />
               </button>
@@ -128,7 +128,7 @@ export function NewsCard({
               <button
                 onClick={handleListClick}
                 className="p-1 rounded-full text-gray-400 hover:text-blue-500 hover:bg-blue-50 transition-colors"
-                title="Añadir a lista"
+                title={t('Añadir a lista')}
               >
                 <FolderPlus className="h-3.5 w-3.5" />
               </button>
@@ -147,24 +147,24 @@ export function NewsCard({
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
         >
-          <h3 className="font-bold text-xl text-gray-50 mb-3">
+          <h3 className="font-bold text-xl text-rss-text-primary mb-3">
             {news.title_translated || news.titulo}
           </h3>
-          <p className="text-base text-gray-300 mb-4 max-h-40 overflow-y-auto leading-relaxed">
+          <p className="text-base text-rss-text-secondary mb-4 max-h-40 overflow-y-auto leading-relaxed">
             {news.summary_translated || news.resumen}
           </p>
           {news.content_translated || news.contenido ? (
-            <p className="text-base text-gray-400 mb-4 max-h-32 overflow-y-auto leading-relaxed">
+            <p className="text-base text-rss-text-secondary mb-4 max-h-32 overflow-y-auto leading-relaxed">
               {news.content_translated || news.contenido}
             </p>
           ) : null}
-          <div className="flex items-center gap-4 text-base text-gray-400">
-            {news.fuente_nombre && <span className="font-medium">{news.fuente_nombre}</span>}
+          <div className="flex items-center gap-4 text-base text-rss-text-secondary">
+            <SourceBadge news={news} />
             {news.fecha && (
-              <span>{formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: es })}</span>
+              <span>{formatDistanceToNow(new Date(news.fecha), { addSuffix: true, locale: dateLocale })}</span>
             )}
             {countryName && (
-              <span className="flex items-center gap-1 text-emerald-500">
+              <span className="flex items-center gap-1 text-emerald-600">
                 <MapPin className="h-4 w-4" />
                 {countryName}
               </span>

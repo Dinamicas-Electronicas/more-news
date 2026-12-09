@@ -1,118 +1,94 @@
-# Architecture 02 — Vista de Contenedores
+# Architecture 02 — Vista de procesos
 
-## Topología completa
+## Topología nativa
 
 ```
-                         :8888 (puerto público)
-                             │
-                       ┌─────┴─────┐
-                       │   nginx   │
-                       └─────┬─────┘
-                     ┌───────┴───────┐
-                     │              │
-               ┌─────┴─────┐  ┌─────┴─────┐
-               │ frontend  │  │  backend  │
-               │  (SPA)    │  │  :8080    │
-               └───────────┘  └─────┬─────┘
-                                   │
-               ┌───────────────────┼───────────────────┐
-               │                   │                   │
-         ┌─────┴─────┐      ┌─────┴─────┐      ┌─────┴─────┐
-         │    db     │      │   redis   │      │ translator │
-         │ postgres  │      │   cache   │      │  NLLB-200 │
-         │   :5432   │      │   :6379   │      │   :8000   │
-         └───────────┘      └───────────┘      └─────┬─────┘
-                                                   │
-                         ┌─────────────────────────┼─────────────────────────┐
-                         │                         │                         │
-                   ┌─────┴─────┐           ┌─────┴─────┐           ┌─────┴─────┐
-                   │ translator-2│           │ translator-3│           │ translator-gpu│
-                   │   (CPU)    │           │   (CPU)    │           │ (NVIDIA, opt)│
-                   └───────────┘           └───────────┘           └───────────┘
+                    127.0.0.1:8080
+                          │
+                    ┌─────┴─────┐
+                    │  server   │  API Go + SPA embebida
+                    └─────┬─────┘
+                          │
+          ┌───────────────┼────────────────┐
+          │               │                │
+    ┌─────┴─────┐   ┌─────┴─────┐   ┌─────┴─────┐
+    │ postgres  │   │  ingestor │   │ workers   │
+    │  :55432   │   │   (Go)    │   │ Go/Python │
+    └───────────┘   └───────────┘   └─────┬─────┘
+                                          │
+          ┌───────────────────────────────┼───────────────────────────────┐
+          │               │               │               │               │
+    ┌─────┴─────┐   ┌─────┴─────┐   ┌─────┴─────┐   ┌─────┴─────┐   ┌─────┴─────┐
+    │ scraper   │   │ discovery │   │  topics   │   │    wiki   │   │ clustering│
+    └───────────┘   └───────────┘   └───────────┘   └───────────┘   └───────────┘
 
-                         ┌─────────────────────────┼─────────────────────────┐
-                         │                         │                         │
-                   ┌─────┴─────┐           ┌─────┴─────┐           ┌─────┴─────┐
-                   │  ingestor │           │langdetect │           │  scheduler │
-                   │    (Go)   │           │  (Python) │           │  (Python) │
-                   └───────────┘           └───────────┘           └───────────┘
-
-                         ┌─────────────────────────┼─────────────────────────┐
-                         │                         │                         │
-                   ┌─────┴─────┐           ┌─────┴─────┐           ┌─────┴─────┐
-                   │    ner     │           │embeddings │           │   wiki    │
-                   │  (spaCy)  │           │  (MiniLM) │           │           │
-                   └───────────┘           └───────────┘           └───────────┘
-
-                         ┌─────────────────────────┼─────────────────────────┐
-                         │                         │                         │
-                   ┌─────┴─────┐           ┌─────┴─────┐           ┌─────┴─────┐
-                   │  related   │           │  topics   │           │  scraper  │
-                   │           │           │           │           │           │
-                   └───────────┘           └───────────┘           └───────────┘
+    ┌───────────┐   ┌───────────┐   ┌───────────┐   ┌───────────┐
+    │langdetect │   │    ner    │   │embeddings │   │translator │
+    │ (Python)  │   │  (spaCy)  │   │ (MiniLM)  │   │  NLLB xN  │
+    └───────────┘   └───────────┘   └───────────┘   └───────────┘
 ```
 
 ## Servicios por función
 
 ### Núcleo de datos
-| Servicio | Imagen | Puertos internos | Propósito |
-|----------|--------|------------------|-----------|
-| `db` | postgres:16-alpine | 5432 | Fuente de verdad |
-| `redis` | redis:7-alpine | 6379 | Caché |
+| Servicio | Proceso | Puerto | Propósito |
+|---|---|---|---|
+| `rss2-postgres` | PostgreSQL | 55432 (loopback) | Fuente de verdad |
+| caché | memoria (o Redis opcional) | — | Respuestas rápidas |
 
 ### API y frontend
-| Servicio | Imagen | Puertos | Propósito |
-|----------|--------|---------|-----------|
-| `backend` | rss2-backend | 8080 | API REST Go |
-| `frontend` | rss2-frontend | 3000 | SPA React |
-| `nginx` | (embedded) | 8888 | Gateway + SSL |
+| Servicio | Binario | Puerto | Propósito |
+|---|---|---|---|
+| `rss2-server` | `server` | 8080 (loopback) | API REST + SPA embebida |
 
 ### Ingesta
-| Servicio | Imagen | Frecuencia | Propósito |
-|----------|--------|------------|-----------|
-| `ingestor` | rss2-ingestor (Go) | cada 8 min | RSS → noticias |
+| Servicio | Binario | Frecuencia | Propósito |
+|---|---|---|---|
+| `rss2-ingestor` | `rss-ingestor` | configurable | RSS → noticias |
 
 ### Procesamiento de texto
-| Servicio | Imagen | Input | Output |
-|----------|--------|-------|--------|
-| `langdetect` | rss2-scheduler | noticias.lang=NULL | noticias.lang |
-| `translation-scheduler` | rss2-scheduler | noticias | traducciones.pending |
-| `translator` (+ replicas) | rss2-translator | traducciones.pending | traducciones.done |
-| `ner` | rss2-ner | traducciones.done | tags |
+| Servicio | Proceso | Input | Output |
+|---|---|---|---|
+| `rss2-langdetect` | Python | noticias.lang=NULL | noticias.lang |
+| `rss2-translator`, `rss2-translator@N` | Python | traducciones.pending | traducciones.done |
+| `rss2-ner` | Python/spaCy | traducciones.done | tags |
 
 ### Enriquecimiento
-| Servicio | Imagen | Input | Output |
-|----------|--------|-------|--------|
-| `embeddings` | rss2-embeddings | traducciones.done | traduccion_embeddings |
-| `related` | rss2-backend | traduccion_embeddings | related_noticias |
-| `wiki` | rss2-backend | tags | wiki_summary |
-| `topics` | rss2-backend | noticias | news_topics |
-| `scraper` | rss2-backend | noticias.resumen<200 | noticias.enriquecido |
+| Servicio | Proceso | Input | Output |
+|---|---|---|---|
+| `rss2-embeddings` | Python | traducciones.done | traduccion_embeddings |
+| `rss2-wiki` | Go | tags | wiki_summary |
+| `rss2-topics` | Go | noticias | news_topics |
+| `rss2-scraper` | Go | noticias.resumen | noticias.contenido |
+| `rss2-event-clustering` | Go | noticias | event_clusters |
+
+`related` y `cooccurrences` son trabajos SQL del servidor.
 
 ### Workers opcionales
-| Servicio | Profile | Hardware |
-|----------|---------|----------|
-| `translator-gpu` | gpu | NVIDIA GPU |
+| Servicio | Hardware |
+|---|---|
+| `rss2-translator` con drop-in NVIDIA | GPU NVIDIA |
 
-## Variables de entorno compartidas
+## Variables compartidas
 
 ```yaml
-DB_HOST: db
-DB_PORT: 5432
-DB_NAME: rss
-DB_USER: rss
-DB_PASS: ${POSTGRES_PASSWORD}
-REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
+SERVER_HOST: 127.0.0.1
+SERVER_PORT: 8080
+DATABASE_URL: postgres://rss:...@127.0.0.1:55432/rss?sslmode=disable
+REDIS_URL: ""   # vacío = caché en memoria
 ```
 
-## Redes Docker
+## Aislamiento
 
-- `frontend`: nginx, frontend, backend
-- `backend`: todos los servicios internos
+- Todos los puertos escuchan en loopback.
+- Cada worker Go tiene su `WORKER_HEALTH_PORT` (18081-18085).
+- Los servicios se registran como unidades systemd (Linux) o WinSW (Windows).
 
 ## Healthchecks
 
-Todos los workers verifican con: `grep -q <nombre> /proc/1/cmdline`
+- API: `GET /health`.
+- Workers Go: `GET /health` en su `WORKER_HEALTH_PORT`.
+- PostgreSQL: `pg_isready`.
 
 ---
 

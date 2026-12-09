@@ -34,10 +34,9 @@ func LoadDBConfig() *Config {
 }
 
 func Connect(cfg *Config) error {
-	// El contenedor backend solo recibe DATABASE_URL (ver docker-compose.yml);
-	// los demás workers reciben DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS. Si no
-	// hay DB_HOST se usa la URL tal cual, para que las tools de un solo uso
-	// (p.ej. /sanitize) funcionen dentro de esa misma imagen.
+	// Los workers reciben DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS. Si no hay
+	// DB_HOST se usa DATABASE_URL tal cual, para herramientas de un solo uso
+	// (p.ej. sanitize) que solo reciben la URL.
 	if os.Getenv("DB_HOST") == "" {
 		if databaseURL := os.Getenv("DATABASE_URL"); databaseURL != "" {
 			if err := db.Connect(databaseURL); err != nil {
@@ -49,10 +48,8 @@ func Connect(cfg *Config) error {
 	if cfg == nil {
 		cfg = LoadDBConfig()
 	}
-	// Los workers solo reciben DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS por
-	// env (ver docker-compose.yml); aquí se construye el DSN y se crea el
-	// pool compartido. Sin esto el pool queda nil y todos los workers
-	// mueren con "database pool not initialized".
+	// Se construye el DSN y se crea el pool compartido. Sin esto el pool queda
+	// nil y todos los workers mueren con "database pool not initialized".
 	u := &url.URL{
 		Scheme: "postgres",
 		User:   url.UserPassword(cfg.User, cfg.Password),
@@ -98,20 +95,23 @@ func getEnvInt(key string, defaultValue int) int {
 
 // HealthAddr es la direccion del servidor de salud del worker.
 //
-// En Docker cada worker vive en su propio contenedor y puede usar :8080. En la
-// instalacion Windows varios workers comparten host, asi que el instalador les
-// asigna un WORKER_HEALTH_PORT distinto. "0" desactiva el servidor.
+// Cada worker es un proceso independiente que comparte host con los demas, asi
+// que necesita un WORKER_HEALTH_PORT distinto. Sin puerto definido el servidor
+// queda desactivado: un valor por defecto (:8080) chocaria con el API.
 func HealthAddr() string {
 	port := os.Getenv("WORKER_HEALTH_PORT")
-	if port == "" {
-		port = "8080"
+	if port == "" || port == "0" {
+		return ""
 	}
-	// En Windows varios workers comparten host y SERVER_HOST=127.0.0.1 evita
-	// publicar los puertos de salud en la LAN. En Docker queda vacio (":8080").
-	return os.Getenv("SERVER_HOST") + ":" + port
+	host := os.Getenv("SERVER_HOST")
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return host + ":" + port
 }
 
 // HealthEnabled indica si el worker debe abrir el servidor de salud.
 func HealthEnabled() bool {
-	return os.Getenv("WORKER_HEALTH_PORT") != "0"
+	port := os.Getenv("WORKER_HEALTH_PORT")
+	return port != "" && port != "0"
 }

@@ -4,10 +4,9 @@
 
 // Package webui sirve la SPA compilada desde el propio binario.
 //
-// En Docker la sirve nginx; en la instalacion Windows todo-en-uno no hay nginx,
-// asi que el mismo server.exe sirve el frontend. La SPA se embebe solo cuando
-// se compila con -tags webui (y dist/ existe); sin el tag, este paquete no hace
-// nada y el binario sigue funcionando detras de nginx.
+// La edición nativa (Linux y Windows) embebe la SPA con -tags webui y no
+// necesita un servidor estático externo. Sin el tag, este paquete no hace
+// nada y el binario sigue funcionando detrás de un proxy opcional.
 package webui
 
 import (

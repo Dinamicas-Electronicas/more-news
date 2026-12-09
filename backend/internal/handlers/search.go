@@ -327,11 +327,13 @@ func SearchNews(c *gin.Context) {
 	sqlQuery := `
 		SELECT n.id, COALESCE(n.titulo, ''), COALESCE(n.resumen, ''), COALESCE(n.contenido, '') AS contenido, n.url, n.fecha, n.imagen_url,
 		       n.categoria_id, n.pais_id, n.fuente_nombre, n.lang, COALESCE(n.feed_id, 0),
+		       COALESCE(f.url, '') AS feed_url,
 		       t.titulo_trad,
 		       t.resumen_trad,
 		       t.contenido_trad,
 		       t.lang_to as lang_trad
 		FROM noticias n
+		LEFT JOIN feeds f ON f.id = n.feed_id
 		LEFT JOIN traducciones t ON t.noticia_id = n.id AND t.lang_to = $1
 		` + whereClause + `
 		ORDER BY ` + orderBy + `
@@ -362,6 +364,7 @@ func SearchNews(c *gin.Context) {
 		err := rows.Scan(
 			&id, &titulo, &resumen, &contenido, &url, &fecha, &imagenURL,
 			&categoriaIDp, &paisIDp, &fuenteNombre, &langRaw, &feedID,
+			&n.FeedURL,
 			&n.TitleTranslated, &n.SummaryTranslated, &n.ContentTranslated, &n.LangTranslated,
 		)
 		if err != nil {
@@ -446,9 +449,11 @@ func GetStats(c *gin.Context) {
 	err := db.GetPool().QueryRow(ctx, `
 		SELECT 
 			(SELECT COUNT(*) FROM noticias) as total_news,
-			(SELECT COUNT(*) FROM feeds WHERE activo = true) as total_feeds,
+			(SELECT COUNT(*) FROM feeds WHERE COALESCE(activo, true)) as total_feeds,
+			(SELECT COUNT(*) FROM feeds WHERE COALESCE(activo, true)) as active_feeds,
 			(SELECT COUNT(*) FROM users) as total_users,
 			(SELECT COUNT(*) FROM noticias WHERE fecha::date = CURRENT_DATE) as news_today,
+			(SELECT COUNT(*) FROM noticias WHERE fecha >= NOW() - INTERVAL '24 hours') as news_last_24h,
 			(SELECT COUNT(*) FROM noticias WHERE fecha >= DATE_TRUNC('week', CURRENT_DATE)) as news_this_week,
 			(SELECT COUNT(*) FROM noticias WHERE fecha >= DATE_TRUNC('month', CURRENT_DATE)) as news_this_month,
 			(SELECT COUNT(DISTINCT noticia_id) FROM traducciones WHERE status = 'done') as total_translated,
@@ -456,8 +461,8 @@ func GetStats(c *gin.Context) {
 			(SELECT COUNT(*) FROM traducciones WHERE status = 'done') as translations_done,
 			(SELECT COUNT(*) FROM traducciones WHERE status = 'error') as translations_error
 	`).Scan(
-		&stats.TotalNews, &stats.TotalFeeds, &stats.TotalUsers,
-		&stats.NewsToday, &stats.NewsThisWeek, &stats.NewsThisMonth,
+		&stats.TotalNews, &stats.TotalFeeds, &stats.ActiveFeeds, &stats.TotalUsers,
+		&stats.NewsToday, &stats.NewsLast24h, &stats.NewsThisWeek, &stats.NewsThisMonth,
 		&stats.TotalTranslated, &stats.TranslationsPending, &stats.TranslationsDone,
 		&stats.TranslationsError,
 	)
@@ -483,7 +488,7 @@ func GetStats(c *gin.Context) {
 		}
 	}
 
-	// paises no tiene columna flag_emoji (esquema init-db/ manda): se agrupa
+	// paises no tiene columna flag_emoji (database/schema.sql manda): se agrupa
 	// solo por id+nombre y se loguea el error, que antes quedaba silenciado
 	// por el `if err == nil` y devolvía top_countries en null.
 	//
@@ -554,6 +559,15 @@ func GetStats(c *gin.Context) {
 		log.Error().Err(err).Msg("GetStats: query top_countries")
 	}
 
+	// Rankings por periodo para el selector del bloque "Top Countries".
+	stats.TopCountries24h = getTopCountriesByRange(ctx, "n.fecha >= NOW() - INTERVAL '24 hours'")
+	stats.TopCountriesMonth = getTopCountriesByRange(ctx, "n.fecha >= DATE_TRUNC('month', CURRENT_DATE)")
+
+	// Actividad de ingesta minuto a minuto de las últimas 24 horas. Se rellena
+	// con generate_series para que los minutos sin noticias también aparezcan y
+	// la gráfica mantenga una escala temporal real.
+	stats.NewsActivity24h = getNewsActivityByMinute(ctx)
+
 	// Top idiomas de noticias originales
 	// Optimizado: usa índice idx_noticias_lang directamente sin TRIM
 	rows, err = db.GetPool().Query(ctx, `
@@ -587,14 +601,82 @@ func GetStats(c *gin.Context) {
 	stats.TranslationStats4d = stats4d
 	stats.TranslationStats5d = stats5d
 
-	// No cachear un corpus vacío: en un despliegue nuevo la primera petición
-	// puede llegar antes que el ingestor y dejaría la portada a 0 durante 1 h
-	// (TTLMedium). Con datos, el coste de estas consultas es alto y sí compensa.
-	if stats.TotalNews > 0 {
-		cache.Set(ctx, cacheKey, stats, cache.TTLMedium)
+	// El resumen incluye actividad minuto a minuto: no se cachea 1 h como el
+	// resto de métricas semi-estáticas. TTLShort (5 min) mantiene el panel
+	// fresco sin castigar la base de datos.
+	if stats.TotalNews > 0 && stats.ActiveFeeds > 0 {
+		cache.Set(ctx, cacheKey, stats, cache.TTLShort)
 	}
 
 	c.JSON(http.StatusOK, stats)
+}
+
+// getTopCountriesByRange devuelve el top 10 de países para una ventana temporal.
+// `rangeCond` es una condición SQL sobre el alias `n` (noticias).
+func getTopCountriesByRange(ctx context.Context, rangeCond string) []models.CountryStat {
+	result := []models.CountryStat{}
+	query := `
+		SELECT p.id, p.nombre, COALESCE(NULLIF(TRIM(p.iso2), ''), '') AS iso2, COUNT(n.id) AS count
+		FROM paises p
+		JOIN noticias n ON n.pais_id = p.id
+		WHERE ` + rangeCond + `
+		GROUP BY p.id, p.nombre, p.iso2
+		HAVING COUNT(n.id) > 0
+		ORDER BY count DESC
+		LIMIT 10`
+	rows, err := db.GetPool().Query(ctx, query)
+	if err != nil {
+		log.Error().Err(err).Msg("GetStats: query top countries by range")
+		return result
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var cs models.CountryStat
+		if err := rows.Scan(&cs.PaisID, &cs.PaisName, &cs.Iso2, &cs.Count); err != nil {
+			log.Error().Err(err).Msg("GetStats: scan top countries by range")
+			break
+		}
+		result = append(result, cs)
+	}
+	return result
+}
+
+// getNewsActivityByMinute devuelve 1.440 puntos (un día, un punto por minuto)
+// con las noticias ingeridas en cada minuto. Los minutos sin actividad valen 0.
+func getNewsActivityByMinute(ctx context.Context) []models.MinuteStat {
+	result := []models.MinuteStat{}
+	rows, err := db.GetPool().Query(ctx, `
+		WITH minutes AS (
+			SELECT generate_series(
+				date_trunc('minute', (NOW() - INTERVAL '24 hours')::timestamp),
+				date_trunc('minute', NOW()::timestamp),
+				INTERVAL '1 minute'
+			) AS minute
+		),
+		counts AS (
+			SELECT date_trunc('minute', created_at) AS minute, COUNT(*) AS count
+			FROM noticias
+			WHERE created_at >= NOW() - INTERVAL '24 hours'
+			GROUP BY 1
+		)
+		SELECT to_char(minutes.minute, 'YYYY-MM-DD"T"HH24:MI'), COALESCE(counts.count, 0)
+		FROM minutes
+		LEFT JOIN counts ON counts.minute = minutes.minute
+		ORDER BY minutes.minute`)
+	if err != nil {
+		log.Error().Err(err).Msg("GetStats: query news activity by minute")
+		return result
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var ms models.MinuteStat
+		if err := rows.Scan(&ms.Minute, &ms.Count); err != nil {
+			log.Error().Err(err).Msg("GetStats: scan news activity by minute")
+			break
+		}
+		result = append(result, ms)
+	}
+	return result
 }
 
 func getHourlyStats(ctx context.Context, duration time.Duration) []models.HourlyStat {

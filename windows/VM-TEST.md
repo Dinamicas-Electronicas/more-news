@@ -85,8 +85,8 @@ Si algún servicio aparece como `LocalSystem`, revisar el aviso en
 
 1. Construir `-Version 1.1.0`.
 2. Instalar encima (sin desinstalar).
-3. Comprobar: usuarios/noticias intactos, `migrate.ps1 -Mode status` sin
-   pendientes ni modificadas, servicios arriba.
+3. Comprobar: usuarios/noticias intactos, esquema con `app.schema` correcto y
+   servicios arriba.
 
 ## 5. Backup / restore
 

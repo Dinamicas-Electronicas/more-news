@@ -1,4 +1,4 @@
-# RSS2 — instalacion como servicios de Windows (todo-en-uno, sin Docker).
+# RSS2 — instalacion como servicios de Windows (todo-en-uno).
 #
 # Lo ejecuta el instalador Inno Setup despues de copiar los ficheros. Tambien
 # se puede ejecutar a mano (como administrador) para reparar una instalacion:
@@ -256,7 +256,6 @@ if ($envMap.Count -eq 0) {
         PG_BIN_DIR               = $PgBin
         WIKI_IMAGES_PATH         = (Join-Path $DataDir "wiki_images")
         TTS_AUDIO_PATH           = (Join-Path $DataDir "tts_audio")
-        DOCKER_CONTROL_ENABLED   = "false"
         SQL_JOBS_ENABLED         = "true"
         # 6 servicios Go x 10 conexiones + workers Python < max_connections=100
         DB_MAX_CONNS             = "10"
@@ -314,7 +313,6 @@ if ($envMap.Count -eq 0) {
     # Claves nuevas que no existian en instalaciones anteriores.
     if (-not $envMap.Contains("SERVER_HOST"))            { $envMap["SERVER_HOST"] = "127.0.0.1" }
     if (-not $envMap.Contains("PG_BIN_DIR"))             { $envMap["PG_BIN_DIR"] = $PgBin }
-    if (-not $envMap.Contains("DOCKER_CONTROL_ENABLED")) { $envMap["DOCKER_CONTROL_ENABLED"] = "false" }
     if (-not $envMap.Contains("RSS2_DATA_DIR"))          { $envMap["RSS2_DATA_DIR"] = $DataDir }
     if (-not $envMap.Contains("WIKI_IMAGES_PATH"))       { $envMap["WIKI_IMAGES_PATH"] = (Join-Path $DataDir "wiki_images") }
     if (-not $envMap.Contains("TTS_AUDIO_PATH"))         { $envMap["TTS_AUDIO_PATH"] = (Join-Path $DataDir "tts_audio") }

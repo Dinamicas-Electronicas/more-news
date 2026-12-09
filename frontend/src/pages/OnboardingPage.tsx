@@ -13,8 +13,10 @@
 import React, { useState, useEffect } from 'react'
 import { useApp } from '../contexts/AppContext'
 import { Cloud, Smartphone, Server, CheckCircle, XCircle, Loader } from 'lucide-react'
+import { useI18n } from '../i18n/I18nContext'
 
 export function OnboardingPage() {
+  const { t } = useI18n()
   const { 
     serverMode, 
     setMode, 
@@ -49,7 +51,7 @@ export function OnboardingPage() {
         {/* Header */}
         <div className="text-center mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">RSS2</h1>
-          <p className="text-gray-600">Tu agregador de noticias inteligente</p>
+          <p className="text-gray-600">{t('Tu agregador de noticias inteligente')}</p>
         </div>
 
         {/* Mode Selection Cards */}
@@ -73,22 +75,22 @@ export function OnboardingPage() {
                 <CheckCircle className="w-6 h-6 text-indigo-500 ml-auto" />
               )}
             </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Modo Cloud</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('Modo Cloud')}</h2>
             <p className="text-gray-600 text-sm mb-4">
-              Conecta a nuestro servidor central. Ideal para acceso desde cualquier lugar.
+              {t('Conecta a nuestro servidor central. Ideal para acceso desde cualquier lugar.')}
             </p>
             <div className="space-y-2 text-sm">
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                Sincronización automática
+                {t('Sincronización automática')}
               </div>
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                Suscripción premium
+                {t('Suscripción premium')}
               </div>
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                Traducción automática
+                {t('Traducción automática')}
               </div>
             </div>
           </button>
@@ -112,22 +114,22 @@ export function OnboardingPage() {
                 <CheckCircle className="w-6 h-6 text-green-500 ml-auto" />
               )}
             </div>
-            <h2 className="text-xl font-semibold text-gray-900 mb-2">Modo Local</h2>
+            <h2 className="text-xl font-semibold text-gray-900 mb-2">{t('Modo Local')}</h2>
             <p className="text-gray-600 text-sm mb-4">
-              Despliega el servidor en tu teléfono. Tus datos permanecen en tu dispositivo.
+              {t('Despliega el servidor en tu teléfono. Tus datos permanecen en tu dispositivo.')}
             </p>
             <div className="space-y-2 text-sm">
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                100% privado
+                {t('100% privado')}
               </div>
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                Sin internet requerida
+                {t('Sin internet requerida')}
               </div>
-              <div className="flex items-center text-gray-500">
+              <div className="flex items-center text-rss-text-secondary">
                 <CheckCircle className="w-4 h-4 text-green-500 mr-2" />
-                Compra única
+                {t('Compra única')}
               </div>
             </div>
           </button>
@@ -138,24 +140,24 @@ export function OnboardingPage() {
           <div className="bg-white rounded-xl p-6 border border-gray-200 mb-6">
             <div className="flex items-center mb-4">
               <Server className="w-5 h-5 text-gray-600 mr-2" />
-              <h3 className="font-semibold text-gray-900">Estado del Servidor Local</h3>
+              <h3 className="font-semibold text-gray-900">{t('Estado del servidor local')}</h3>
             </div>
             
             <div className="flex items-center mb-4">
               {isCheckingServer ? (
                 <>
                   <Loader className="w-5 h-5 text-blue-500 animate-spin mr-2" />
-                  <span className="text-gray-600">Verificando...</span>
+                  <span className="text-gray-600">{t('Verificando...')}</span>
                 </>
               ) : isLocalServerAvailable ? (
                 <>
                   <CheckCircle className="w-5 h-5 text-green-500 mr-2" />
-                  <span className="text-green-600 font-medium">Servidor detectado en {apiUrl}</span>
+                  <span className="text-green-600 font-medium">{t('Servidor detectado en {{url}}', { url: apiUrl })}</span>
                 </>
               ) : (
                 <>
                   <XCircle className="w-5 h-5 text-red-500 mr-2" />
-                  <span className="text-red-600">Servidor no encontrado</span>
+                  <span className="text-red-600">{t('Servidor no encontrado')}</span>
                 </>
               )}
             </div>
@@ -164,7 +166,7 @@ export function OnboardingPage() {
               onClick={() => setShowAdvanced(!showAdvanced)}
               className="text-sm text-indigo-600 hover:text-indigo-800"
             >
-              {showAdvanced ? 'Ocultar' : 'Configurar'} servidor manual
+              {showAdvanced ? t('Ocultar servidor manual') : t('Configurar servidor manual')}
             </button>
 
             {showAdvanced && (
@@ -172,7 +174,7 @@ export function OnboardingPage() {
                 <div className="grid grid-cols-3 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      URL
+                      {t('URL')}
                     </label>
                     <input
                       type="text"
@@ -184,7 +186,7 @@ export function OnboardingPage() {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Puerto
+                      {t('Puerto')}
                     </label>
                     <input
                       type="number"
@@ -199,12 +201,12 @@ export function OnboardingPage() {
                       onClick={handleLocalUrlSave}
                       className="w-full px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm hover:bg-indigo-700"
                     >
-                      Verificar
+                      {t('Verificar')}
                     </button>
                   </div>
                 </div>
-                <p className="mt-2 text-xs text-gray-500">
-                  Asegúrate de que el servidor RSS2 esté ejecutándose en tu teléfono.
+                <p className="mt-2 text-xs text-rss-text-secondary">
+                  {t('Asegúrate de que el servidor RSS2 esté ejecutándose en tu teléfono.')}
                 </p>
               </div>
             )}
@@ -219,14 +221,14 @@ export function OnboardingPage() {
           }}
           className="w-full py-4 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 transition-colors"
         >
-          Continuar
+          {t('Continuar')}
         </button>
 
         {/* Info Footer */}
-        <p className="text-center text-gray-500 text-sm mt-6">
+        <p className="text-center text-rss-text-secondary text-sm mt-6">
           {serverMode === 'cloud' 
-            ? 'El modo cloud requiere una suscripción activa.'
-            : 'El modo local requiere tener RSS2 Server instalado en tu dispositivo.'}
+            ? t('El modo cloud requiere una suscripción activa.')
+            : t('El modo local requiere tener RSS2 Server instalado en tu dispositivo.')}
         </p>
       </div>
     </div>

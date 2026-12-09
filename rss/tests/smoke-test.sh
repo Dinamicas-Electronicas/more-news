@@ -61,13 +61,13 @@ dpkg-deb -x "$DEB" "$WORK/root"
     || fail "el paquete no trae la ficha AppStream (usr/share/metainfo/rss2.metainfo.xml)"
 grep -q '<id>com.dinamicas.rss2.desktop</id>' "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
     || fail "la ficha AppStream no declara el id esperado"
-grep -q '<launchable type="desktop-id">rss2.desktop</launchable>' \
+grep -q '<launchable type="desktop-id">com.dinamicas.rss2.desktop</launchable>' \
     "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
     || fail "la ficha AppStream no apunta al .desktop de la aplicación"
 [ -f "$WORK/root/usr/share/icons/hicolor/512x512/apps/rss2.png" ] \
     || fail "falta el icono de 512 px (usr/share/icons/hicolor/512x512/apps/rss2.png)"
-[ -f "$WORK/root/usr/share/applications/rss2.desktop" ] \
-    || fail "falta la entrada del menú (usr/share/applications/rss2.desktop)"
+[ -f "$WORK/root/usr/share/applications/com.dinamicas.rss2.desktop" ] \
+    || fail "falta la entrada del menú (usr/share/applications/com.dinamicas.rss2.desktop)"
 [ -f "$WORK/root/usr/lib/systemd/system/rss2-translator@.service" ] \
     || fail "falta la plantilla rss2-translator@.service (workers del traductor)"
 ok "ficha de la tienda, icono y unidades"
@@ -119,7 +119,6 @@ REDIS_URL=
 RSS2_DATA_DIR=$WORK/state
 WIKI_IMAGES_PATH=$WORK/state/wiki_images
 TTS_AUDIO_PATH=$WORK/state/tts_audio
-DOCKER_CONTROL_ENABLED=false
 TARGET_LANGS=es
 LOG_LEVEL=warn
 EOF

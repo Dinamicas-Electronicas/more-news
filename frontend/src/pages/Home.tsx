@@ -13,8 +13,10 @@ import { NewsCard } from '../components/ui/NewsCard'
 import { CreateListModal } from '../components/CreateListModal'
 import { useApiFavorites, useApiLists, useApiSavedSearches } from '../hooks/useApiFavorites'
 import { useSearchHistory } from '../hooks/useSearchHistory'
+import { useI18n } from '../i18n/I18nContext'
 
 export function Home() {
+  const { t, formatNumber, formatDate } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const page = parseInt(searchParams.get('page') || '1')
   const q = searchParams.get('q') || ''
@@ -195,10 +197,10 @@ export function Home() {
     <div className="space-y-6">
       <div className="mb-6">
         <div className="flex items-center justify-between mb-4">
-          <div className="text-sm text-gray-400">
-            {data?.total?.toLocaleString() || 0} news
+          <div className="text-sm text-rss-text-secondary">
+            {t('{{count}} noticias', { count: formatNumber(data?.total || 0) })}
             {isSearchMode && q && (
-              <span className="ml-1">for "<strong className="text-gray-50">{q}</strong>"</span>
+              <span className="ml-1">{t('para')} "<strong className="text-rss-text-primary">{q}</strong>"</span>
             )}
           </div>
         </div>
@@ -213,7 +215,7 @@ export function Home() {
                   value={localQuery}
                   onChange={(e) => setLocalQuery(e.target.value)}
                   onFocus={() => setShowHistory(true)}
-                  placeholder="Search news..."
+                  placeholder={t('Buscar noticias...')}
                   className="input pl-10 pr-10 w-full"
                 />
                 {localQuery && (
@@ -221,25 +223,26 @@ export function Home() {
                     type="button"
                     onClick={handleClearSearch}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-200 transition-colors p-1"
+                    title={t('Limpiar')}
                   >
                     <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
               <button type="submit" className="btn-primary">
-                Search
+                {t('Buscar')}
               </button>
             </form>
             
             {showHistory && history.length > 0 && (
               <div className="absolute z-50 w-full mt-1 bg-gray-900 border border-gray-700 rounded-lg shadow-lg overflow-hidden">
                 <div className="flex justify-between items-center px-3 py-2 border-b border-gray-700">
-                  <span className="text-xs text-gray-400">Recent searches</span>
+                  <span className="text-xs text-rss-text-secondary">{t('Búsquedas recientes')}</span>
                   <button 
                     onClick={clearHistory} 
                     className="text-xs text-rss-red hover:underline"
                   >
-                    Clear all
+                    {t('Borrar todo')}
                   </button>
                 </div>
                 {history.map((term) => (
@@ -250,7 +253,7 @@ export function Home() {
                   >
                     <div className="flex items-center gap-2">
                       <Search className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm text-gray-300">{term}</span>
+                      <span className="text-sm text-rss-text-secondary">{term}</span>
                     </div>
                     <button
                       onClick={(e) => {
@@ -258,6 +261,7 @@ export function Home() {
                         removeFromHistory(term)
                       }}
                       className="p-1 text-gray-400 hover:text-rss-red transition-colors"
+                      title={t('Borrar')}
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -272,7 +276,7 @@ export function Home() {
             onChange={(e) => handleFilterChange('category_id', e.target.value)}
             className="input"
           >
-            <option value="">All categories</option>
+            <option value="">{t('Todas las categorías')}</option>
             {categories?.map((cat) => (
               <option key={cat.id} value={cat.id}>{cat.nombre}</option>
             ))}
@@ -283,7 +287,7 @@ export function Home() {
             onChange={(e) => handleFilterChange('country_id', e.target.value)}
             className="input"
           >
-            <option value="">All countries</option>
+            <option value="">{t('Todos los países')}</option>
             {countries?.map((country) => (
               <option key={country.id} value={country.id}>{country.nombre}</option>
             ))}
@@ -300,7 +304,7 @@ export function Home() {
             }`}
           >
             <Globe className="h-4 w-4" />
-            Translated only
+            {t('Solo traducidas')}
           </button>
 
           <button
@@ -312,15 +316,15 @@ export function Home() {
             }`}
           >
             <Sparkles className="h-4 w-4" />
-            Semantic search
+            {t('Búsqueda semántica')}
           </button>
           
           {isSearchMode && (
             <button
               onClick={() => setSearchParams({ page: '1' })}
-              className="text-sm text-gray-400 hover:text-gray-200"
+              className="text-sm text-rss-text-secondary hover:text-rss-text-primary"
             >
-              Clear filters
+              {t('Limpiar filtros')}
             </button>
           )}
 
@@ -332,14 +336,14 @@ export function Home() {
                 if (categoryId) params.categoria = categoryId
                 if (countryId) params.pais = countryId
                 if (translatedOnly) params.lang = 'es'
-                const label = q || `Search ${new Date().toLocaleDateString('es-ES')}`
+                const label = q || t('Búsqueda {{date}}', { date: formatDate(new Date()) })
                 createSearch('news', label, params)
               }}
               className="flex items-center gap-1 text-sm text-primary-300 hover:text-primary-50 font-medium"
-              title="Save this search"
+              title={t('Guardar esta búsqueda')}
             >
               <Bookmark className="h-4 w-4" />
-              Save
+              {t('Guardar')}
             </button>
           )}
         </div>
@@ -349,12 +353,12 @@ export function Home() {
         <SkeletonNewsList count={6} />
       ) : error ? (
         <div className="text-center py-12 text-rss-red">
-          Error loading news
+          {t('Error al cargar las noticias')}
           <button
             onClick={() => window.location.reload()}
             className="btn-primary mt-4"
           >
-            Retry
+            {t('Reintentar')}
           </button>
         </div>
       ) : data?.news?.length === 0 ? (
@@ -396,9 +400,9 @@ export function Home() {
                 disabled={page <= 1}
                 className="btn-secondary disabled:opacity-50"
               >
-                Previous
+                {t('Anterior')}
               </button>
-              <span className="flex items-center px-4 text-gray-400 font-mono">
+              <span className="flex items-center px-4 text-rss-text-secondary font-mono">
                 {page} / {data.total_pages}
               </span>
               <button
@@ -406,7 +410,7 @@ export function Home() {
                 disabled={page >= data.total_pages}
                 className="btn-secondary disabled:opacity-50"
               >
-                Next
+                {t('Siguiente')}
               </button>
             </div>
           )}

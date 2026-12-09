@@ -12,8 +12,10 @@ import { SaveSearchModal } from '../components/SaveSearchModal'
 import { NewsCard } from '../components/ui/NewsCard'
 import { CreateListModal } from '../components/CreateListModal'
 import { useApiFavorites, useApiLists, useApiSavedSearches } from '../hooks/useApiFavorites'
+import { useI18n } from '../i18n/I18nContext'
 
 export function Search() {
+  const { t, formatNumber } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') || ''
   const entity = searchParams.get('entity') || ''
@@ -125,19 +127,19 @@ export function Search() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-50">News Intelligence</h1>
-          <p className="text-sm text-gray-400 mt-1">Search and explore news across all sources</p>
+          <h1 className="text-2xl font-bold text-rss-text-primary">{t('Inteligencia de noticias')}</h1>
+          <p className="text-sm text-rss-text-secondary mt-1">{t('Busca y explora noticias en todas las fuentes')}</p>
         </div>
       </div>
 
       <form onSubmit={handleSearch} className="panel">
         <div className="flex flex-wrap gap-4 items-end">
           <div className="flex-1 min-w-[200px]">
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Search</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Buscar')}</label>
             <input
               name="q"
               defaultValue={q}
-              placeholder="Keywords..."
+              placeholder={t('Palabras clave...')}
               list="user-search-suggestions"
               className="input w-full"
             />
@@ -147,9 +149,9 @@ export function Search() {
           </div>
           
           <div className="w-32">
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Language</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Idioma')}</label>
             <select name="lang" defaultValue={lang} className="input w-full">
-              <option value="">All</option>
+              <option value="">{t('Todos')}</option>
               <option value="es">Español</option>
               <option value="en">English</option>
               <option value="fr">Français</option>
@@ -164,9 +166,9 @@ export function Search() {
           </div>
 
           <div className="w-40">
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Category</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Categoría')}</label>
             <select name="categoria_id" defaultValue={categoria} className="input w-full">
-              <option value="">All</option>
+              <option value="">{t('Todas')}</option>
               {categorias?.map((cat) => (
                 <option key={cat.id} value={cat.id}>{cat.nombre}</option>
               ))}
@@ -174,22 +176,22 @@ export function Search() {
           </div>
 
           <div className="w-40">
-            <label className="block text-xs font-mono uppercase text-gray-400 mb-2">Country</label>
+            <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('País')}</label>
             <select name="pais_id" defaultValue={pais} className="input w-full">
-              <option value="">All</option>
+              <option value="">{t('Todos')}</option>
               {paises?.map((p) => (
                 <option key={p.id} value={p.id}>{p.nombre}</option>
               ))}
             </select>
           </div>
 
-          <button type="submit" className="btn-primary">
+          <button type="submit" className="btn-primary" title={t('Buscar')}>
             <SearchIcon className="h-5 w-5" />
           </button>
           
           {(categoria || pais || lang) && (
             <button type="button" onClick={clearFilters} className="btn-secondary">
-              Clear
+              {t('Limpiar')}
             </button>
           )}
           {hasFilters && (
@@ -197,7 +199,7 @@ export function Search() {
               type="button"
               onClick={() => setShowSaveModal(true)}
               className="btn-secondary"
-              title="Save this search"
+              title={t('Guardar esta búsqueda')}
             >
               <Bookmark className="h-5 w-5" />
             </button>
@@ -206,7 +208,9 @@ export function Search() {
       </form>
 
       {data && data.total > 0 && (
-        <p className="text-sm text-gray-400">{data.total.toLocaleString()} results found</p>
+        <p className="text-sm text-rss-text-secondary">
+          {t('{{count}} resultados encontrados', { count: formatNumber(data.total) })}
+        </p>
       )}
 
       {isLoading ? (
@@ -240,9 +244,9 @@ export function Search() {
             disabled={page <= 1}
             className="btn-secondary disabled:opacity-50"
           >
-            Previous
+            {t('Anterior')}
           </button>
-          <span className="flex items-center px-4 text-gray-400 font-mono text-sm">
+          <span className="flex items-center px-4 text-rss-text-secondary font-mono text-sm">
             {page} / {data.total_pages}
           </span>
           <button
@@ -250,7 +254,7 @@ export function Search() {
             disabled={page >= data.total_pages}
             className="btn-secondary disabled:opacity-50"
           >
-            Next
+            {t('Siguiente')}
           </button>
         </div>
       )}
@@ -266,7 +270,7 @@ export function Search() {
           if (pais) params.pais = pais
           createSearch('news', label, params)
         }}
-        typeLabel="news search"
+        typeLabel={t('búsqueda de noticias')}
       />
 
       <CreateListModal

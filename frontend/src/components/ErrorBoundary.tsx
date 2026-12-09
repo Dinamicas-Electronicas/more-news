@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { Component, type ReactNode } from 'react'
+import { useI18n } from '../i18n/I18nContext'
 
 interface Props {
   children: ReactNode
@@ -11,6 +12,33 @@ interface Props {
 interface State {
   hasError: boolean
   message: string
+}
+
+/** Pantalla de error traducida (los hooks no están disponibles en una clase). */
+function ErrorFallback({ message }: { message: string }) {
+  const { t } = useI18n()
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-6">
+      <div className="max-w-md text-center">
+        <h1 className="text-xl font-bold mb-2">{t('Algo salió mal')}</h1>
+        <p className="text-rss-text-secondary mb-4">
+          {t('La vista no pudo renderizarse. Recarga o vuelve al inicio.')}
+        </p>
+        {message && (
+          <pre className="text-xs bg-gray-100 dark:bg-gray-800 p-2 rounded mb-4 overflow-auto">{message}</pre>
+        )}
+        <div className="flex gap-2 justify-center">
+          <button onClick={() => window.location.reload()} className="btn-primary">
+            {t('Recargar')}
+          </button>
+          <a href="/" className="btn-secondary">
+            {t('Volver al inicio')}
+          </a>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export class ErrorBoundary extends Component<Props, State> {
@@ -26,25 +54,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center p-6">
-          <div className="max-w-md text-center">
-            <h1 className="text-xl font-bold mb-2">Algo salió mal</h1>
-            <p className="text-gray-500 mb-4">La vista no pudo renderizarse. Recarga o vuelve al inicio.</p>
-            {this.state.message && (
-              <pre className="text-xs bg-gray-100 dark:bg-gray-800 p-2 rounded mb-4 overflow-auto">{this.state.message}</pre>
-            )}
-            <div className="flex gap-2 justify-center">
-              <button onClick={() => window.location.reload()} className="btn-primary">
-                Recargar
-              </button>
-              <a href="/" className="btn-secondary">
-                Ir al inicio
-              </a>
-            </div>
-          </div>
-        </div>
-      )
+      return <ErrorFallback message={this.state.message} />
     }
     return this.props.children
   }

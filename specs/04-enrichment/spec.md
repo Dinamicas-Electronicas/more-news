@@ -2,7 +2,7 @@
 
 ## Alcance
 
-1. `ner` (`workers/ner_worker.py`, imagen `Dockerfile.ner`: spacy +
+1. `ner` (`workers/ner_worker.py`, imagen `build script.ner`: spacy +
    `es_core_news_lg` ~560 MB + bs4 + psycopg2): lee traducciones `done`
    (`lang_to='es'`) en lotes de 64, escribe `tags` + `tags_noticia`
    (UNIQUE tag/noticia). Sin Redis.
@@ -127,7 +127,7 @@ cualquier fuente de cualquier idioma entra por el mismo sitio.
 make entities-scan           # informe: qué FP hay ahora mismo
 make entities-scan-apply     # los añade a entity_blocklist y todo vuelve a verde
 # un valor legítimo bloqueado por error:
-docker compose run --rm --entrypoint /entityscan backend -unblock "X" -tipo persona
+rss2ctl run --rm --entrypoint /entityscan backend -unblock "X" -tipo persona
 ```
 
 `init-db/46-entity-blocklist.sql` (instalaciones nuevas) y
@@ -282,7 +282,7 @@ cooldown requieren código.
 
 ## Plan / Tasks
 
-- [x] `Dockerfile.ner` + servicio `ner` con DB real.
+- [x] `build script.ner` + servicio `ner` con DB real.
 - [x] Fix orden de columnas en `GetEntities` (`apellido`→ Count).
 - [x] Servicio `wiki` (ver arriba) — tooltips con imagen en Populares.
 - [x] `alertas` > 0 verificado (1044 del 2026-09-13 tras el fix).

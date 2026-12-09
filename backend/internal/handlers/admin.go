@@ -493,8 +493,6 @@ type WorkerConfig struct {
 }
 
 func GetWorkerStatus(c *gin.Context) {
-	cfg := config.Get()
-
 	var translatorType, translatorWorkers, translatorStatus string
 
 	err := db.GetPool().QueryRow(c.Request.Context(), "SELECT value FROM config WHERE key = 'translator_type'").Scan(&translatorType)
@@ -514,32 +512,19 @@ func GetWorkerStatus(c *gin.Context) {
 
 	workers, _ := strconv.Atoi(translatorWorkers)
 
-	mode := "docker"
+	// Instalación nativa (Linux/Windows): el traductor son unidades systemd o
+	// servicios SCM. Se informa del estado real.
+	mode := "native"
 	runningCount := 0
-	if cfg.DockerControl {
-		// Verificar si los contenedores están corriendo
-		if translatorStatus == "running" {
-			cmd := exec.Command("docker", "compose", "ps", "-q", "translator")
-			output, _ := cmd.Output()
-			if len(output) > 0 {
-				runningCount = workers
-			}
+	for _, inst := range translatorInstances() {
+		if inst.State == "running" {
+			runningCount++
 		}
+	}
+	if runningCount > 0 {
+		translatorStatus = "running"
 	} else {
-		// Instalación nativa (Windows y .deb de Linux): el traductor son
-		// servicios/unidades, no contenedores. Se informa del estado real.
-		mode = "native"
-		runningCount = 0
-		for _, inst := range translatorInstances() {
-			if inst.State == "running" {
-				runningCount++
-			}
-		}
-		if runningCount > 0 {
-			translatorStatus = "running"
-		} else {
-			translatorStatus = "stopped"
-		}
+		translatorStatus = "stopped"
 	}
 
 	c.JSON(http.StatusOK, gin.H{
@@ -564,18 +549,10 @@ func windowsServiceRunning(name string) bool {
 // GetTranslationStats returns real translation throughput and live worker count.
 func GetTranslationStats(c *gin.Context) {
 	ctx := c.Request.Context()
-	var last1min, last5min, activeWorkers int64
-	var elapsed1min, elapsed5min float64
+	var activeWorkers int64
 
-	db.GetPool().QueryRow(ctx, `
-		SELECT COALESCE(SUM(items_translated),0), COALESCE(SUM(elapsed_ms),0)
-		FROM translation_stats WHERE created_at >= NOW() - INTERVAL '1 minute'
-	`).Scan(&last1min, &elapsed1min)
-
-	db.GetPool().QueryRow(ctx, `
-		SELECT COALESCE(SUM(items_translated),0), COALESCE(SUM(elapsed_ms),0)
-		FROM translation_stats WHERE created_at >= NOW() - INTERVAL '5 minutes'
-	`).Scan(&last5min, &elapsed5min)
+	last1min, _ := translatorAggregate(ctx, "1 minute")
+	last5min, rate5 := translatorAggregate(ctx, "5 minutes")
 
 	// Live workers = distinct hosts that recorded stats in the last 2 minutes
 	db.GetPool().QueryRow(ctx, `
@@ -591,16 +568,15 @@ func GetTranslationStats(c *gin.Context) {
 		remoteOnline = 0
 	}
 
-	rateSec := 0.0
-	if elapsed1min > 0 {
-		rateSec = float64(last1min) / (elapsed1min / 1000.0)
-	}
+	// rate5 es la suma de ritmos por host; el ritmo por segundo es su
+	// equivalente, no un pooled que infrapondera a los workers pequeños.
+	rateSec := rate5 / 60.0
 
 	c.JSON(http.StatusOK, gin.H{
 		"translations_last_1min": last1min,
 		"translations_last_5min": last5min,
 		"rate_per_second":        math.Round(rateSec*100) / 100,
-		"rate_per_minute":        math.Round(rateSec*60*100) / 100,
+		"rate_per_minute":        math.Round(rate5*10) / 10,
 		"active_workers":         activeWorkers + int64(remoteOnline),
 		"remote_workers_online":  remoteOnline,
 	})
@@ -646,13 +622,6 @@ func SetWorkerConfig(c *gin.Context) {
 }
 
 func StartWorkers(c *gin.Context) {
-	if !config.Get().DockerControl {
-		c.JSON(http.StatusNotImplemented, gin.H{
-			"error":   "docker_control_disabled",
-			"message": "El control de contenedores no esta disponible en esta instalacion (DOCKER_CONTROL_ENABLED=false)",
-		})
-		return
-	}
 	var req WorkerConfig
 	c.ShouldBindJSON(&req)
 
@@ -680,31 +649,26 @@ func StartWorkers(c *gin.Context) {
 	if workers < 1 {
 		workers = 2
 	}
-	if workers > 8 {
-		workers = 8
+	if workers > maxTranslatorWorkers {
+		workers = maxTranslatorWorkers
 	}
 
-	// Determinar qué servicio iniciar
-	serviceName := "translator"
-	if translatorType == "gpu" {
-		serviceName = "translator-gpu"
+	// Arrancar las unidades/servicios que falten (systemd en Linux, SCM en
+	// Windows). En Windows el traductor es un único servicio con hilos.
+	var started, stopped []string
+	if runtime.GOOS == "windows" {
+		if _, err = controlService("RSS2Translator", "start"); err == nil {
+			started = []string{"RSS2Translator"}
+		}
+	} else {
+		started, stopped, err = ensureTranslatorInstances(workers)
 	}
-
-	// Detener cualquier translator existente
-	composeDir := config.Get().DockerComposeDir
-	stopCmd := exec.Command("docker", "compose", "stop", "translator", "translator-gpu")
-	stopCmd.Dir = composeDir
-	stopCmd.Run()
-
-	// Iniciar con el número de workers
-	startCmd := exec.Command("docker", "compose", "up", "-d", "--scale", fmt.Sprintf("%s=%d", serviceName, workers), serviceName)
-	startCmd.Dir = composeDir
-	output, err := startCmd.CombinedOutput()
-
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "Failed to start workers",
-			"details": string(output),
+			"error":   "No se pudieron arrancar los workers",
+			"message": err.Error(),
+			"started": started,
+			"stopped": stopped,
 		})
 		return
 	}
@@ -721,31 +685,20 @@ func StartWorkers(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "Workers started successfully",
+		"message": "Workers arrancados",
 		"type":    translatorType,
 		"workers": workers,
 		"status":  "running",
+		"started": started,
+		"stopped": stopped,
 	})
 }
 
 func StopWorkers(c *gin.Context) {
-	if !config.Get().DockerControl {
-		c.JSON(http.StatusNotImplemented, gin.H{
-			"error":   "docker_control_disabled",
-			"message": "El control de contenedores no esta disponible en esta instalacion (DOCKER_CONTROL_ENABLED=false)",
-		})
-		return
-	}
-	// Detener traductores
-	composeDir := config.Get().DockerComposeDir
-	cmd := exec.Command("docker", "compose", "stop", "translator", "translator-gpu")
-	cmd.Dir = composeDir
-	output, err := cmd.CombinedOutput()
-
-	if err != nil {
+	if err := stopTranslatorInstances(); err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{
-			"error":   "Failed to stop workers",
-			"details": string(output),
+			"error":   "No se pudieron parar los workers",
+			"message": err.Error(),
 		})
 		return
 	}
@@ -756,7 +709,7 @@ func StopWorkers(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{
-		"message": "Workers stopped successfully",
+		"message": "Workers parados",
 		"status":  "stopped",
 	})
 }
@@ -1267,19 +1220,24 @@ func DownloadRemoteWorker(c *gin.Context) {
 		})
 	}
 
+	workerKeys := make([]string, len(workers))
+	for i, w := range workers {
+		workerKeys[i] = w.APIKey
+	}
+	envFile := generateEnvFile(workerKeys, serverURL)
+
 	buf := new(bytes.Buffer)
 	zipWriter := zip.NewWriter(buf)
 
 	files := map[string]string{
-		"worker.py":          generateWorkerPy(),
-		"Dockerfile":         generateWorkerDockerfile(),
-		"docker-compose.yml": generateDockerCompose(count, serverURL),
-		"deploy.sh":          generateDeployScript(),
-		"README.md":          generateReadme(),
+		"worker.py":        generateWorkerPy(),
+		"requirements.txt": generateWorkerRequirements(),
+		"start.sh":         generateWorkerStartScript(),
+		"env.example":      envFile,
+		"README.md":        generateReadme(),
 	}
-
 	if count == 1 {
-		files[".env"] = generateEnvFile(workers[0].APIKey, serverURL)
+		files[".env"] = envFile
 	}
 
 	for filename, content := range files {
@@ -1346,7 +1304,7 @@ WORKER_API_KEY = os.environ.get("WORKER_API_KEY", "")
 WORKER_SERVER = os.environ.get("WORKER_SERVER", "ws://localhost:8080/ws/worker")
 
 DEVICE = os.environ.get("CT2_DEVICE", "cpu")
-MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "/app/models/nllb-ct2")
+MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "models/nllb-ct2")
 COMPUTE_TYPE = os.environ.get("CT2_COMPUTE_TYPE", "int8")
 UNIVERSAL_MODEL = os.environ.get("UNIVERSAL_MODEL", "facebook/nllb-200-distilled-600M")
 
@@ -1591,130 +1549,108 @@ if __name__ == "__main__":
 `
 }
 
-func generateWorkerDockerfile() string {
-	return `FROM python:3.11-slim-bookworm
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    patchelf gcc git curl wget \
-    && rm -rf /var/lib/apt/lists/*
-
-ENV PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    TOKENIZERS_PARALLELISM=false \
-    HF_HOME=/root/.cache/huggingface
-
-WORKDIR /app
-
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir torch==2.1.0 torchvision==0.16.0 --index-url https://download.pytorch.org/whl/cpu && \
-    pip install --no-cache-dir \
-    ctranslate2==3.24.0 \
-    sentencepiece \
-    transformers==4.36.0 \
-    protobuf==3.20.3 \
-    "numpy<2" \
-    websocket-client
-
-COPY worker.py /app/worker.py
-
-ENV CT2_DEVICE=${CT2_DEVICE:-cpu}
-ENV CT2_COMPUTE_TYPE=${CT2_COMPUTE_TYPE:-int8}
-
-CMD ["python", "/app/worker.py"]
+func generateWorkerRequirements() string {
+	return `# Dependencias del worker remoto de traducción (NLLB + CTranslate2).
+# Instala también torch CPU antes de arrancar:
+#   pip install torch==2.1.0 --index-url https://download.pytorch.org/whl/cpu
+ctranslate2==3.24.0
+sentencepiece
+transformers==4.36.0
+protobuf==3.20.3
+numpy<2
+websocket-client
 `
 }
 
-func generateDockerCompose(count int, serverURL string) string {
-	services := `version: '3.8'
-
-services:
-`
-	for i := 1; i <= count; i++ {
-		services += fmt.Sprintf(`  worker-%d:
-    build: .
-    container_name: rss2-worker-%d
-    environment:
-      WORKER_NAME: "worker-%d"
-      WORKER_API_KEY: "${WORKER_API_KEY_%d}"
-      WORKER_SERVER: "%s"
-      CT2_DEVICE: "cpu"
-      CT2_COMPUTE_TYPE: "int8"
-      MAX_SRC_TOKENS: 2048
-      MAX_NEW_TOKENS: 2048
-      MAX_BODY_CHARS: 80000
-      BODY_CHARS_CHUNK: 2000
-      MAX_SEQ_PER_CALL: 32
-    volumes:
-      - ./models:/app/models
-    restart: unless-stopped
-`, i, i, i, i, serverURL)
-	}
-
-	services += `
-networks:
-  default:
-    name: rss2_remote
-`
-	return services
-}
-
-func generateDeployScript() string {
+func generateWorkerStartScript() string {
 	return `#!/bin/bash
+# Arranca N workers remotos como procesos independientes.
 set -e
+cd "$(dirname "$0")"
 
-echo "=== RSS2 Remote Worker Deployment ==="
-echo ""
+if [ ! -d .venv ]; then
+  python3 -m venv .venv
+fi
+. .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install torch==2.1.0 --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt
 
-echo "Building Docker image..."
-docker build --no-cache -t rss2-remote-worker:latest .
+if [ ! -f .env ]; then
+  cp env.example .env
+  echo "Edita .env y vuelve a ejecutar este script."
+  exit 1
+fi
+set -a
+. ./.env
+set +a
 
-echo "Creating models directory..."
-mkdir -p models
+COUNT="${WORKER_COUNT:-1}"
+for i in $(seq 1 "$COUNT"); do
+  var="WORKER_API_KEY_$i"
+  key="${!var}"
+  if [ -z "$key" ]; then
+    echo "Falta $var en .env"
+    exit 1
+  fi
+  WORKER_NAME="remote-worker-$i" \
+  WORKER_API_KEY="$key" \
+  WORKER_SERVER="$WORKER_SERVER" \
+    nohup python worker.py >> "worker-$i.log" 2>&1 &
+  echo $! > "worker-$i.pid"
+  echo "worker-$i iniciado (pid $(cat worker-$i.pid))"
+done
 
-echo "Starting workers..."
-docker compose up -d
-
-echo ""
-echo "=== Deployed successfully! ==="
-echo "View logs: docker compose logs -f"
-echo "Stop: docker compose down"
+echo "Logs: tail -f worker-*.log"
+echo "Parar: kill \$(cat worker-*.pid)"
 `
 }
 
-func generateEnvFile(apiKey, serverURL string) string {
-	return fmt.Sprintf(`WORKER_API_KEY_1=%s
-SERVER_URL=%s
-`, apiKey, serverURL)
+func generateEnvFile(apiKeys []string, serverURL string) string {
+	content := fmt.Sprintf("WORKER_SERVER=%s\nWORKER_COUNT=%d\n", serverURL, len(apiKeys))
+	for i, key := range apiKeys {
+		content += fmt.Sprintf("WORKER_API_KEY_%d=%s\n", i+1, key)
+	}
+	content += "CT2_DEVICE=cpu\nCT2_COMPUTE_TYPE=int8\n" +
+		"MAX_SRC_TOKENS=2048\nMAX_NEW_TOKENS=2048\n" +
+		"MAX_BODY_CHARS=80000\nBODY_CHARS_CHUNK=2000\nMAX_SEQ_PER_CALL=8\n"
+	return content
 }
 
 func generateReadme() string {
 	return `# RSS2 Remote Workers
 
-Downloaded from RSS2 Admin Panel
+Descargado desde el panel de administración de RSS2.
 
-## Quick Start
+## Arranque rápido
 
-1. Extract the zip file
-2. Run: chmod +x deploy.sh && ./deploy.sh
-3. Or: docker compose up -d
+1. Descomprime el ZIP.
+2. Edita .env (o copia env.example) y revisa WORKER_SERVER y las claves.
+3. Ejecuta:
+   chmod +x start.sh
+   ./start.sh
 
-## Configuration
+El script crea un entorno virtual, instala las dependencias, descarga el modelo
+NLLB en la primera ejecución y arranca un proceso por cada clave
+WORKER_API_KEY_N.
 
-Edit .env or docker-compose.yml to adjust:
-- WORKER_API_KEY: Your API key  
-- SERVER_URL: WebSocket URL to backend
+## Ficheros
 
-## Files Included
+- worker.py — worker de traducción.
+- requirements.txt — dependencias Python.
+- start.sh — instalación y arranque de los procesos.
+- env.example — plantilla de configuración.
+- worker-N.log / worker-N.pid — se crean al arrancar.
 
-- worker.py - Python translation worker
-- Dockerfile - Docker image definition
-- docker-compose.yml - Multi-worker setup
-- deploy.sh - Deployment script
+## Requisitos
 
-## Requirements
+- Python 3.11+
+- ~4 GB de RAM por worker
+- CPU con AVX2
+- Conexión al backend por WebSocket (/ws/worker)
 
-- Docker
-- 4GB RAM per worker
-- CPU with AVX2 support
+## Parar
+
+kill $(cat worker-*.pid)
 `
 }

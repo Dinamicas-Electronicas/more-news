@@ -19,8 +19,9 @@
 #   ./scripts/prepare_tts_models.sh            # prepara y verifica
 #   ./scripts/prepare_tts_models.sh --verify   # solo verifica
 #
-# Requiere: docker (para la cache de HuggingFace) y curl. Deja ~3,2 GB de
-# Chatterbox ademas de los 130 MB de OpenVoice.
+# Requiere: curl y, para la cache de HuggingFace, un Python con las
+# dependencias del servicio (rss2ctl ai install). Deja ~3,2 GB de Chatterbox
+# ademas de los 130 MB de OpenVoice.
 # =============================================================================
 
 set -euo pipefail
@@ -109,17 +110,14 @@ if [[ ${VERIFY_ONLY} -eq 1 ]]; then
 fi
 
 command -v curl >/dev/null 2>&1 || die "Se necesita curl."
-USE_DOCKER=0
-if [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
-    if command -v docker >/dev/null 2>&1; then
-        USE_DOCKER=1
-    else
-        warn "Docker no disponible: la cache de HuggingFace no se podra preparar."
-    fi
+
+# Python del pack de IA nativo (melo, chatterbox y huggingface_hub viven ahi).
+PYTHON_BIN="${RSS2_AI_PYTHON:-${RSS2_DATA_DIR:-/var/lib/rss2}/ai/venv/bin/python}"
+if [[ ! -x "${PYTHON_BIN}" ]]; then
+    PYTHON_BIN="$(command -v python3 || true)"
 fi
 
-mkdir -p "${MODEL_DIR}" "${CHECKPOINT_DIR}" "${VOICES_DIR}" "${BASE_SPEAKERS_DIR}" "${CHATTERBOX_DIR}"
-if [[ ${USE_DOCKER} -eq 1 ]]; then mkdir -p "${HF_CACHE_DIR}"; fi
+mkdir -p "${MODEL_DIR}" "${CHECKPOINT_DIR}" "${VOICES_DIR}" "${BASE_SPEAKERS_DIR}" "${CHATTERBOX_DIR}" "${HF_CACHE_DIR}"
 
 # -----------------------------------------------------------------------------
 # 1. Checkpoints de OpenVoice V2 (converter de timbre)
@@ -201,17 +199,12 @@ log "Manifiesto de voces escrito en ${VOICES_DIR}/manifest.json"
 # -----------------------------------------------------------------------------
 # 4. Modelo de MeloTTS (cache de HuggingFace)
 # -----------------------------------------------------------------------------
-if [[ ${USE_DOCKER} -eq 1 ]]; then
+if [[ -n "${PYTHON_BIN}" ]] && HF_HOME="${HF_CACHE_DIR}" "${PYTHON_BIN}" -c "import melo" >/dev/null 2>&1; then
     log "Descargando el modelo de MeloTTS (ES) a la cache de HuggingFace..."
-    docker run --rm \
-        -v "${HF_CACHE_DIR}:/cache" \
-        -e HF_HOME=/cache \
-        --entrypoint python \
-        rss2-tts:latest \
-        -c "from melo.api import TTS; TTS(language='ES', device='cpu'); print('modelo listo')" \
+    HF_HOME="${HF_CACHE_DIR}" "${PYTHON_BIN}" -c "from melo.api import TTS; TTS(language='ES', device='cpu'); print('modelo listo')" \
         || warn "No se pudo pre-descargar el modelo de MeloTTS. El servicio lo bajara en el primer uso."
-elif [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
-    warn "Sin Docker: el modelo de MeloTTS se descargara en el primer uso."
+else
+    warn "MeloTTS no esta instalado en ${PYTHON_BIN}: se descargara en el primer uso."
 fi
 
 # -----------------------------------------------------------------------------
@@ -235,23 +228,15 @@ download "${CHATTERBOX_REPO}/${CHATTERBOX_T3_FILE}" "${CHATTERBOX_DIR}/${CHATTER
 
 # Cangjie5_TC.json lo pide el tokenizador chino con hf_hub_download(...,
 # cache_dir=model_dir): necesita el layout de cache de HuggingFace, no un
-# fichero suelto. Se prepara aqui desde el contenedor para que en tiempo de
-# ejecucion no haya red.
-if [[ ${USE_DOCKER} -eq 1 ]]; then
+# fichero suelto. Se prepara aqui para que en tiempo de ejecucion no haya red.
+if [[ -n "${PYTHON_BIN}" ]] && "${PYTHON_BIN}" -c "import huggingface_hub" >/dev/null 2>&1; then
     log "Preparando el cache de HuggingFace de Chatterbox (Cangjie5_TC.json)..."
-    docker run --rm \
-        -v "${CHATTERBOX_DIR}:/models/chatterbox" \
-        --entrypoint python \
-        rss2-tts:latest \
-        -c "from huggingface_hub import hf_hub_download; \
-hf_hub_download(repo_id='ResembleAI/chatterbox', filename='Cangjie5_TC.json', cache_dir='/models/chatterbox'); \
-print('cache listo')" \
+    CHATTERBOX_DIR="${CHATTERBOX_DIR}" "${PYTHON_BIN}" -c \
+        "import os; from huggingface_hub import hf_hub_download; hf_hub_download(repo_id='ResembleAI/chatterbox', filename='Cangjie5_TC.json', cache_dir=os.environ['CHATTERBOX_DIR']); print('cache listo')" \
         || warn "No se pudo preparar el cache de Cangjie. Solo afecta al chino."
-elif [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
-    warn "Sin Docker: el cache de Cangjie se preparara en el primer uso (solo chino)."
+else
+    warn "huggingface_hub no esta instalado en ${PYTHON_BIN}: el cache de Cangjie se preparara en el primer uso (solo chino)."
 fi
 
 verify || die "La preparacion no ha completado."
-if [[ "${RSS2_TTS_NATIVE_BUILD:-0}" != 1 ]]; then
-    log "Listo. Arranca el servicio con: docker compose up -d tts"
-fi
+log "Listo. Arranca el servicio con: sudo systemctl start rss2-tts (o rss2ctl start)"

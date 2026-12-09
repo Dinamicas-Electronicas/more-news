@@ -6,4 +6,4 @@
 
 package webui
 
-// Sin -tags webui la SPA no va embebida: nginx (Docker) la sirve.
+// Sin -tags webui la SPA no va embebida: el binario sirve solo el API.

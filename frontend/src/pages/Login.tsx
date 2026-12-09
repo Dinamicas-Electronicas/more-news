@@ -5,8 +5,10 @@
 import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiService, api } from '../services/api'
+import { useI18n } from '../i18n/I18nContext'
 
 export function Login() {
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [isLogin, setIsLogin] = useState(true)
   const [form, setForm] = useState({ email: '', password: '', username: '' })
@@ -23,7 +25,7 @@ export function Login() {
     setSuccessMessage('')
     
     if (!isLogin && form.password !== confirmPassword) {
-      setError('Las contraseñas no coinciden')
+      setError(t('Las contraseñas no coinciden'))
       return
     }
     
@@ -38,7 +40,7 @@ export function Login() {
         localStorage.setItem('user', JSON.stringify(result.user))
         
         if (result.is_first_user) {
-          setSuccessMessage('🎉 ¡Felicidades! Has sido registrado como ADMINISTRADOR del sistema.')
+          setSuccessMessage(t('🎉 ¡Felicidades! Has sido registrado como ADMINISTRADOR del sistema.'))
           setTimeout(() => navigate('/'), 3000)
           return
         }
@@ -47,9 +49,9 @@ export function Login() {
     } catch (err: any) {
       const apiError: string = err.response?.data?.error || ''
       if (err.response?.status === 409 || /already registered|duplicate/i.test(apiError)) {
-        setError('Ese email o usuario ya está registrado. Inicia sesión en lugar de registrarte.')
+        setError(t('Ese email o usuario ya está registrado. Inicia sesión en lugar de registrarte.'))
       } else {
-        setError(apiError || 'Error al iniciar sesión')
+        setError(apiError || t('Error al iniciar sesión'))
       }
     }
   }
@@ -58,7 +60,7 @@ export function Login() {
     <div className="max-w-md mx-auto">
       <div className="card p-8">
         <h1 className="text-2xl font-bold text-center mb-2">
-          {isLogin ? 'Iniciar Sesión' : 'Registrarse'}
+          {isLogin ? t('Iniciar sesión') : t('Registrarse')}
         </h1>
         
         {successMessage && (
@@ -69,7 +71,7 @@ export function Login() {
         
         {sessionExpired && !successMessage && (
           <div className="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded mb-4 text-center">
-            Tu sesión ha expirado. Inicia sesión de nuevo.
+            {t('Tu sesión ha expirado. Inicia sesión de nuevo.')}
           </div>
         )}
         
@@ -78,7 +80,7 @@ export function Login() {
             <>
               <input
                 type="text"
-                placeholder="Nombre de usuario"
+                placeholder={t('Nombre de usuario')}
                 value={form.username}
                 onChange={(e) => setForm({ ...form, username: e.target.value })}
                 className="input"
@@ -88,7 +90,7 @@ export function Login() {
           )}
           <input
             type="email"
-            placeholder="Email"
+            placeholder={t('Correo electrónico')}
             value={form.email}
             onChange={(e) => setForm({ ...form, email: e.target.value })}
             className="input"
@@ -96,7 +98,7 @@ export function Login() {
           />
           <input
             type="password"
-            placeholder="Contraseña"
+            placeholder={t('Contraseña')}
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             className="input"
@@ -106,7 +108,7 @@ export function Login() {
           {!isLogin && (
             <input
               type="password"
-              placeholder="Confirmar contraseña"
+              placeholder={t('Confirmar contraseña')}
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               className="input"
@@ -117,14 +119,14 @@ export function Login() {
           {error && <p className="text-red-600 text-sm">{error}</p>}
           
           <button type="submit" className="btn-primary w-full">
-            {isLogin ? 'Iniciar Sesión' : 'Registrarse'}
+            {isLogin ? t('Iniciar sesión') : t('Registrarse')}
           </button>
         </form>
         
-        <p className="text-center mt-4 text-gray-600">
-          {isLogin ? '¿No tienes cuenta? ' : '¿Ya tienes cuenta? '}
+        <p className="text-center mt-4 text-rss-text-secondary">
+          {isLogin ? t('¿No tienes cuenta?') : t('¿Ya tienes cuenta?')}{' '}
           <button onClick={() => { setIsLogin(!isLogin); setError(''); setConfirmPassword(''); }} className="text-primary-600 hover:underline">
-            {isLogin ? 'Regístrate' : 'Inicia sesión'}
+            {isLogin ? t('Regístrate') : t('Inicia sesión')}
           </button>
         </p>
       </div>

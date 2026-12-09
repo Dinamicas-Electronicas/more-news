@@ -23,18 +23,21 @@ type News struct {
 }
 
 type NewsWithTranslations struct {
-	ID                string    `json:"id"`
-	Titulo            string    `json:"titulo"`
-	Resumen           string    `json:"resumen"`
-	Contenido         string    `json:"contenido"`
-	URL               string    `json:"url"`
-	ImagenURL         *string   `json:"imagen_url"`
-	Fecha             *string   `json:"fecha"`
-	Lang              string    `json:"lang"`
-	FeedID            int64     `json:"feed_id"`
-	CategoryID        *int64    `json:"categoria_id"`
-	CountryID         *int64    `json:"pais_id"`
-	FuenteNombre      string    `json:"fuente_nombre"`
+	ID           string  `json:"id"`
+	Titulo       string  `json:"titulo"`
+	Resumen      string  `json:"resumen"`
+	Contenido    string  `json:"contenido"`
+	URL          string  `json:"url"`
+	ImagenURL    *string `json:"imagen_url"`
+	Fecha        *string `json:"fecha"`
+	Lang         string  `json:"lang"`
+	FeedID       int64   `json:"feed_id"`
+	CategoryID   *int64  `json:"categoria_id"`
+	CountryID    *int64  `json:"pais_id"`
+	FuenteNombre string  `json:"fuente_nombre"`
+	// FeedURL es la URL del feed de la fuente. El frontend la usa para enlazar
+	// cada noticia con su fuente y ofrecer su borrado.
+	FeedURL           string    `json:"feed_url"`
 	CreatedAt         time.Time `json:"created_at"`
 	UpdatedAt         time.Time `json:"updated_at"`
 	TitleTranslated   *string   `json:"title_translated"`
@@ -203,17 +206,27 @@ type FeedListResponse struct {
 type Stats struct {
 	TotalNews       int64          `json:"total_news"`
 	TotalFeeds      int64          `json:"total_feeds"`
+	ActiveFeeds     int64          `json:"active_feeds"`
 	TotalUsers      int64          `json:"total_users"`
 	TotalTranslated int64          `json:"total_translated"`
 	NewsToday       int64          `json:"news_today"`
+	NewsLast24h     int64          `json:"news_last_24h"`
 	NewsThisWeek    int64          `json:"news_this_week"`
 	NewsThisMonth   int64          `json:"news_this_month"`
 	TopCategories   []CategoryStat `json:"top_categories"`
 	TopCountries    []CountryStat  `json:"top_countries"`
+	// TopCountries24h y TopCountriesMonth alimentan el selector de periodo del
+	// bloque "Top Countries" del resumen (24 h / último mes / histórico).
+	TopCountries24h   []CountryStat `json:"top_countries_24h"`
+	TopCountriesMonth []CountryStat `json:"top_countries_month"`
 	// MapCountries es la cobertura completa (todos los países con noticias) que
 	// pinta el mapa mundial; TopCountries es solo el ranking de 10.
 	MapCountries []CountryStat  `json:"map_countries"`
 	TopLanguages []LanguageStat `json:"top_languages"`
+	// NewsActivity24h es la actividad de ingesta minuto a minuto de las
+	// últimas 24 horas. Se agrupa por minuto (no por hora) para que la gráfica
+	// tenga la granularidad que pide el panel.
+	NewsActivity24h []MinuteStat `json:"news_activity_24h"`
 	// Translation breakdown
 	TranslationsPending int64 `json:"translations_pending"`
 	TranslationsDone    int64 `json:"translations_done"`
@@ -258,6 +271,12 @@ type HourlyStat struct {
 	Hour  string `json:"hour"`
 	Total int64  `json:"total"`
 	Items int64  `json:"items"`
+}
+
+// MinuteStat es un punto de la actividad de ingesta agrupada por minuto.
+type MinuteStat struct {
+	Minute string `json:"minute"`
+	Count  int64  `json:"count"`
 }
 
 type LoginRequest struct {

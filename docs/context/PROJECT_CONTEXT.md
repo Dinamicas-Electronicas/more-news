@@ -1,7 +1,7 @@
 # RSS2 — Contexto del Proyecto
 
 > **Documento de entrada.** Léelo primero al empezar una sesión.
-> Última verificación: **2026-10-26 ~18:40 UTC**, contra el stack en producción (`docker compose ps`).
+> Última verificación: **2026-10-26 ~18:40 UTC**, contra el stack en producción (`rss2ctl status`).
 > Todo lo que sigue está marcado con su origen: `[CÓDIGO]`, `[DB]`, `[DOC]`, `[PROPIETARIO]`, `[HIPÓTESIS]`.
 
 ---
@@ -13,7 +13,7 @@ el idioma, traduce al español con NLLB, extrae entidades, genera embeddings sem
 noticias por evento, detecta picos de atención ("alertas"), y produce **un informativo narrado en
 audio** con control editorial humano previo a la locución. `[CÓDIGO]`
 
-El servicio se despliega en un **entorno doméstico** (una sola máquina, `docker compose`) pero el
+El servicio se despliega en un **entorno doméstico** (una sola máquina, `nativo compose`) pero el
 diseño apunta a poder dar servicio a otros usuarios. `[DOC: README.md, AGENTS.md]`
 
 ---
@@ -22,8 +22,7 @@ diseño apunta a poder dar servicio a otros usuarios. `[DOC: README.md, AGENTS.m
 
 | Elemento | Valor | Fuente |
 |---|---|---|
-| Stack | 20 servicios en perfil por defecto + 4 en perfiles (`gpu`, `monitoring`) = 24 | `[DB] docker compose config` |
-| Contenedores extra | 5 réplicas `rss2-backend-run-*` **no gestionadas por compose** | `[DB] docker ps` |
+| Stack | 20 servicios en perfil por defecto + 4 en perfiles (`gpu`, `monitoring`) = 24 | `[DB] rss2ctl status` |
 | PostgreSQL | 16.15 (imagen `pgvector/pgvector:pg16`), base de datos **3.592 MB** | `[DB]` |
 | Redis | 7-alpine, **413.732 claves / 137 MB** (máx 512 MB, `allkeys-lru`, `appendonly yes`) | `[DB]` |
 | Noticias | **814.290** | `[DB]` |
@@ -74,7 +73,7 @@ Internet → [ingestor Go] → PostgreSQL ──┬→ [langdetect] → [schedul
                                                   ▼
                                         [backend Go :8080] ← [frontend React]
                                                   ▼
-                                          [nginx :8888]  ← único puerto público
+                                          [API :8888]  ← único puerto público
 ```
 
 Detalle completo: `ARCHITECTURE.md`. Diagrama Mermaid y dependencias: ahí.
@@ -88,7 +87,7 @@ Detalle completo: `ARCHITECTURE.md`. Diagrama Mermaid y dependencias: ahí.
 - **El backend Go no hace inferencia de IA.** Pide vectores al servicio de embeddings, ejecuta la
   búsqueda pgvector en Postgres, y orquesta el TTS por HTTP interno. `[CÓDIGO] backend/internal/services/ml.go`
 - **El service TTS es interno**: no publica puertos, sólo es alcanzable en la red `backend`, y el
-  audio sólo se sirve a usuarios autenticados. `[DOC: AGENTS.md] [CÓDIGO] docker-compose.yml:518-588`
+  audio sólo se sirve a usuarios autenticados. `[DOC: AGENTS.md] [CÓDIGO] rss/systemd/:518-588`
 
 ---
 
@@ -113,7 +112,7 @@ Detalle exhaustivo en `COMPONENTS.md`.
 | `backend` | Go (Gin) | API REST + scanner de alertas + asignador de trabajos remotos |
 | `tts` | Python (Flask) | Sintetiza voz (Chatterbox/MeloTTS/OpenVoice), ensambla boletines |
 | `frontend` | React + TS + Vite | SPA de 15 rutas activas |
-| `nginx` | nginx:alpine | Gateway único `:8888` |
+| `API` | API:alpine | Gateway único `:8888` |
 | `db`, `redis` | PostgreSQL 16 + pgvector, Redis 7 | Persistencia y caché |
 
 ---
@@ -207,7 +206,7 @@ Detalle etapa por etapa en `DATA_FLOW.md`.
 | ISS-016 | ✅ Cerrado | `make test` **estaba** en rojo con el stack levantado. Arreglado el 2026-10-26 (2 tests desincronizados). |
 | ISS-017 | ✅ Cerrado | El `entity_blocklist` estaba obsoleto tras el reset. Re-sembrado el 2026-10-26 (10.478 entradas) + refresco de `entity_stats`. |
 | ISS-003 | 🟠 Alto | `feeds` acumuló **81.173 millones** de tuplas leídas por escaneo secuencial (4,6 M scans). |
-| ISS-004 | 🟠 Alto | Sin límite de tamaño de respuesta en el ingestor → riesgo de OOM (contenedor: 512 MB). |
+| ISS-004 | 🟠 Alto | Sin límite de tamaño de respuesta en el ingestor → riesgo de OOM (servicio: 512 MB). |
 | ISS-005 | 🟠 Alto | El nivel de admin se decide sólo por el claim del JWT (24 h) → un admin degradado conserva privilegios. |
 | ISS-006 | 🟡 Medio | La parrilla del noticiario no se persiste; además `processBulletin` reutiliza guiones viejos si se edita tras abrir la revisión. |
 | ISS-007 | 🟡 Medio | El `idempotency_key` que envía el usuario en `POST /api/tts/jobs` se ignora (se recalcula). |
@@ -227,10 +226,10 @@ Detalle etapa por etapa en `DATA_FLOW.md`.
 - **`MAX_SEQ_PER_CALL=8`** es obligatorio: 8 seq ≈ 1,8 GiB de pico; 32 → ~3,1 GiB (OOM). `[DOC: AGENTS.md]`
 - **Postgres**: `shm_size: 256m` es obligatorio (si no, falla la agregación hash paralela con
   SQLSTATE 53100). `[DOC: AGENTS.md]`
-- **nginx debe resolver el upstream dinámicamente** (`resolver 127.0.0.11` + variable en
-  `proxy_pass`), si no retiene la IP vieja tras un recreado de contenedor. `[DOC: AGENTS.md]`
+- **API debe resolver el upstream dinámicamente** (`resolver 127.0.0.11` + variable en
+  `proxy_pass`), si no retiene la IP vieja tras un recreado de servicio. `[DOC: AGENTS.md]`
 - **Rotación de logs obligatoria**: el ancla `x-logging` (20 MB × 3) está en los 24 servicios;
-  recrear el contenedor es lo que la aplica.
+  recrear el servicio es lo que la aplica.
 - **Sin CI**: `make test` y `npm test` son la única red de seguridad.
 
 ---

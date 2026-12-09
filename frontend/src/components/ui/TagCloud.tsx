@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: MIT
 
 import { useNavigate } from 'react-router-dom'
+import { useI18n } from '../../i18n/I18nContext'
 
 interface Tag {
   valor: string
@@ -31,18 +32,19 @@ const TIPO_COLORS: Record<string, string> = {
 
 export function TagCloud({ tags, onTagClick }: TagCloudProps) {
   const navigate = useNavigate()
+  const { t, formatNumber } = useI18n()
 
   if (tags.length === 0) {
     return (
-      <div className="text-sm text-gray-500 italic">
-        No hay etiquetas disponibles
+      <div className="text-sm text-rss-text-secondary italic">
+        {t('No hay etiquetas disponibles')}
       </div>
     )
   }
 
   // Calculate font sizes based on count
-  const maxCount = Math.max(...tags.map(t => t.count))
-  const minCount = Math.min(...tags.map(t => t.count))
+  const maxCount = Math.max(...tags.map(tag => tag.count))
+  const minCount = Math.min(...tags.map(tag => tag.count))
   const range = maxCount - minCount || 1
 
   const getFontSize = (count: number): string => {
@@ -72,7 +74,7 @@ export function TagCloud({ tags, onTagClick }: TagCloudProps) {
             ${TIPO_COLORS[tag.tipo] || 'bg-gray-100 text-gray-700 hover:bg-gray-200'}
             ${getFontSize(tag.count)}
           `}
-          title={`${tag.count} menciones`}
+          title={t('{{count}} menciones', { count: formatNumber(tag.count) })}
         >
           {tag.valor}
         </button>

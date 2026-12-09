@@ -15,7 +15,7 @@ Crear una app Android que monetice RSS2 ofreciendo dos modalidades de uso:
 │                         MODO CLOUD                               │
 │  ┌─────────────┐     ┌─────────────┐     ┌──────────────────┐  │
 │  │  Android    │────▶│  Tu Servidor│────▶│  PostgreSQL      │  │
-│  │  App         │     │  (Docker)    │     │  + pgvector      │  │
+│  │  App         │     │  (servidor)    │     │  + pgvector      │  │
 │  │  (Kotlin)   │     │  :8080       │     │                  │  │
 │  └─────────────┘     └─────────────┘     └──────────────────┘  │
 │                            │                                        │

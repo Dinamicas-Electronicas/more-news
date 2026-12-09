@@ -1,115 +1,352 @@
 //go:build !windows
 
-// Stubs para que el backend siga compilando en Linux (Docker).
-// La edición nativa (.deb) sustituye este fichero desde rss/overlay/.
+// Control de los servicios de RSS2 en la edición Linux.
+//
+// La edición nativa registra unidades systemd rss2-* y el panel System debe
+// poder consultarlas, arrancarlas, pararlas y reiniciarlas, igual que en
+// Windows con el SCM.
+//
+// El API corre como el usuario rss2; /etc/polkit-1/rules.d/49-rss2.rules le
+// permite gestionar solo sus propias unidades sin pedir contraseña.
+//
 // SPDX-License-Identifier: MIT
-
 package handlers
 
 import (
-	"context"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
-
-	"github.com/rss2/backend/internal/config"
-	"github.com/rss2/backend/internal/db"
 )
 
-func queryServiceState(name string) string { return "not_installed" }
-
-func controlService(name, action string) (string, error) {
-	return "", fmt.Errorf("el control de servicios solo está disponible en Windows")
+// linuxUnits traduce los nombres internos (los mismos que usa Windows) a las
+// unidades systemd del paquete.
+var linuxUnits = map[string]string{
+	"RSS2Postgres":        "rss2-postgres",
+	"RSS2Server":          "rss2-server",
+	"RSS2Ingestor":        "rss2-ingestor",
+	"RSS2Scraper":         "rss2-scraper",
+	"RSS2Discovery":       "rss2-discovery",
+	"RSS2Topics":          "rss2-topics",
+	"RSS2Wiki":            "rss2-wiki",
+	"RSS2EventClustering": "rss2-event-clustering",
+	"RSS2Langdetect":      "rss2-langdetect",
+	"RSS2NER":             "rss2-ner",
+	"RSS2Embeddings":      "rss2-embeddings",
+	"RSS2Translator":      "rss2-translator",
+	"RSS2TTS":             "rss2-tts",
 }
 
-// translatorInstances cuenta los contenedores del traductor en marcha.
+func linuxUnit(name string) string {
+	if unit, ok := linuxUnits[name]; ok {
+		return unit
+	}
+	return strings.ToLower(name)
+}
+
+func systemdAvailable() bool {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		return false
+	}
+	// /run/systemd/system solo existe cuando systemd es el init real.
+	ok, _ := filepath.Glob("/run/systemd/system")
+	return len(ok) > 0
+}
+
+func queryServiceState(name string) string {
+	if !systemdAvailable() {
+		return "unknown"
+	}
+	unit := linuxUnit(name)
+	load, err := exec.Command("systemctl", "show", "-p", "LoadState", "--value", unit).Output()
+	if err != nil {
+		return "not_installed"
+	}
+	switch strings.TrimSpace(string(load)) {
+	case "not-found", "masked":
+		return "not_installed"
+	}
+	out, err := exec.Command("systemctl", "show", "-p", "ActiveState", "--value", unit).Output()
+	if err != nil {
+		return "unknown"
+	}
+	switch strings.TrimSpace(string(out)) {
+	case "active":
+		return "running"
+	case "activating":
+		return "starting"
+	case "deactivating":
+		return "stopping"
+	case "inactive", "failed":
+		return "stopped"
+	}
+	return "unknown"
+}
+
+func controlService(name, action string) (string, error) {
+	if !systemdAvailable() {
+		return "", fmt.Errorf("systemd no está disponible en este entorno")
+	}
+	switch action {
+	case "start", "stop", "restart":
+	default:
+		return queryServiceState(name), fmt.Errorf("acción no válida: %s", action)
+	}
+	unit := linuxUnit(name)
+	out, err := exec.Command("systemctl", action, unit).CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg == "" {
+			msg = err.Error()
+		}
+		return queryServiceState(name), fmt.Errorf("systemctl %s %s: %s", action, unit, msg)
+	}
+	want := "running"
+	if action == "stop" {
+		want = "stopped"
+	}
+	deadline := time.Now().Add(45 * time.Second)
+	for time.Now().Before(deadline) {
+		if queryServiceState(name) == want {
+			return want, nil
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return queryServiceState(name), fmt.Errorf("tiempo agotado esperando %s (estado %s)", want, queryServiceState(name))
+}
+
+// ---------------------------------------------------------------------------
+// Escalado del traductor
+// ---------------------------------------------------------------------------
+//
+// La edición Linux trae una unidad por worker:
+//
+//	rss2-translator.service     → worker 1 (TRANSLATOR_ID=1)
+//	rss2-translator@N.service   → workers 2..N (TRANSLATOR_ID=N)
+//
+// El número deseado vive en config.translator_workers y el servidor lo
+// reconcilia cada 30 s (StartTranslatorReconciler): así el ajuste sobrevive a
+// reinicios sin necesidad de `systemctl enable` por instancia (polkit solo
+// autoriza org.freedesktop.systemd1.manage-units, no manage-unit-files).
+
+const translatorBaseUnit = "rss2-translator"
+const translatorTemplateUnit = "rss2-translator@"
+
+func translatorInstanceUnit(i int) string {
+	if i <= 1 {
+		return translatorBaseUnit
+	}
+	return fmt.Sprintf("%s%d", translatorTemplateUnit, i)
+}
+
 func translatorInstances() []translatorInstance {
-	cfg := config.Get()
-	if !cfg.DockerControl {
+	if !systemdAvailable() {
 		return nil
 	}
-	out, err := runCompose(cfg.DockerComposeDir, "ps", "-q", translatorComposeService())
+	out, err := exec.Command("systemctl", "list-units", "--type=service", "--all",
+		"--no-legend", "--plain", translatorBaseUnit+"*").Output()
 	if err != nil {
 		return nil
 	}
-	ids := strings.Fields(strings.TrimSpace(out))
-	instances := make([]translatorInstance, 0, len(ids))
-	for _, id := range ids {
-		if len(id) > 12 {
-			id = id[:12]
+	var instances []translatorInstance
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 3 {
+			continue
 		}
-		instances = append(instances, translatorInstance{ID: id, State: "running"})
+		unit := fields[0]
+		if !strings.HasSuffix(unit, ".service") || unit == translatorTemplateUnit+".service" {
+			continue
+		}
+		if unit != translatorBaseUnit+".service" && !strings.HasPrefix(unit, translatorTemplateUnit) {
+			continue
+		}
+		instances = append(instances, translatorInstance{
+			ID:    strconv.Itoa(instanceNumber(strings.TrimSuffix(strings.TrimPrefix(unit, translatorBaseUnit), ".service"))),
+			State: systemdActiveToState(fields[2]),
+		})
 	}
 	return instances
 }
 
-// ensureTranslatorInstances escala el servicio de compose y devuelve qué se
-// arrancó y qué se paró para poder enseñarlo en el panel.
+func systemdActiveToState(active string) string {
+	switch active {
+	case "active":
+		return "running"
+	case "activating":
+		return "starting"
+	case "deactivating":
+		return "stopping"
+	case "failed":
+		return "failed"
+	}
+	return "stopped"
+}
+
+// ensureTranslatorInstances arranca las instancias que faltan y para las que
+// sobran. Es idempotente y seguro de llamar en bucle.
 func ensureTranslatorInstances(n int) ([]string, []string, error) {
-	cfg := config.Get()
-	if !cfg.DockerControl {
-		return nil, nil, fmt.Errorf("el control de contenedores está desactivado (DOCKER_CONTROL_ENABLED=false)")
+	if !systemdAvailable() {
+		return nil, nil, fmt.Errorf("systemd no está disponible en este entorno")
 	}
-	service := translatorComposeService()
-	other := "translator"
-	if service == "translator" {
-		other = "translator-gpu"
+	if n < 1 {
+		n = 1
 	}
 
-	before := map[string]bool{}
+	running := map[int]bool{}
 	for _, inst := range translatorInstances() {
-		before[inst.ID] = true
+		running[instanceNumber(inst.ID)] = inst.State == "running" || inst.State == "starting"
+	}
+	if !running[1] {
+		running[1] = queryServiceState("RSS2Translator") == "running"
 	}
 
-	// El servicio del otro tipo (CPU/GPU) no puede quedarse ocupando la cola.
-	_, _ = runCompose(cfg.DockerComposeDir, "stop", other)
-	if _, err := runCompose(cfg.DockerComposeDir, "up", "-d",
-		"--scale", fmt.Sprintf("%s=%d", service, n), service); err != nil {
-		return nil, nil, err
-	}
-
-	time.Sleep(1500 * time.Millisecond)
-	after := translatorInstances()
 	var started, stopped []string
-	now := map[string]bool{}
-	for _, inst := range after {
-		now[inst.ID] = true
-		if !before[inst.ID] {
-			started = append(started, inst.ID)
+	for i := 1; i <= n; i++ {
+		if running[i] {
+			continue
 		}
+		unit := translatorInstanceUnit(i)
+		if out, err := exec.Command("systemctl", "start", unit).CombinedOutput(); err != nil {
+			msg := strings.TrimSpace(string(out))
+			if msg == "" {
+				msg = err.Error()
+			}
+			return started, stopped, fmt.Errorf("systemctl start %s: %s", unit, msg)
+		}
+		started = append(started, translatorInstanceUnit(i))
 	}
-	for id := range before {
-		if !now[id] {
-			stopped = append(stopped, id)
+	for i := n + 1; i <= maxTranslatorWorkers; i++ {
+		if !running[i] {
+			continue
 		}
+		unit := translatorInstanceUnit(i)
+		if out, err := exec.Command("systemctl", "stop", unit).CombinedOutput(); err != nil {
+			msg := strings.TrimSpace(string(out))
+			if msg == "" {
+				msg = err.Error()
+			}
+			return started, stopped, fmt.Errorf("systemctl stop %s: %s", unit, msg)
+		}
+		stopped = append(stopped, unit)
+	}
+
+	// systemd da el start por bueno aunque la unidad se salte por
+	// ConditionPathExists: si no hay pack de IA no hay nada que escalar y hay
+	// que decirlo en vez de fingir que hay N workers.
+	if len(started) > 0 && !packReady() {
+		return started, stopped, fmt.Errorf("el pack de IA no está instalado (sudo rss2ctl ai install)")
 	}
 	return started, stopped, nil
 }
 
-func translatorComposeService() string {
-	var kind string
-	_ = db.GetPool().QueryRow(context.Background(),
-		"SELECT value FROM config WHERE key='translator_type'").Scan(&kind)
-	if strings.EqualFold(strings.TrimSpace(kind), "gpu") {
-		return "translator-gpu"
+// stopTranslatorInstances detiene todas las instancias del traductor.
+func stopTranslatorInstances() error {
+	if !systemdAvailable() {
+		return fmt.Errorf("systemd no está disponible en este entorno")
 	}
-	return "translator"
+	instances := translatorInstances()
+	if len(instances) == 0 {
+		// Al menos se intenta parar la unidad base.
+		instances = []translatorInstance{{ID: "1", State: "unknown"}}
+	}
+	for _, inst := range instances {
+		unit := translatorInstanceUnit(instanceNumber(inst.ID))
+		out, err := exec.Command("systemctl", "stop", unit).CombinedOutput()
+		if err != nil {
+			msg := strings.TrimSpace(string(out))
+			if msg == "" {
+				msg = err.Error()
+			}
+			return fmt.Errorf("systemctl stop %s: %s", unit, msg)
+		}
+	}
+	return nil
 }
 
-// packReady indica si el modelo NLLB está disponible. En Docker siempre lo
-// está: el modelo viaja en la imagen del traductor.
-func packReady() bool { return true }
-
-func runCompose(dir string, args ...string) (string, error) {
-	cmd := exec.Command("docker", append([]string{"compose"}, args...)...)
-	if dir != "" {
-		cmd.Dir = dir
+// instanceNumber traduce el ID de una instancia ("", "@3") a su número.
+func instanceNumber(id string) int {
+	id = strings.TrimPrefix(id, "@")
+	if id == "" {
+		return 1
 	}
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	n := 0
+	for _, r := range id {
+		if r < '0' || r > '9' {
+			return 0
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
 }
 
-// translatorCapacity devuelve cuántas instancias caben en la RAM del equipo.
-// En Docker no se limita desde aquí (0 = sin límite conocido).
-func translatorCapacity() int { return 0 }
+// packReady comprueba que el pack de IA con NLLB está instalado: sin él la
+// unidad del traductor se salta por ConditionPathExists.
+func packReady() bool {
+	base := strings.TrimSpace(os.Getenv("RSS2_DATA_DIR"))
+	if base == "" {
+		base = "/var/lib/rss2"
+	}
+	if _, err := os.Stat(filepath.Join(base, "ai", "venv", "bin", "python")); err != nil {
+		return false
+	}
+	_, err := os.Stat(filepath.Join(base, "ai", "models", "nllb-ct2", "model.bin"))
+	return err == nil
+}
+
+// translatorCapacity estima cuántas instancias del traductor caben en la RAM
+// del equipo. Cada una reserva ~1,9 GB de pico (modelo + KV cache con
+// MAX_SEQ_PER_CALL=8); se dejan 2 GB de margen para PostgreSQL, el API y el
+// resto del sistema. MemAvailable ya descuenta lo que ocupan las instancias
+// que están corriendo, por eso se suman.
+func translatorCapacity() int {
+	availKB := memAvailableKB()
+	if availKB <= 0 {
+		return 0
+	}
+	running := 0
+	for _, inst := range translatorInstances() {
+		if inst.State == "running" {
+			running++
+		}
+	}
+	const perWorkerMB = 1900
+	const reserveMB = 2048
+	headroomMB := availKB/1024 - reserveMB
+	if headroomMB < 0 {
+		headroomMB = 0
+	}
+	n := running + headroomMB/perWorkerMB
+	if n < 1 {
+		n = 1
+	}
+	if n > maxTranslatorWorkers {
+		n = maxTranslatorWorkers
+	}
+	return n
+}
+
+func memAvailableKB() int {
+	data, err := os.ReadFile("/proc/meminfo")
+	if err != nil {
+		return 0
+	}
+	for _, line := range strings.Split(string(data), "\n") {
+		if !strings.HasPrefix(line, "MemAvailable:") {
+			continue
+		}
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			return 0
+		}
+		kb, err := strconv.Atoi(fields[1])
+		if err != nil {
+			return 0
+		}
+		return kb
+	}
+	return 0
+}

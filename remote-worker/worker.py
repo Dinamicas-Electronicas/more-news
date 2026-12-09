@@ -41,7 +41,7 @@ WORKER_API_KEY = os.environ.get("WORKER_API_KEY", "")
 WORKER_SERVER = os.environ.get("WORKER_SERVER", "ws://localhost:8080/ws/worker")
 
 DEVICE = os.environ.get("CT2_DEVICE", "cpu")
-MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "/app/models/nllb-ct2")
+MODEL_PATH = os.environ.get("CT2_MODEL_PATH", "models/nllb-ct2")
 COMPUTE_TYPE = os.environ.get("CT2_COMPUTE_TYPE", "int8")
 UNIVERSAL_MODEL = os.environ.get("UNIVERSAL_MODEL", "facebook/nllb-200-distilled-600M")
 

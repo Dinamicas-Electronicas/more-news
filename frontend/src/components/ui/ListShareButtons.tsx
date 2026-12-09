@@ -4,6 +4,7 @@
 
 import { Send, Facebook, Linkedin, Twitter, Instagram, Share2 } from 'lucide-react'
 import { News } from '../../services/api'
+import { translate, useI18n } from '../../i18n/I18nContext'
 
 interface ListShareButtonsProps {
   listName: string
@@ -18,7 +19,7 @@ function getApiBase() {
 }
 
 // Compile all news into a single shareable text
-function compileListContent(listName: string, news: News[]): string {
+function compileListContent(listName: string, news: News[], locale: string): string {
   const parts: string[] = []
   
   parts.push(`📋 ${listName}`)
@@ -30,7 +31,7 @@ function compileListContent(listName: string, news: News[]): string {
     const summary = n.summary_translated || n.resumen
     
     parts.push(`📰 ${index + 1}. ${title}`)
-    parts.push(`   ${n.fuente_nombre || 'Unknown'} • ${n.fecha ? new Date(n.fecha).toLocaleDateString('es-ES') : ''}`)
+    parts.push(`   ${n.fuente_nombre || translate('Desconocido')} • ${n.fecha ? new Date(n.fecha).toLocaleDateString(locale) : ''}`)
     parts.push('')
     parts.push(`   ${summary}`)
     parts.push('')
@@ -40,15 +41,15 @@ function compileListContent(listName: string, news: News[]): string {
     parts.push('')
   })
   
-  parts.push(`📊 Total: ${news.length} noticias`)
-  parts.push('Generado por RSS2 News')
+  parts.push(`📊 ${translate('Total: {{count}} noticias', { count: news.length })}`)
+  parts.push(translate('Generado por RSS2 News'))
   
   return parts.join('\n')
 }
 
 // Share to Telegram - copies full content to clipboard then opens
-async function shareListToTelegram(listName: string, news: News[]) {
-  const content = compileListContent(listName, news)
+async function shareListToTelegram(listName: string, news: News[], locale: string) {
+  const content = compileListContent(listName, news, locale)
   
   try {
     await navigator.clipboard.writeText(content)
@@ -57,11 +58,11 @@ async function shareListToTelegram(listName: string, news: News[]) {
     
     // Show feedback
     setTimeout(() => {
-      alert('Contenido completo copiado al portapapeles.\n\nAbre Telegram y pega el contenido.')
+      alert(translate('Contenido completo copiado al portapapeles.\n\nAbre Telegram y pega el contenido.'))
     }, 500)
   } catch (err) {
     console.error('Failed to copy:', err)
-    alert('No se pudo copiar al portapapeles')
+    alert(translate('No se pudo copiar al portapapeles'))
   }
 }
 
@@ -72,7 +73,8 @@ function shareListToFacebook(listName: string, news: News[]) {
     const firstNews = news[0]
     const base = getApiBase()
     const shareUrl = `${base}/share/${firstNews.id}`
-    const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(`📋 ${listName} (${news.length} noticias)`)}`
+    const quote = `📋 ${listName} (${translate('{{count}} noticias', { count: news.length })})`
+    const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}&quote=${encodeURIComponent(quote)}`
     window.open(facebookUrl, '_blank', 'width=600,height=400,noopener,noreferrer')
   }
 }
@@ -94,22 +96,22 @@ function shareListToX(listName: string, news: News[]) {
     const firstNews = news[0]
     const base = getApiBase()
     const shareUrl = `${base}/share/${firstNews.id}`
-    const text = `📋 ${listName} (${news.length} noticias)`
+    const text = `📋 ${listName} (${translate('{{count}} noticias', { count: news.length })})`
     const xUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(shareUrl)}`
     window.open(xUrl, '_blank', 'width=600,height=400,noopener,noreferrer')
   }
 }
 
 // Share to Instagram - copies full content to clipboard
-async function shareListToInstagram(listName: string, news: News[]) {
-  const content = compileListContent(listName, news)
+async function shareListToInstagram(listName: string, news: News[], locale: string) {
+  const content = compileListContent(listName, news, locale)
   
   try {
     await navigator.clipboard.writeText(content)
-    alert('Contenido copiado al portapapeles. Abre Instagram y pégalo.')
+    alert(translate('Contenido copiado al portapapeles. Abre Instagram y pégalo.'))
   } catch (err) {
     console.error('Failed to copy:', err)
-    alert('No se pudo copiar al portapapeles')
+    alert(translate('No se pudo copiar al portapapeles'))
   }
 }
 
@@ -126,52 +128,54 @@ const iconSizes = {
 }
 
 export function ListShareButtons({ listName, news, size = 'md', className = '' }: ListShareButtonsProps) {
+  const { t, locale } = useI18n()
+
   if (news.length === 0) {
     return null
   }
 
   return (
     <div className={`flex items-center gap-1 ${className}`}>
-      <span className="text-xs text-gray-400 mr-1">
+      <span className="text-xs text-rss-text-secondary mr-1">
         <Share2 className={iconSizes[size]} />
       </span>
       
       <button
         onClick={() => shareListToFacebook(listName, news)}
-        className={`rounded-full text-gray-400 hover:text-[#1877f2] hover:bg-[#1877f2]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Facebook"
+        className={`rounded-full text-rss-text-secondary hover:text-[#1877f2] hover:bg-[#1877f2]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Facebook')}
       >
         <Facebook className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareListToLinkedIn(listName, news)}
-        className={`rounded-full text-gray-400 hover:text-[#0a66c2] hover:bg-[#0a66c2]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en LinkedIn"
+        className={`rounded-full text-rss-text-secondary hover:text-[#0a66c2] hover:bg-[#0a66c2]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en LinkedIn')}
       >
         <Linkedin className={iconSizes[size]} />
       </button>
       
       <button
         onClick={() => shareListToX(listName, news)}
-        className={`rounded-full text-gray-400 hover:text-black hover:bg-black/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en X (Twitter)"
+        className={`rounded-full text-rss-text-secondary hover:text-black hover:bg-black/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en X (Twitter)')}
       >
         <Twitter className={iconSizes[size]} />
       </button>
       
       <button
-        onClick={() => shareListToInstagram(listName, news)}
-        className={`rounded-full text-gray-400 hover:text-[#e4405f] hover:bg-[#e4405f]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Instagram"
+        onClick={() => shareListToInstagram(listName, news, locale)}
+        className={`rounded-full text-rss-text-secondary hover:text-[#e4405f] hover:bg-[#e4405f]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Instagram')}
       >
         <Instagram className={iconSizes[size]} />
       </button>
       
       <button
-        onClick={() => shareListToTelegram(listName, news)}
-        className={`rounded-full text-gray-400 hover:text-[#0088cc] hover:bg-[#0088cc]/10 transition-colors ${sizeClasses[size]}`}
-        title="Compartir en Telegram (con contenido completo)"
+        onClick={() => shareListToTelegram(listName, news, locale)}
+        className={`rounded-full text-rss-text-secondary hover:text-[#0088cc] hover:bg-[#0088cc]/10 transition-colors ${sizeClasses[size]}`}
+        title={t('Compartir en Telegram (con contenido completo)')}
       >
         <Send className={iconSizes[size]} />
       </button>

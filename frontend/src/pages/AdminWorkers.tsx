@@ -4,6 +4,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../services/api'
+import { useI18n } from '../i18n/I18nContext'
 import {
   Cpu, Play, Square, Settings, RefreshCw, Loader2, Server, Wifi, Plus, Trash2, Key,
   TrendingUp, Activity, HardDrive, Power, RotateCw, Download, Gauge, AlertTriangle,
@@ -15,7 +16,7 @@ interface WorkerStatus {
   workers: number
   status: string
   running: number
-  mode?: 'docker' | 'native'
+  mode?: 'native'
 }
 
 interface TranslationStats {
@@ -87,7 +88,7 @@ interface TranslatorWorkerStat {
 }
 
 interface TranslatorLive {
-  mode: 'native' | 'docker'
+  mode: 'native'
   pack_ready: boolean
   configured: number
   /** Máximo de instancias que caben en la RAM (0 = sin límite conocido). */
@@ -111,42 +112,31 @@ interface RemoteWorker {
   created_at: string
 }
 
-const nf = new Intl.NumberFormat('es-ES')
-
-function fmt(n: number | null | undefined): string {
-  if (n === null || n === undefined || Number.isNaN(n)) return '—'
-  return nf.format(n)
-}
-
-function gb(mb: number | undefined): string {
-  if (!mb) return '—'
-  return (mb / 1024).toFixed(1)
-}
-
 /** Etiqueta legible (y color) de un estado de servicio/instancia. */
-function estadoInfo(state: string): { label: string; dot: string; text: string; border: string; bg: string } {
+function estadoInfo(state: string, t: (text: string) => string): { label: string; dot: string; text: string; border: string; bg: string } {
   switch (state) {
     case 'running':
-      return { label: 'En ejecución', dot: 'bg-emerald-500', text: 'text-emerald-700', border: 'border-emerald-200', bg: 'bg-emerald-50' }
+      return { label: t('En ejecución'), dot: 'bg-emerald-500', text: 'text-emerald-700', border: 'border-emerald-200', bg: 'bg-emerald-50' }
     case 'starting':
-      return { label: 'Arrancando', dot: 'bg-amber-500 animate-pulse', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
+      return { label: t('Arrancando'), dot: 'bg-amber-500 animate-pulse', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
     case 'stopping':
-      return { label: 'Parando', dot: 'bg-amber-500 animate-pulse', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
+      return { label: t('Parando'), dot: 'bg-amber-500 animate-pulse', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
     case 'failed':
-      return { label: 'Con error', dot: 'bg-red-500', text: 'text-red-700', border: 'border-red-200', bg: 'bg-red-50' }
+      return { label: t('Con error'), dot: 'bg-red-500', text: 'text-red-700', border: 'border-red-200', bg: 'bg-red-50' }
     case 'idle':
-      return { label: 'Sin trabajo', dot: 'bg-sky-500', text: 'text-sky-700', border: 'border-sky-200', bg: 'bg-sky-50' }
+      return { label: t('Sin trabajo'), dot: 'bg-sky-500', text: 'text-sky-700', border: 'border-sky-200', bg: 'bg-sky-50' }
     case 'stalled':
-      return { label: 'Sin reportar', dot: 'bg-amber-500', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
+      return { label: t('Sin reportar'), dot: 'bg-amber-500', text: 'text-amber-700', border: 'border-amber-200', bg: 'bg-amber-50' }
     case 'not_installed':
-      return { label: 'Sin instalar', dot: 'bg-slate-400', text: 'text-slate-600', border: 'border-slate-200', bg: 'bg-slate-100' }
+      return { label: t('Sin instalar'), dot: 'bg-slate-400', text: 'text-slate-600', border: 'border-slate-200', bg: 'bg-slate-100' }
     default:
-      return { label: 'Parado', dot: 'bg-slate-400', text: 'text-slate-600', border: 'border-slate-200', bg: 'bg-slate-100' }
+      return { label: t('Parado'), dot: 'bg-slate-400', text: 'text-slate-600', border: 'border-slate-200', bg: 'bg-slate-100' }
   }
 }
 
 function EstadoBadge({ state, size = 'md' }: { state: string; size?: 'md' | 'lg' }) {
-  const info = estadoInfo(state)
+  const { t } = useI18n()
+  const info = estadoInfo(state, t)
   const base = size === 'lg'
     ? 'gap-2 px-3 py-1.5 text-sm'
     : 'gap-1.5 px-2.5 py-1 text-xs'
@@ -160,10 +150,11 @@ function EstadoBadge({ state, size = 'md' }: { state: string; size?: 'md' | 'lg'
 
 /** Chispa (sparkline) del ritmo de los últimos muestreos. */
 function Sparkline({ points, color = '#72FF8A' }: { points: number[]; color?: string }) {
+  const { t } = useI18n()
   if (points.length < 2) {
     return (
       <div className="h-16 flex items-center justify-center text-xs text-rss-text-secondary">
-        recopilando…
+        {t('recopilando…')}
       </div>
     )
   }
@@ -182,6 +173,7 @@ function Sparkline({ points, color = '#72FF8A' }: { points: number[]; color?: st
 }
 
 export function AdminWorkers() {
+  const { t, locale, formatNumber } = useI18n()
   const [status, setStatus] = useState<WorkerStatus | null>(null)
   const [tStats, setTStats] = useState<TranslationStats | null>(null)
   const [sys, setSys] = useState<SystemInfo | null>(null)
@@ -202,6 +194,16 @@ export function AdminWorkers() {
 
   const configInit = useRef(false)
 
+  const fmt = (n: number | null | undefined): string => {
+    if (n === null || n === undefined || Number.isNaN(n)) return '—'
+    return formatNumber(n)
+  }
+
+  const gb = (mb: number | undefined): string => {
+    if (!mb) return '—'
+    return (mb / 1024).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  }
+
   const fetchSystem = useCallback(async () => {
     try {
       const res = await api.get('/admin/system')
@@ -218,7 +220,7 @@ export function AdminWorkers() {
       setLive(data)
       setRateHistory((prev) => [...prev.slice(-39), data.rate_per_min || 0])
     } catch (err) {
-      console.error('Error al pedir el estado de los workers:', err)
+      console.error('Error al pedir el estado de los traductores:', err)
     }
   }, [])
 
@@ -243,7 +245,7 @@ export function AdminWorkers() {
       const res = await api.get('/admin/workers/remote')
       setRemoteWorkers(res.data)
     } catch (err) {
-      console.error('Error al pedir los workers remotos:', err)
+      console.error('Error al pedir los traductores remotos:', err)
     }
   }, [])
 
@@ -279,18 +281,21 @@ export function AdminWorkers() {
       configInit.current = true
       if (res.data?.live) setLive(res.data.live)
       const detalle = [
-        started.length ? `arrancados ${started.join(', ')}` : '',
-        stopped.length ? `parados ${stopped.join(', ')}` : '',
+        started.length ? t('arrancados {{list}}', { list: started.join(', ') }) : '',
+        stopped.length ? t('parados {{list}}', { list: stopped.join(', ') }) : '',
       ].filter(Boolean).join(' · ')
       setMensaje({
         tipo: res.data?.warning ? 'error' : 'ok',
-        texto: res.data?.warning || `Traductor con ${res.data?.configured ?? n} worker(s)${detalle ? ` (${detalle})` : ''}.`,
+        texto: res.data?.warning || t('Traductores: {{count}} activos{{detalle}}.', {
+          count: res.data?.configured ?? n,
+          detalle: detalle ? ` (${detalle})` : '',
+        }),
       })
       await Promise.all([fetchStatus(), fetchLive()])
     } catch (err: any) {
       setMensaje({
         tipo: 'error',
-        texto: err.response?.data?.message || err.response?.data?.error || 'No se pudieron ajustar los workers',
+        texto: err.response?.data?.message || err.response?.data?.error || t('No se pudieron ajustar los traductores'),
       })
       await fetchLive()
     } finally {
@@ -309,13 +314,13 @@ export function AdminWorkers() {
       if (res.data?.warning) {
         setMensaje({ tipo: 'error', texto: res.data.warning })
       } else {
-        setMensaje({ tipo: 'ok', texto: 'Configuración guardada.' })
+        setMensaje({ tipo: 'ok', texto: t('Configuración guardada') })
       }
       await Promise.all([fetchStatus(), fetchLive()])
     } catch (err: any) {
       setMensaje({
         tipo: 'error',
-        texto: err.response?.data?.message || err.response?.data?.error || 'Error al guardar la configuración',
+        texto: err.response?.data?.message || err.response?.data?.error || t('Error al guardar la configuración'),
       })
     } finally {
       setActionLoading(null)
@@ -328,7 +333,7 @@ export function AdminWorkers() {
       await api.post('/admin/workers/start', { type: configType, workers: configWorkers })
       await fetchStatus()
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al arrancar los workers' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al arrancar los traductores') })
     } finally {
       setActionLoading(null)
     }
@@ -340,7 +345,7 @@ export function AdminWorkers() {
       await api.post('/admin/workers/stop')
       await fetchStatus()
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al parar los workers' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al parar los traductores') })
     } finally {
       setActionLoading(null)
     }
@@ -352,9 +357,10 @@ export function AdminWorkers() {
       await api.post('/admin/system/service', { name, action })
       await Promise.all([fetchSystem(), fetchLive()])
     } catch (err: any) {
+      const accion = action === 'start' ? t('arrancar') : action === 'stop' ? t('parar') : t('reiniciar')
       setMensaje({
         tipo: 'error',
-        texto: err.response?.data?.message || err.response?.data?.error || `No se pudo ${action} ${name}`,
+        texto: err.response?.data?.message || err.response?.data?.error || t('No se pudo {{action}} {{name}}', { action: accion, name }),
       })
     } finally {
       setActionLoading(null)
@@ -369,7 +375,7 @@ export function AdminWorkers() {
     } catch (err: any) {
       setMensaje({
         tipo: 'error',
-        texto: err.response?.data?.message || err.response?.data?.error || 'No se pudo preparar la GPU',
+        texto: err.response?.data?.message || err.response?.data?.error || t('No se pudo preparar la GPU'),
       })
     } finally {
       setActionLoading(null)
@@ -388,19 +394,19 @@ export function AdminWorkers() {
       setNewWorkerName('')
       fetchRemoteWorkers()
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al crear el worker' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al crear el worker') })
     } finally {
       setActionLoading(null)
     }
   }
 
   const handleDeleteRemoteWorker = async (id: number) => {
-    if (!confirm('¿Eliminar este worker remoto?')) return
+    if (!confirm(t('¿Eliminar este worker remoto?'))) return
     try {
       await api.delete(`/admin/workers/remote/${id}`)
       fetchRemoteWorkers()
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al eliminar el worker' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al eliminar el worker') })
     }
   }
 
@@ -409,17 +415,17 @@ export function AdminWorkers() {
       await api.post(`/admin/workers/remote/${id}/toggle`)
       fetchRemoteWorkers()
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al cambiar el estado' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al cambiar el estado') })
     }
   }
 
   const handleRegenerateKey = async (id: number) => {
-    if (!confirm('¿Regenerar la clave? La anterior dejará de funcionar.')) return
+    if (!confirm(t('¿Regenerar la clave? La anterior dejará de funcionar.'))) return
     try {
       const res = await api.post(`/admin/workers/remote/${id}/regenerate-key`)
       setNewWorkerKey(res.data.api_key)
     } catch (err: any) {
-      setMensaje({ tipo: 'error', texto: err.response?.data?.error || 'Error al regenerar la clave' })
+      setMensaje({ tipo: 'error', texto: err.response?.data?.error || t('Error al regenerar la clave') })
     }
   }
 
@@ -443,10 +449,10 @@ export function AdminWorkers() {
         <div>
           <h1 className="text-2xl font-bold text-rss-text-primary flex items-center gap-3">
             <Server className="h-6 w-6 text-rss-green-phosphor" />
-            Estado del sistema
+            {t('Estado del sistema')}
           </h1>
           <p className="text-sm text-rss-text-secondary mt-1">
-            Traducción, workers en tiempo real, servicios y GPU.
+            {t('Traducción, traductores, servicios y GPU.')}
           </p>
         </div>
         <button
@@ -454,7 +460,7 @@ export function AdminWorkers() {
           className="btn-secondary flex items-center gap-2"
         >
           <RefreshCw className="h-4 w-4" />
-          Actualizar
+          {t('Actualizar')}
         </button>
       </div>
 
@@ -470,8 +476,8 @@ export function AdminWorkers() {
 
       {!packListo && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-900/15 px-4 py-3 text-sm text-amber-200">
-          El pack de IA no está instalado: la detección de idioma, el NER, los embeddings y el
-          traductor están parados. Instálalo con <span className="font-mono">sudo rss2ctl ai install</span>.
+          {t('El pack de IA no está instalado: la detección de idioma, el NER, los embeddings y el traductor están parados. Instálalo con')}{' '}
+          <span className="font-mono">sudo rss2ctl ai install</span>.
         </div>
       )}
 
@@ -479,55 +485,55 @@ export function AdminWorkers() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="panel">
           <div className="flex items-center gap-2 text-xs uppercase font-mono text-rss-text-secondary">
-            <TrendingUp className="h-4 w-4" /> Traducciones
+            <TrendingUp className="h-4 w-4" /> {t('Traducciones')}
           </div>
           <div className="mt-3 text-3xl font-bold text-rss-text-primary">{fmt(sys?.translations.pending)}</div>
-          <div className="text-sm text-rss-text-secondary">pendientes</div>
+          <div className="text-sm text-rss-text-secondary">{t('pendientes')}</div>
           <div className="mt-3 flex gap-4 text-sm">
             <span className="text-rss-text-secondary">
-              <span className="text-rss-green-phosphor font-semibold">{fmt(sys?.translations.done)}</span> hechas
+              <span className="text-rss-green-phosphor font-semibold">{fmt(sys?.translations.done)}</span> {t('hechas')}
             </span>
             <span className="text-rss-text-secondary">
-              <span className="text-rss-red font-semibold">{fmt(sys?.translations.error)}</span> con error
+              <span className="text-rss-red font-semibold">{fmt(sys?.translations.error)}</span> {t('con error')}
             </span>
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 text-xs uppercase font-mono text-rss-text-secondary">
-            <Activity className="h-4 w-4" /> Ritmo
+            <Activity className="h-4 w-4" /> {t('Ritmo')}
           </div>
           <div className="mt-3 text-3xl font-bold text-rss-text-primary">{fmt(live?.rate_per_min ?? sys?.translations.rate_per_min)}</div>
-          <div className="text-sm text-rss-text-secondary">noticias por minuto</div>
+          <div className="text-sm text-rss-text-secondary">{t('noticias por minuto')}</div>
           <div className="mt-3 text-sm text-rss-text-secondary">
-            {fmt(live?.last_5min ?? sys?.translations.last_5min)} en los últimos 5 min
+            {t('{{count}} en los últimos 5 min', { count: fmt(live?.last_5min ?? sys?.translations.last_5min) })}
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 text-xs uppercase font-mono text-rss-text-secondary">
-            <Cpu className="h-4 w-4" /> Equipo
+            <Cpu className="h-4 w-4" /> {t('Equipo')}
           </div>
           <div className="mt-3 text-3xl font-bold text-rss-text-primary">{fmt(sys?.system.cpu_cores)}</div>
-          <div className="text-sm text-rss-text-secondary">núcleos de CPU</div>
+          <div className="text-sm text-rss-text-secondary">{t('núcleos de CPU')}</div>
           <div className="mt-3 text-sm text-rss-text-secondary">
-            RAM libre {gb(sys?.system.ram_free_mb)} / {gb(sys?.system.ram_total_mb)} GB
+            {t('RAM libre {{free}} / {{total}} GB', { free: gb(sys?.system.ram_free_mb), total: gb(sys?.system.ram_total_mb) })}
           </div>
         </div>
 
         <div className="panel">
           <div className="flex items-center gap-2 text-xs uppercase font-mono text-rss-text-secondary">
-            <HardDrive className="h-4 w-4" /> Disco
+            <HardDrive className="h-4 w-4" /> {t('Disco')}
           </div>
           <div className="mt-3 text-3xl font-bold text-rss-text-primary">
-            {gb(sys?.system.disk_free_mb)} <span className="text-base font-normal text-rss-text-secondary">GB libres</span>
+            {gb(sys?.system.disk_free_mb)} <span className="text-base font-normal text-rss-text-secondary">{t('GB libres')}</span>
           </div>
           <div className="mt-3 text-sm text-rss-text-secondary">
-            de {gb(sys?.system.disk_total_mb)} GB
+            {t('de {{total}} GB', { total: gb(sys?.system.disk_total_mb) })}
           </div>
           <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-rss-text-secondary">
-            <span><span className="text-rss-text-primary font-medium">{fmt(sys?.news.total)}</span> noticias</span>
-            <span><span className="text-rss-text-primary font-medium">{fmt(sys?.news.feeds)}</span> fuentes</span>
+            <span><span className="text-rss-text-primary font-medium">{fmt(sys?.news.total)}</span> {t('noticias')}</span>
+            <span><span className="text-rss-text-primary font-medium">{fmt(sys?.news.feeds)}</span> {t('fuentes')}</span>
           </div>
         </div>
       </div>
@@ -537,12 +543,12 @@ export function AdminWorkers() {
         <div className="panel">
           <h2 className="text-lg font-semibold text-rss-text-primary mb-4 flex items-center gap-2">
             <Settings className="h-5 w-5" />
-            Configuración
+            {t('Configuración')}
           </h2>
 
           <div className="space-y-5">
             <div>
-              <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">Tipo de procesado</label>
+              <label className="block text-xs font-mono uppercase text-rss-text-secondary mb-2">{t('Tipo de procesado')}</label>
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
@@ -560,7 +566,7 @@ export function AdminWorkers() {
                   type="button"
                   onClick={() => setConfigType('gpu')}
                   disabled={!sys?.gpu.detected || !sys.gpu.compatible}
-                  title={sys?.gpu.detected ? sys.gpu.reason || 'GPU NVIDIA' : 'Sin GPU NVIDIA detectada'}
+                  title={sys?.gpu.detected ? sys.gpu.reason || 'GPU NVIDIA' : t('Sin GPU NVIDIA detectada')}
                   className={`p-3 rounded-lg border-2 transition-all flex flex-col items-center disabled:opacity-40 ${
                     configType === 'gpu'
                       ? 'border-blue-400 bg-blue-900/30'
@@ -575,10 +581,12 @@ export function AdminWorkers() {
 
             <div>
               <div className="flex items-baseline justify-between mb-2">
-                <label className="block text-xs font-mono uppercase text-rss-text-secondary">Número de workers</label>
+                <label className="block text-xs font-mono uppercase text-rss-text-secondary">{t('Número de traductores')}</label>
                 <span className="text-xs text-rss-text-secondary">
-                  {activos} activo(s) de {workersAplicados}
-                  {(live?.configured ?? 0) > capacidad ? ` (la configuración pedía ${live?.configured})` : ''}
+                  {t('{{activos}} activos de {{total}}', { activos, total: workersAplicados })}
+                  {(live?.configured ?? 0) > capacidad
+                    ? ` ${t('(la configuración pedía {{count}})', { count: live?.configured ?? 0 })}`
+                    : ''}
                 </span>
               </div>
               <div className="flex items-center gap-3">
@@ -587,7 +595,7 @@ export function AdminWorkers() {
                   onClick={() => aplicarWorkers(Math.max(1, workersAplicados - 1))}
                   disabled={actionLoading === 'scale' || workersAplicados <= 1 || !packListo}
                   className="w-10 h-10 rounded-lg bg-rss-bg-secondary text-rss-text-primary hover:bg-rss-green-dim disabled:opacity-40 flex items-center justify-center"
-                  title="Quitar un worker"
+                  title={t('Quitar un worker')}
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -601,7 +609,7 @@ export function AdminWorkers() {
                   onClick={() => aplicarWorkers(Math.min(capacidad, workersAplicados + 1))}
                   disabled={actionLoading === 'scale' || workersAplicados >= capacidad || !packListo}
                   className="w-10 h-10 rounded-lg bg-rss-bg-secondary text-rss-text-primary hover:bg-rss-green-dim disabled:opacity-40 flex items-center justify-center"
-                  title={configWorkers >= capacidad ? 'No cabe otro worker en RAM' : 'Añadir un worker'}
+                  title={configWorkers >= capacidad ? t('No cabe otro traductor en RAM') : t('Añadir un traductor')}
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -625,8 +633,8 @@ export function AdminWorkers() {
                 </div>
               </div>
               <p className="mt-2 text-xs text-rss-text-secondary">
-                Cada worker es un proceso independiente con su propia copia de NLLB: ~1,9 GB de
-                memoria de pico. Con la RAM libre caben <span className="text-rss-text-secondary font-medium">{capacidad}</span>.
+                {t('Cada worker es un proceso independiente con su propia copia de NLLB: ~1,9 GB de memoria de pico. Con la RAM libre caben')}{' '}
+                <span className="text-rss-text-secondary font-medium">{capacidad}</span>.
               </p>
             </div>
 
@@ -638,7 +646,7 @@ export function AdminWorkers() {
               {actionLoading === 'config'
                 ? <Loader2 className="h-4 w-4 animate-spin" />
                 : <Settings className="h-4 w-4" />}
-              Guardar configuración
+              {t('Guardar configuración')}
             </button>
           </div>
         </div>
@@ -646,17 +654,17 @@ export function AdminWorkers() {
         <div className="panel">
           <h2 className="text-lg font-semibold text-rss-text-primary mb-4 flex items-center gap-2">
             <Server className="h-5 w-5" />
-            Estado actual
+            {t('Estado actual')}
           </h2>
 
           <div className="space-y-3">
             <div className="flex items-center justify-between p-4 bg-rss-bg-secondary border border-rss-border rounded-lg">
-              <span className="font-medium text-rss-text-secondary">Estado</span>
+              <span className="font-medium text-rss-text-secondary">{t('Estado')}</span>
               <EstadoBadge state={status?.status ?? 'stopped'} size="lg" />
             </div>
 
             <div className="flex items-center justify-between p-4 bg-rss-bg-secondary border border-rss-border rounded-lg">
-              <span className="font-medium text-rss-text-secondary">Tipo</span>
+              <span className="font-medium text-rss-text-secondary">{t('Tipo')}</span>
               <span className="text-base font-semibold text-rss-text-primary">
                 {status?.type === 'gpu' ? 'GPU' : 'CPU'}
               </span>
@@ -664,18 +672,18 @@ export function AdminWorkers() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="p-4 bg-rss-bg-secondary border border-rss-border rounded-lg">
-                <div className="text-xs font-mono uppercase text-rss-text-secondary">Configurados</div>
+                <div className="text-xs font-mono uppercase text-rss-text-secondary">{t('Configurados')}</div>
                 <div className="text-2xl font-bold text-rss-text-primary mt-1">
                   {fmt(Math.min(live?.configured ?? status?.workers ?? 1, capacidad))}
                 </div>
                 {(live?.configured ?? 0) > capacidad && (
                   <div className="text-[11px] text-amber-600 mt-1">
-                    pedía {live?.configured} · límite por RAM
+                    {t('pedía {{count}} · límite por RAM', { count: live?.configured ?? 0 })}
                   </div>
                 )}
               </div>
               <div className="p-4 bg-rss-bg-secondary border border-rss-border rounded-lg">
-                <div className="text-xs font-mono uppercase text-rss-text-secondary">Activos</div>
+                <div className="text-xs font-mono uppercase text-rss-text-secondary">{t('Activos')}</div>
                 <div className="text-2xl font-bold text-rss-green-phosphor mt-1">{fmt(activos)}</div>
               </div>
             </div>
@@ -683,32 +691,31 @@ export function AdminWorkers() {
             <div className="rounded-lg border border-primary-200 p-4">
               <h3 className="text-sm font-semibold text-rss-text-primary mb-3 flex items-center gap-2">
                 <TrendingUp className="h-4 w-4 text-rss-green-phosphor" />
-                Rendimiento de la traducción
+                {t('Rendimiento de la traducción')}
               </h3>
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div className="p-3 bg-rss-bg-secondary rounded-lg">
                   <div className="text-xl font-bold text-rss-green-phosphor">{fmt(live?.rate_per_min)}</div>
-                  <div className="text-xs text-rss-text-secondary">noticias/min</div>
+                  <div className="text-xs text-rss-text-secondary">{t('noticias/min')}</div>
                 </div>
                 <div className="p-3 bg-rss-bg-secondary rounded-lg">
                   <div className="text-xl font-bold text-rss-green-phosphor">{fmt(live?.last_5min)}</div>
-                  <div className="text-xs text-rss-text-secondary">últimos 5 min</div>
+                  <div className="text-xs text-rss-text-secondary">{t('últimos 5 min')}</div>
                 </div>
                 <div className="p-3 bg-rss-bg-secondary rounded-lg">
                   <div className="text-xl font-bold text-rss-green-phosphor">{fmt(tStats?.remote_workers_online)}</div>
-                  <div className="text-xs text-rss-text-secondary">remotos en línea</div>
+                  <div className="text-xs text-rss-text-secondary">{t('remotos en línea')}</div>
                 </div>
               </div>
               <div className="text-xs text-rss-text-secondary mt-2">
-                {fmt(live?.queue)} pendientes en cola · {fmt(live?.done)} traducidas
-                {live?.error ? ` · ${fmt(live.error)} con error` : ''}
+                {t('{{queue}} pendientes en cola · {{done}} traducidas', { queue: fmt(live?.queue), done: fmt(live?.done) })}
+                {live?.error ? ` · ${t('{{count}} con error', { count: fmt(live.error) })}` : ''}
               </div>
             </div>
 
             {modoNativo ? (
               <p className="text-xs text-rss-text-secondary">
-                Los servicios se arrancan y paran en la tabla de abajo; el número de workers se
-                ajusta arriba con − / +.
+                {t('Los servicios se arrancan y paran en la tabla de abajo; el número de traductores se ajusta arriba con − / +.')}
               </p>
             ) : (
               <div className="flex gap-3 pt-1">
@@ -719,7 +726,7 @@ export function AdminWorkers() {
                     className="btn-secondary flex-1 flex items-center justify-center gap-2 border-rss-red/50 text-rss-red hover:bg-rss-red/10"
                   >
                     {actionLoading === 'stop' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
-                    Parar
+                    {t('Parar')}
                   </button>
                 ) : (
                   <button
@@ -728,7 +735,7 @@ export function AdminWorkers() {
                     className="btn-primary flex-1 flex items-center justify-center gap-2"
                   >
                     {actionLoading === 'start' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                    Arrancar
+                    {t('Arrancar')}
                   </button>
                 )}
               </div>
@@ -742,10 +749,10 @@ export function AdminWorkers() {
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2">
             <Power className="h-5 w-5" />
-            Servicios del sistema
+            {t('Servicios del sistema')}
           </h2>
           <span className="text-xs text-rss-text-secondary">
-            PostgreSQL y el API no se pueden parar desde aquí
+            {t('PostgreSQL y el API no se pueden parar desde aquí')}
           </span>
         </div>
         <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -769,7 +776,7 @@ export function AdminWorkers() {
                         actionLoading === `service:${svc.name}:start`
                       }
                       className="btn-secondary px-2 py-1.5 text-xs"
-                      title={svc.status === 'running' ? 'Parar' : 'Arrancar'}
+                      title={svc.status === 'running' ? t('Parar') : t('Arrancar')}
                     >
                       {actionLoading === `service:${svc.name}:${svc.status === 'running' ? 'stop' : 'start'}`
                         ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -779,7 +786,7 @@ export function AdminWorkers() {
                       onClick={() => handleService(svc.name, 'restart')}
                       disabled={actionLoading === `service:${svc.name}:restart`}
                       className="btn-secondary px-2 py-1.5 text-xs"
-                      title="Reiniciar"
+                      title={t('Reiniciar')}
                     >
                       {actionLoading === `service:${svc.name}:restart`
                         ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -787,7 +794,7 @@ export function AdminWorkers() {
                     </button>
                   </div>
                 ) : (
-                  <span className="text-[11px] text-rss-text-secondary">protegido</span>
+                  <span className="text-[11px] text-rss-text-secondary">{t('protegido')}</span>
                 )}
               </div>
             </div>
@@ -801,10 +808,10 @@ export function AdminWorkers() {
           <div>
             <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2">
               <Users className="h-5 w-5" />
-              Workers del traductor en tiempo real
+              {t('Traductores')}
             </h2>
             <p className="text-xs text-rss-text-secondary mt-1">
-              Se refresca cada 3 s. Cada fila es un proceso real; la velocidad sale de{' '}
+              {t('Se refresca cada 3 s. Cada fila es un proceso real; la velocidad sale de')}{' '}
               <span className="font-mono">translation_stats</span>.
             </p>
           </div>
@@ -814,14 +821,14 @@ export function AdminWorkers() {
               disabled={actionLoading === 'scale' || (live?.configured ?? 1) <= 1 || !packListo}
               className="btn-secondary flex items-center gap-1 px-3 py-1.5 text-sm disabled:opacity-40"
             >
-              <Minus className="h-3.5 w-3.5" /> Quitar
+              <Minus className="h-3.5 w-3.5" /> {t('Quitar')}
             </button>
             <button
               onClick={() => aplicarWorkers(Math.min(capacidad, (live?.configured ?? 1) + 1))}
               disabled={actionLoading === 'scale' || (live?.configured ?? 1) >= capacidad || !packListo}
               className="btn-primary flex items-center gap-1 px-3 py-1.5 text-sm disabled:opacity-40"
             >
-              <Plus className="h-3.5 w-3.5" /> Añadir
+              <Plus className="h-3.5 w-3.5" /> {t('Añadir')}
             </button>
           </div>
         </div>
@@ -830,44 +837,44 @@ export function AdminWorkers() {
           <div className="lg:col-span-2">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
               <div className="p-3 rounded-lg bg-rss-bg-secondary">
-                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">Instancias</div>
+                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">{t('Instancias')}</div>
                 <div className="text-xl font-bold text-rss-text-primary mt-1">{activos}</div>
               </div>
               <div className="p-3 rounded-lg bg-rss-bg-secondary">
-                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">Ritmo global</div>
+                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">{t('Ritmo global')}</div>
                 <div className="text-xl font-bold text-rss-green-phosphor mt-1">{fmt(live?.rate_per_min)}</div>
-                <div className="text-[11px] text-rss-text-secondary">noticias/min</div>
+                <div className="text-[11px] text-rss-text-secondary">{t('noticias/min')}</div>
               </div>
               <div className="p-3 rounded-lg bg-rss-bg-secondary">
-                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">Cola</div>
+                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">{t('Cola')}</div>
                 <div className="text-xl font-bold text-amber-300 mt-1">{fmt(live?.queue)}</div>
-                <div className="text-[11px] text-rss-text-secondary">pendientes</div>
+                <div className="text-[11px] text-rss-text-secondary">{t('pendientes')}</div>
               </div>
               <div className="p-3 rounded-lg bg-rss-bg-secondary">
-                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">Hechas</div>
+                <div className="text-[11px] font-mono uppercase text-rss-text-secondary">{t('Hechas')}</div>
                 <div className="text-xl font-bold text-rss-text-primary mt-1">{fmt(live?.done)}</div>
-                <div className="text-[11px] text-rss-text-secondary">{fmt(live?.error)} con error</div>
+                <div className="text-[11px] text-rss-text-secondary">{t('{{count}} con error', { count: fmt(live?.error) })}</div>
               </div>
             </div>
 
             {(live?.workers?.length ?? 0) === 0 ? (
               <div className="rounded-lg border border-dashed border-rss-border px-4 py-8 text-center text-sm text-rss-text-secondary">
                 {(live?.instances?.length ?? 0) > 0
-                  ? `Los ${activos} worker(s) están arrancando o cerrando su primer lote; la primera métrica tarda menos de un minuto.`
+                  ? t('Los {{count}} worker(s) están arrancando o cerrando su primer lote; la primera métrica tarda menos de un minuto.', { count: activos })
                   : !packListo
-                    ? 'Instala el pack de IA para activar la traducción.'
-                    : 'Arranca el servicio Traductor NLLB en la tabla de servicios.'}
+                    ? t('Instala el pack de IA para activar la traducción.')
+                    : t('Arranca el servicio Traductor NLLB en la tabla de servicios.')}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-left text-[11px] uppercase font-mono text-rss-text-secondary border-b border-rss-border">
-                      <th className="py-2 pr-3">Worker</th>
-                      <th className="py-2 pr-3">Estado</th>
-                      <th className="py-2 pr-3">Media (10 min)</th>
-                      <th className="py-2 pr-3">Últimos 5 min</th>
-                      <th className="py-2">Última actividad</th>
+                      <th className="py-2 pr-3">{t('Worker')}</th>
+                      <th className="py-2 pr-3">{t('Estado')}</th>
+                      <th className="py-2 pr-3">{t('Media (10 min)')}</th>
+                      <th className="py-2 pr-3">{t('Últimos 5 min')}</th>
+                      <th className="py-2">{t('Última actividad')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -888,14 +895,14 @@ export function AdminWorkers() {
                             <span className="text-sm font-semibold text-rss-text-primary">
                               {fmt(w.rate_per_min)}
                             </span>
-                            <span className="text-[11px] text-rss-text-secondary">/min</span>
+                            <span className="text-[11px] text-rss-text-secondary">{t('/min')}</span>
                           </div>
                         </td>
                         <td className="py-2 pr-3 text-rss-text-secondary">{fmt(w.items_5m)}</td>
                         <td className="py-2 text-rss-text-secondary">
                           {w.last_seen_s < 60
-                            ? `hace ${w.last_seen_s} s`
-                            : `hace ${Math.round(w.last_seen_s / 60)} min`}
+                            ? t('hace {{count}} s', { count: w.last_seen_s })
+                            : t('hace {{count}} min', { count: Math.round(w.last_seen_s / 60) })}
                         </td>
                       </tr>
                     ))}
@@ -907,28 +914,28 @@ export function AdminWorkers() {
 
           <div className="space-y-3">
             <div className="rounded-lg border border-rss-border bg-rss-bg-secondary p-3">
-              <div className="text-[11px] font-mono uppercase text-rss-text-secondary mb-1">Ritmo (últimos 2 min)</div>
+              <div className="text-[11px] font-mono uppercase text-rss-text-secondary mb-1">{t('Ritmo (últimos 2 min)')}</div>
               <Sparkline points={rateHistory} />
               <div className="text-xs text-rss-text-secondary text-right">
-                {fmt(live?.rate_per_min)} noticias/min
+                {t('{{count}} noticias/min', { count: fmt(live?.rate_per_min) })}
               </div>
             </div>
 
             <div className="rounded-lg border border-rss-border bg-rss-bg-secondary p-3">
               <div className="text-[11px] font-mono uppercase text-rss-text-secondary mb-2">
-                Instancias ({live?.mode === 'docker' ? 'contenedores' : 'servicios'})
+                {t('Instancias ({{tipo}})', { tipo: t('servicios') })}
               </div>
               <div className="space-y-1.5">
                 {(live?.instances ?? []).map((inst) => (
                   <div key={inst.id} className="flex items-center justify-between gap-2">
                     <span className="font-mono text-xs text-rss-text-secondary">
-                      {live?.mode === 'docker' ? inst.id : `worker ${inst.id}`}
+                      {t('worker {{id}}', { id: inst.id })}
                     </span>
                     <EstadoBadge state={inst.state} />
                   </div>
                 ))}
                 {(live?.instances?.length ?? 0) === 0 && (
-                  <p className="text-xs text-rss-text-secondary">Ninguna instancia en marcha</p>
+                  <p className="text-xs text-rss-text-secondary">{t('Ninguna instancia en marcha')}</p>
                 )}
               </div>
             </div>
@@ -940,27 +947,27 @@ export function AdminWorkers() {
       <div className="panel">
         <h2 className="text-lg font-semibold text-rss-text-primary mb-4 flex items-center gap-2">
           <Gauge className="h-5 w-5" />
-          GPU y traducción acelerada
+          {t('GPU y traducción acelerada')}
         </h2>
         {!sys?.gpu.detected ? (
           <div className="rounded-lg border border-rss-border bg-rss-bg-secondary p-4">
             <div className="flex items-center gap-2 text-yellow-400 font-medium">
               <AlertTriangle className="h-4 w-4" />
-              Sin GPU NVIDIA detectada
+              {t('Sin GPU NVIDIA detectada')}
             </div>
             <p className="text-sm text-rss-text-secondary mt-2">
-              {sys?.gpu.reason || 'La traducción seguirá funcionando por CPU.'}
+              {sys?.gpu.reason || t('La traducción seguirá funcionando por CPU.')}
             </p>
           </div>
         ) : (
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3 text-sm">
               <div className="p-3 bg-rss-bg-secondary rounded-lg">
-                <div className="text-xs text-rss-text-secondary">Tarjeta</div>
+                <div className="text-xs text-rss-text-secondary">{t('Tarjeta')}</div>
                 <div className="text-rss-text-primary">{sys.gpu.name}</div>
               </div>
               <div className="p-3 bg-rss-bg-secondary rounded-lg">
-                <div className="text-xs text-rss-text-secondary">Controlador</div>
+                <div className="text-xs text-rss-text-secondary">{t('Controlador')}</div>
                 <div className="text-rss-text-primary">{sys.gpu.driver}</div>
               </div>
               <div className="p-3 bg-rss-bg-secondary rounded-lg">
@@ -968,9 +975,9 @@ export function AdminWorkers() {
                 <div className="text-rss-text-primary">{fmt(sys.gpu.memory_mb)} MB</div>
               </div>
               <div className="p-3 bg-rss-bg-secondary rounded-lg">
-                <div className="text-xs text-rss-text-secondary">Compatibilidad</div>
+                <div className="text-xs text-rss-text-secondary">{t('Compatibilidad')}</div>
                 <div className={sys.gpu.compatible ? 'text-rss-green-phosphor' : 'text-yellow-400'}>
-                  {sys.gpu.compatible ? 'Compatible con CTranslate2 CUDA' : 'No compatible'}
+                  {sys.gpu.compatible ? t('Compatible con CTranslate2 CUDA') : t('No compatible')}
                 </div>
               </div>
             </div>
@@ -979,15 +986,17 @@ export function AdminWorkers() {
               <div className="text-sm">
                 <div className="text-rss-text-primary">
                   {sys.gpu.pack_installed
-                    ? (sys.gpu.install_hint ? 'Worker NVIDIA activado (device=cuda)' : `Pack GPU instalado (${sys.gpu.pack_version})`)
-                    : (sys.gpu.install_hint ? 'Worker NVIDIA no activado' : 'Pack CUDA/cuDNN no instalado')}
+                    ? (sys.gpu.install_hint
+                        ? t('Worker NVIDIA activado (device=cuda)')
+                        : t('Pack GPU instalado ({{version}})', { version: sys.gpu.pack_version }))
+                    : (sys.gpu.install_hint ? t('Worker NVIDIA no activado') : t('Pack CUDA/cuDNN no instalado'))}
                 </div>
                 <div className="text-xs text-rss-text-secondary">
                   {sys.gpu.install_hint
-                    ? (sys.gpu.pack_installed ? 'El traductor usa la GPU' : 'El traductor sigue en CPU')
-                    : sys.gpu.pack_status === 'downloading' ? `Descargando… ${sys.gpu.pack_progress}%`
-                    : sys.gpu.pack_status === 'installing' ? 'Instalando…'
-                    : sys.gpu.pack_configured ? 'Listo para descargar' : 'Falta configurar RSS2_GPU_PACK_URL'}
+                    ? (sys.gpu.pack_installed ? t('El traductor usa la GPU') : t('El traductor sigue en CPU'))
+                    : sys.gpu.pack_status === 'downloading' ? t('Descargando… {{progress}}%', { progress: sys.gpu.pack_progress })
+                    : sys.gpu.pack_status === 'installing' ? t('Instalando…')
+                    : sys.gpu.pack_configured ? t('Listo para descargar') : t('Falta configurar RSS2_GPU_PACK_URL')}
                 </div>
               </div>
               {sys.gpu.pack_installed ? (
@@ -1008,7 +1017,7 @@ export function AdminWorkers() {
                   {actionLoading === 'gpu' || sys.gpu.pack_status === 'downloading' || sys.gpu.pack_status === 'installing'
                     ? <Loader2 className="h-4 w-4 animate-spin" />
                     : <Download className="h-4 w-4" />}
-                  Preparar GPU
+                  {t('Preparar GPU')}
                 </button>
               )}
             </div>
@@ -1023,25 +1032,25 @@ export function AdminWorkers() {
           <div>
             <h2 className="text-lg font-semibold text-rss-text-primary flex items-center gap-2">
               <Wifi className="h-5 w-5" />
-              Workers remotos
+              {t('Traductores remotos')}
             </h2>
             <p className="text-xs text-rss-text-secondary mt-1">
-              Equipos externos que se conectan por WebSocket para traducir en paralelo.
+              {t('Equipos externos que se conectan por WebSocket para traducir en paralelo.')}
             </p>
           </div>
           <button onClick={() => setShowAddForm(true)} className="btn-primary flex items-center gap-2">
             <Plus className="h-4 w-4" />
-            Añadir worker
+            {t('Añadir worker')}
           </button>
         </div>
 
         {showAddForm && (
           <div className="mb-6 p-4 bg-rss-bg-secondary rounded-lg">
-            <h3 className="font-medium text-rss-text-primary mb-3">Nuevo worker remoto</h3>
+            <h3 className="font-medium text-rss-text-primary mb-3">{t('Nuevo worker remoto')}</h3>
             <div className="flex gap-3 mb-3">
               <input
                 type="text"
-                placeholder="Nombre del worker"
+                placeholder={t('Nombre del worker')}
                 value={newWorkerName}
                 onChange={(e) => setNewWorkerName(e.target.value)}
                 className="input flex-1"
@@ -1057,10 +1066,10 @@ export function AdminWorkers() {
             </div>
             <div className="flex gap-2">
               <button onClick={handleAddRemoteWorker} disabled={actionLoading === 'add'} className="btn-primary">
-                {actionLoading === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Crear'}
+                {actionLoading === 'add' ? <Loader2 className="h-4 w-4 animate-spin" /> : t('Crear')}
               </button>
               <button onClick={() => { setShowAddForm(false); setNewWorkerKey(null) }} className="btn-secondary">
-                Cancelar
+                {t('Cancelar')}
               </button>
             </div>
           </div>
@@ -1070,22 +1079,22 @@ export function AdminWorkers() {
           <div className="mb-4 p-4 bg-primary-50 border border-primary-200 rounded-lg">
             <div className="flex items-center gap-2 mb-2">
               <Key className="h-4 w-4 text-rss-green-phosphor" />
-              <span className="font-medium text-rss-green-phosphor">Clave de API creada</span>
+              <span className="font-medium text-rss-green-phosphor">{t('Clave de API creada')}</span>
             </div>
             <code className="block p-2 bg-white border border-rss-border rounded text-sm break-all font-mono text-rss-text-primary">
               {newWorkerKey}
             </code>
             <p className="text-sm text-rss-text-secondary mt-2">
-              Cópiala ahora: no se volverá a mostrar.
+              {t('Cópiala ahora: no se volverá a mostrar.')}
             </p>
             <button onClick={() => setNewWorkerKey(null)} className="mt-2 text-sm text-primary-300 underline">
-              Ocultar
+              {t('Ocultar')}
             </button>
           </div>
         )}
 
         {remoteWorkers.length === 0 ? (
-          <p className="text-rss-text-secondary text-center py-8">No hay workers remotos configurados</p>
+          <p className="text-rss-text-secondary text-center py-8">{t('No hay traductores remotos configurados')}</p>
         ) : (
           <div className="space-y-3">
             {remoteWorkers.map((worker) => (
@@ -1096,7 +1105,7 @@ export function AdminWorkers() {
                     <span className="font-medium text-rss-text-primary">{worker.name}</span>
                     <span className="ml-2 text-sm text-rss-text-secondary font-mono">{worker.capabilities}</span>
                     <span className="ml-3 text-xs text-rss-text-secondary">
-                      {worker.status === 'online' ? 'en línea' : worker.status === 'disabled' ? 'desactivado' : worker.status}
+                      {worker.status === 'online' ? t('en línea') : worker.status === 'disabled' ? t('desactivado') : worker.status}
                     </span>
                   </div>
                 </div>
@@ -1105,19 +1114,19 @@ export function AdminWorkers() {
                     onClick={() => handleToggleRemoteWorker(worker.id)}
                     className="px-3 py-1 text-xs rounded border border-rss-border hover:bg-rss-green-dim"
                   >
-                    {worker.status === 'disabled' ? 'Activar' : 'Desactivar'}
+                    {worker.status === 'disabled' ? t('Activar') : t('Desactivar')}
                   </button>
                   <button
                     onClick={() => handleRegenerateKey(worker.id)}
                     className="p-2 text-rss-text-secondary hover:text-rss-text-primary"
-                    title="Regenerar clave de API"
+                    title={t('Regenerar clave de API')}
                   >
                     <Key className="h-4 w-4" />
                   </button>
                   <button
                     onClick={() => handleDeleteRemoteWorker(worker.id)}
                     className="p-2 text-rss-text-secondary hover:text-rss-red"
-                    title="Eliminar"
+                    title={t('Eliminar')}
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>

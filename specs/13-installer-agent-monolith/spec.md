@@ -42,7 +42,7 @@ servicios, configuración de workers y GPU.
   12 idiomas y 3 claves de configuración.
 - `make check-schema` contra `database/schema.sql`: sin deriva.
 - Se retiraron `init-db/`, `migrations/`, `migrate.ps1` y
-  `scripts/migrations.sh`; `install.ps1`, Docker, CI, Makefile y docs usan el
+  `scripts/migrations.sh`; `install.ps1`, nativo, CI, Makefile y docs usan el
   esquema monolítico.
 - Commit `efef7ed`.
 
@@ -155,7 +155,7 @@ database/
 - Se eliminan `init-db/*.sql`, `windows/migrate.ps1`, `scripts/migrations.sh`,
   `make migrate`, `make migrate-status`, `make migrate-baseline` y las
   referencias a `app.schema_migrations`.
-- Docker: el entrypoint aplica `schema.sql` + `seed/` en un volumen vacío. No
+- nativo: el entrypoint aplica `schema.sql` + `seed/` en un volumen vacío. No
   hay runner incremental.
 - Desarrollo: cualquier cambio de esquema se hace en `schema.sql`; se reinicia
   la base de desarrollo. `make check-schema` compara la base viva con
@@ -314,7 +314,7 @@ Se conserva y se conecta al agente:
 | MON-02 | Una base vacía + `schema.sql` + `seed/` produce el mismo esquema que la instalación actual (comparación de tablas, columnas, índices, triggers, funciones y extensiones). |
 | MON-03 | El instalador no ejecuta migraciones: crea la base, aplica el esquema y siembra. Si hay datos, borra y recrea por defecto. |
 | MON-04 | `check-schema` compara la base viva con `schema.sql` y falla ante cualquier deriva. |
-| MON-05 | Docker y Windows usan el mismo `schema.sql`; no queda ningún runner incremental. |
+| MON-05 | nativo y Windows usan el mismo `schema.sql`; no queda ningún runner incremental. |
 
 ### 4.2 Instalador
 
@@ -423,7 +423,7 @@ rss2ctl agent-token
 | Fase | Trabajo | Entregable | Estimación |
 |---|---|---|---|
 | F0 | Aprobar esta spec y congelar la línea base (instalación actual 12/12) | Spec aprobada | 0,5 día |
-| F1 | Generar `database/schema.sql`, `seed/`, `app.schema`; borrar migraciones y runners; adaptar Docker/Windows/check-schema/verify | Base creada desde un solo archivo | 1–2 días |
+| F1 | Generar `database/schema.sql`, `seed/`, `app.schema`; borrar migraciones y runners; adaptar nativo/Windows/check-schema/verify | Base creada desde un solo archivo | 1–2 días |
 | F2 | `rss2ctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | ✅ instalación desde cero probada | 3–4 días |
 | F3 | UI nativa: logo centrado/grande, explicación, 8 pasos, componentes, progreso, cancelar | ✅ Instalación real verificada; tarjeta de paso y Cerrar corregidos | 2-3 días |
 | F4 | Instalación versionada + limpieza de procesos + reintentos (DLL) | Reinstalación sin diálogos de DLL | 1–2 días |
