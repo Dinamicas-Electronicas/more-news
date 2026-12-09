@@ -1,0 +1,191 @@
+# RSS2 — paquete .deb para Ubuntu (edición Linux nativa).
+#
+# Compila el frontend, incrusta la SPA en los binarios Go, empaqueta el .deb,
+# lo prueba de verdad (esquema + API + ingestor) y, en un tag vX.Y.Z o con
+# publish_release, lo publica como GitHub Release junto al MSI de Windows.
+#
+# El pack de IA no va dentro del .deb (son varios GB de modelos): se instala en
+# el equipo destino con `sudo rss2ctl ai install`.
+
+name: Linux Package
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión X.Y.Z (vacío = la del tag, o 1.0.0 si no es un tag)"
+        type: string
+        default: ""
+      publish_release:
+        description: "Crear un GitHub Release con el .deb"
+        type: boolean
+        default: false
+      install_test:
+        description: "Instalar el .deb en el runner y verificar los servicios"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Paquete .deb (Ubuntu x64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache-dependency-path: |
+            backend/go.sum
+            rss-ingestor-go/go.sum
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Versión desde el tag o el input
+        id: ver
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          PUBLISH: ${{ inputs.publish_release }}
+        run: |
+          set -euo pipefail
+          v=""
+          if [ "$REF_TYPE" = "tag" ]; then
+            if [[ ! "$REF_NAME" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+              echo "::error::El tag $REF_NAME debe ser vX.Y.Z (sin sufijos)."
+              exit 1
+            fi
+            v="${BASH_REMATCH[1]}"
+          fi
+          if [ -z "$v" ] && [ -n "$INPUT_VERSION" ]; then
+            if [[ ! "$INPUT_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::version debe ser X.Y.Z (recibido: $INPUT_VERSION)."
+              exit 1
+            fi
+            v="$INPUT_VERSION"
+          fi
+          if [ -z "$v" ] && [ "$PUBLISH" = "true" ] && [ "$REF_TYPE" != "tag" ]; then
+            echo "::error::publish_release requiere un tag v* o el campo version."
+            exit 1
+          fi
+          [ -n "$v" ] || v="1.0.0"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Versión: $v"
+
+      - name: Dependencias del sistema
+        run: |
+          sudo apt-get update
+          # pgvector y PostgreSQL hacen falta para la prueba de humo y para
+          # instalar el .deb de verdad en el runner.
+          sudo apt-get install -y --no-install-recommends \
+            postgresql postgresql-16-pgvector imagemagick
+
+      - name: Construir el .deb
+        run: |
+          ./rss/build-deb.sh --version "${{ steps.ver.outputs.version }}"
+          dpkg-deb -I rss/dist/rss2_*.deb
+
+      - name: Prueba de humo (esquema + API + ingestor, sin root)
+        run: ./rss/tests/smoke-test.sh
+
+      - name: Instalar el paquete y verificar los servicios
+        if: github.event_name != 'workflow_dispatch' || inputs.install_test == true
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y ./rss/dist/rss2_*.deb
+          sudo rss2ctl verify
+          url="$(rss2ctl url)"
+          echo "URL de la instalación de prueba: $url"
+          curl -fsS "$url/health"
+          curl -fsS "$url/" | grep -q 'id="root"'
+          # La desinstalación no debe llevarse los datos por delante.
+          sudo apt-get purge -y rss2
+          test -f /var/lib/rss2/install-ok.txt
+          if systemctl list-unit-files 'rss2-*' --no-pager | grep -q 'rss2-.*\.service'; then
+            echo "::error::Quedaron unidades systemd tras purgar."
+            exit 1
+          fi
+
+      - name: Checksums
+        run: |
+          cd rss/dist
+          sha256sum rss2_*.deb > SHA256SUMS-linux.txt
+          cat SHA256SUMS-linux.txt
+
+      - name: Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSS2-Linux-DEB
+          path: rss/dist/rss2_*_amd64.deb
+          if-no-files-found: error
+
+      - name: Subir checksums
+        uses: actions/upload-artifact@v4
+        with:
+          name: RSS2-Linux-SHA256
+          path: rss/dist/SHA256SUMS-linux.txt
+          if-no-files-found: error
+
+  publish:
+    name: Publicar release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish_release == true)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    # Los dos workflows (Windows y Linux) publican en el mismo release; se
+    # serializan para que no compitan creando el tag.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: RSS2-Linux-DEB
+          path: release
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: RSS2-Linux-SHA256
+          path: release
+
+      - name: Comprobar el límite de GitHub Releases
+        run: |
+          for f in release/*.deb; do
+            size=$(stat -c%s "$f")
+            if [ "$size" -ge 2147483648 ]; then
+              echo "::error::$f pesa $size bytes; GitHub Releases admite como máximo 2 GiB por asset."
+              exit 1
+            fi
+          done
+
+      - name: Publicar en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.build.outputs.version) }}
+          name: RSS2 ${{ needs.build.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release/*.deb
+            release/SHA256SUMS-linux.txt

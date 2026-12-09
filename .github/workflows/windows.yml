@@ -331,6 +331,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    # Los dos workflows (Windows y Linux) publican en el mismo release; se
+    # serializan para que no compitan creando el tag.
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
 
     steps:
       - uses: actions/download-artifact@v4
