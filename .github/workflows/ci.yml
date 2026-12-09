@@ -82,9 +82,9 @@ jobs:
       - name: Instalar PostgreSQL y compilar pgvector
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql postgresql-client postgresql-server-dev-16 \
+          sudo apt-get install -y postgresql postgresql-client postgresql-server-dev-all \
             build-essential git
-          git clone --depth 1 --branch v0.8.0 https://github.com/pgvector/pgvector.git /tmp/pgvector
+          git clone --depth 1 --branch v0.8.1 https://github.com/pgvector/pgvector.git /tmp/pgvector
           make -C /tmp/pgvector
           sudo make -C /tmp/pgvector install
           sudo systemctl start postgresql
