@@ -12,8 +12,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict NImdaowBrjUxhWtvsmFsILvzW5hQoPbGtRbRmDAACl2r0pQIIbNcG3MIljRQbDo
-
 -- Dumped from database version 16.16
 -- Dumped by pg_dump version 16.16
 
@@ -5443,6 +5441,4 @@ INSERT INTO app.schema (version) VALUES ('1.0.0');
 --
 -- PostgreSQL database dump complete
 --
-
-\unrestrict NImdaowBrjUxhWtvsmFsILvzW5hQoPbGtRbRmDAACl2r0pQIIbNcG3MIljRQbDo
 

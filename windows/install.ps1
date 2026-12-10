@@ -197,7 +197,9 @@ if (-not (Test-Path (Join-Path $PgData "PG_VERSION"))) {
         if ($LASTEXITCODE -ne 0) { Fail 'No se pudo proteger la carpeta temporal de PostgreSQL.' }
         Set-Content -LiteralPath $pwFile -Value $pw -NoNewline -Encoding ascii
 
-        $initArgs = @('-U', 'rss', '--auth-host=scram-sha-256', "--pwfile=$pwFile", '--encoding=UTF8', '--locale=C')
+        # El superusuario de PostgreSQL debe ser el mismo que usa la aplicación
+        # (DATABASE_URL/DB_USER=morenews); si no, psql no puede crear la base.
+        $initArgs = @('-U', 'morenews', '--auth-host=scram-sha-256', "--pwfile=$pwFile", '--encoding=UTF8', '--locale=C')
         $cluster = Join-Path $staging 'icu'
         & "$PgBin\initdb.exe" -D $cluster @initArgs --locale-provider=icu --icu-locale=es
         if ($LASTEXITCODE -ne 0) {

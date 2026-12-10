@@ -100,11 +100,17 @@ if (Test-Path $pgIsReady) {
 # cuenta estandar las comprobaciones de base de datos no son posibles: se
 # avisan y se sigue, en vez de dar la instalacion por rota.
 $envBody = $null
-if (Test-Path $EnvFile) {
-    try { $envBody = Get-Content -Path $EnvFile -Encoding UTF8 } catch { $envBody = $null }
-}
+$envState = 'unreadable'
+try {
+    if (Test-Path -LiteralPath $EnvFile -ErrorAction Stop) {
+        $envState = 'readable'
+        $envBody = Get-Content -LiteralPath $EnvFile -Encoding UTF8 -ErrorAction Stop
+    } else {
+        $envState = 'missing'
+    }
+} catch { $envBody = $null }
 if (-not $envBody) {
-    if (-not (Test-Path $EnvFile)) {
+    if ($envState -eq 'missing') {
         Check "$EnvFile" $false
     } else {
         Write-Host ("  INFO    no se puede leer {0} sin elevacion: se omiten las comprobaciones de base de datos" -f $EnvFile) -ForegroundColor DarkGray

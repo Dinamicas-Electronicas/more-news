@@ -2,8 +2,6 @@
 -- PostgreSQL database dump
 --
 
-\restrict oehxaCkAuMgCMmdMP7bXIDpvH65UFc8Wb13ZKf3oBVkb0qYNm2TXZQWrbnLoTJ4
-
 -- Dumped from database version 16.16
 -- Dumped by pg_dump version 16.16
 
@@ -294,8 +292,6 @@ SELECT pg_catalog.setval('public.paises_id_seq', 195, true);
 --
 -- PostgreSQL database dump complete
 --
-
-\unrestrict oehxaCkAuMgCMmdMP7bXIDpvH65UFc8Wb13ZKf3oBVkb0qYNm2TXZQWrbnLoTJ4
 
 
 --

@@ -121,6 +121,10 @@ jobs:
         shell: pwsh
         run: .\windows\tests\service-xml.tests.ps1
 
+      - name: Probar instalador de Windows
+        shell: pwsh
+        run: .\windows\tests\install-script.tests.ps1
+
       - name: Probar backend
         working-directory: backend
         run: go test ./...

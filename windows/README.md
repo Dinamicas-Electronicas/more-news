@@ -76,6 +76,9 @@ queda con la cuenta de `pg_ctl register`, LocalSystem) y reciben en su entorno s
 fichero de configuración (`MORENEWS_ENV_FILE`) solo al API. El XML de cada servicio
 lo genera `service-xml.ps1`, que se prueba con
 `powershell -File windows\tests\service-xml.tests.ps1` sin tocar la máquina.
+`windows\tests\install-script.tests.ps1` valida además que `install.ps1` crea el
+rol `morenews` y que los dumps SQL no usan órdenes que el `psql` 16.6 del
+paquete no entiende.
 
 Si en un equipo concreto la cuenta no arranca los servicios, el registro
 degrada a `LocalSystem`, deja el aviso en `install.log` y lo muestra

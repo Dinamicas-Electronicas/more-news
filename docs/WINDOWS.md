@@ -143,8 +143,9 @@ make windows        # bin/windows/*.exe con la SPA dentro (-tags webui)
 Pruebas que no necesitan instalar nada:
 
 ```powershell
-.\windows\tests\service-xml.tests.ps1   # XML de WinSW, filtrado de secretos
-cd backend; go test ./...               # incluye la SPA embebida (-tags webui en CI)
+.\windows\tests\service-xml.tests.ps1     # XML de WinSW, filtrado de secretos
+.\windows\tests\install-script.tests.ps1  # usuario de PostgreSQL y dumps SQL
+cd backend; go test ./...                 # incluye la SPA embebida (-tags webui en CI)
 ```
 
 El workflow `.github/workflows/windows.yml` se lanza a mano o con un tag `v*`:
