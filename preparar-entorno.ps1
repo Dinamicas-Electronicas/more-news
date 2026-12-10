@@ -169,6 +169,7 @@ if ($script:Faltan -eq 0) {
     exit 0
 }
 
-Write-Host ("Faltan {0} cosas. Ejecuta de nuevo con -Instalar:" -f $script:Faltan) -ForegroundColor Yellow
+$pendiente = if ($script:Faltan -eq 1) { "Falta 1 cosa" } else { "Faltan $($script:Faltan) cosas" }
+Write-Host ("{0}. Ejecuta de nuevo con -Instalar:" -f $pendiente) -ForegroundColor Yellow
 Write-Host "  powershell -ExecutionPolicy Bypass -File .\preparar-entorno.ps1 -Instalar"
 exit 1
