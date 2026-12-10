@@ -3,7 +3,7 @@
 # Se instalan sobre un Python 3.11 embeddable. NO incluye:
 #   - gunicorn / gevent: no soportan Windows; los servicios usan app.run/Flask.
 #   - weasyprint: requiere GTK/Pango en Windows (informes PDF quedan fuera).
-#   - torch/torchaudio: se instalan aparte desde el indice CPU.
+#   - torch: se instala aparte desde el indice CPU (torchaudio no se usa).
 #
 # TTS (MeloTTS/Chatterbox/OpenVoice) va en requirements-tts-win.txt porque
 # necesita toolchain extra y es opcional.

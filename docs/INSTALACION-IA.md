@@ -130,7 +130,7 @@ Opciones útiles de `build-ai.ps1`:
 | `-SkipModels` | Instala Python y librerías, pero no descarga modelos |
 | `-WithTTS` | Añade MeloTTS, OpenVoice y Chatterbox (experimental, +2-4 GB) |
 | `-PythonVersion 3.11.9` | Versión del Python embebible |
-| `-TorchVersion 2.15.0` | Versión de torch/torchaudio CPU |
+| `-TorchVersion 2.15.0` | Versión de torch CPU |
 
 El script descarga el Python embebible, instala `torch` desde el índice CPU,
 instala `windows\requirements-win.txt`, copia los workers, descarga los modelos
@@ -368,7 +368,7 @@ mismo equipo de destino; después activa los servicios. Respeta permisos
 | `preshed` rompe la carga de spaCy | `preshed 3.0.14` es incompatible | Usa la versión fijada `preshed==3.0.13` del requirements |
 | La búsqueda semántica da 500 al principio | El worker de embeddings aún carga el modelo (~3 min) | Espera; no es un fallo de instalación |
 | La traducción no avanza | Cola larga o pack a medio instalar | Revisa `more-newsctl ai status` / servicios; las noticias nuevas se traducen primero |
-| `build-ai.ps1` falla en torch/torchaudio | Versiones desparejadas | Usa el mismo `-TorchVersion` para ambos (el script ya lo hace) |
+| `build-ai.ps1` falla instalando torch | Sin acceso al índice CPU de PyTorch | Comprueba red/proxy; prueba otra versión con `-TorchVersion` |
 | `build-ai.ps1` falla descargando spaCy | Sin salida a GitHub | Comprueba red/proxy; los wheels se descargan de GitHub Releases |
 | Windows: faltan DLL al arrancar el traductor | Sin runtime MSVC | Reinstala desde el instalador oficial; copia las DLL de `VC\Redist` si compilas a mano |
 | GPU: «no kernel image is available» | GPU demasiado antigua para CTranslate2 | Vuelve a CPU con `ai uninstall-nvidia` |

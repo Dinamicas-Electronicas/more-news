@@ -13,8 +13,7 @@
 
 param(
     [string]$PythonVersion = "3.11.9",
-    # torch y torchaudio se publican en pareja exacta: una sola version para los
-    # dos evita que pip no pueda resolver (torchaudio 2.11 exige torch 2.11).
+    # Los workers no usan torchaudio; se instala solo torch desde el indice CPU.
     [string]$TorchVersion = "2.15.0",
     [string]$Payload = "",
     [switch]$WithTTS,
@@ -76,8 +75,8 @@ if ($LASTEXITCODE -ne 0) { throw "pip upgrade fallo" }
 
 # --- 2) dependencias base -----------------------------------------------------
 Step "Instalando torch CPU $TorchVersion"
-& $Py -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==$TorchVersion+cpu" "torchaudio==$TorchVersion+cpu"
-if ($LASTEXITCODE -ne 0) { throw "torch/torchaudio $TorchVersion CPU fallo" }
+& $Py -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==$TorchVersion+cpu"
+if ($LASTEXITCODE -ne 0) { throw "torch $TorchVersion CPU fallo" }
 
 Step "Instalando dependencias del AI pack"
 & $Py -m pip install -r (Join-Path $PSScriptRoot "requirements-win.txt")
