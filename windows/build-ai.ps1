@@ -117,8 +117,12 @@ if (-not $SkipModels) {
     }
 
     Step "Descargando modelo de embeddings"
-    $env:HF_HOME = Join-Path $Work 'hf-build-cache'
-    & $Py -c "import sys; from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2', device='cpu').save_pretrained(sys.argv[1])" (Join-Path $Models 'embeddings')
+    # La cache de Hugging Face no debe vivir en OneDrive: la sincronizacion
+    # puede dejar el snapshot a medias y el modelo no carga. Se usa una ruta
+    # local y se descarga el snapshot completo antes de instanciarlo.
+    $env:HF_HOME = Join-Path $env:LOCALAPPDATA 'more-news\cache\hf-build'
+    $env:HF_HUB_DISABLE_SYMLINKS_WARNING = '1'
+    & $Py -c "import sys; from huggingface_hub import snapshot_download; from sentence_transformers import SentenceTransformer; p = snapshot_download(sys.argv[2], cache_dir=sys.argv[3]); SentenceTransformer(p, device='cpu').save_pretrained(sys.argv[1])" (Join-Path $Models 'embeddings') 'sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2' $env:HF_HOME
     if ($LASTEXITCODE -ne 0) { throw "modelo de embeddings fallo" }
 
     Step "Convirtiendo NLLB a CTranslate2 (~2,4 GB)"

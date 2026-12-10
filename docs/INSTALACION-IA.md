@@ -372,7 +372,7 @@ mismo equipo de destino; después activa los servicios. Respeta permisos
 | `build-ai.ps1` falla descargando spaCy | Sin salida a GitHub | Comprueba red/proxy; los wheels se descargan de GitHub Releases |
 | Windows: faltan DLL al arrancar el traductor | Sin runtime MSVC | Reinstala desde el instalador oficial; copia las DLL de `VC\Redist` si compilas a mano |
 | GPU: «no kernel image is available» | GPU demasiado antigua para CTranslate2 | Vuelve a CPU con `ai uninstall-nvidia` |
-| Poco disco durante la instalación | Modelos + extracción temporal | Libera ~16 GB; la caché de Windows está en `%TEMP%\more-news-cache` |
+| Poco disco durante la instalación | Modelos + extracción temporal | Libera ~16 GB; la caché de modelos del build está en `%LOCALAPPDATA%\more-news\cache\hf-build` |
 
 Logs:
 
