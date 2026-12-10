@@ -29,6 +29,9 @@ y, con AI pack, `MoreNewsLangdetect`, `MoreNewsNER`, `MoreNewsEmbeddings`, `More
 un `.exe` normal no implementa el protocolo del SCM y `New-Service` falla con el
 error 1053.
 
+Pasos detallados para construir el AI pack, añadirlo a una instalación existente,
+verificarlo y usar GPU: [`INSTALACION-IA.md`](INSTALACION-IA.md).
+
 `related` y `cooccurrences` **no** son servicios: son trabajos SQL
 (`analytics.refresh_related_noticias()`, `analytics.refresh_entity_cooccurrences()`)
 que ejecuta el backend (`internal/sqljobs`) cuando su feature flag está

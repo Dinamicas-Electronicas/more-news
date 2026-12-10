@@ -138,6 +138,9 @@ Variables destacadas:
 Detección de idioma, NER, embeddings y traducción NLLB **no se incluyen** en el
 paquete: son varios GB de modelos y no todos los equipos los necesitan.
 
+> Guía detallada (requisitos, verificación, GPU y equivalencias en Windows):
+> [`INSTALACION-IA.md`](INSTALACION-IA.md).
+
 ```bash
 sudo more-newsctl ai install     # ~6 GB, 20-40 minutos
 sudo more-newsctl ai status

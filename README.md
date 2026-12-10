@@ -217,6 +217,8 @@ sudo rm -rf /var/lib/more-news && sudo deluser --system morenews
 - [`docs/WINDOWS.md`](docs/WINDOWS.md) — guía técnica de la edición Windows.
 - [`docs/INSTALACION-COMPLETA.md`](docs/INSTALACION-COMPLETA.md) — instalación
   por componentes y modo sin conexión.
+- [`docs/INSTALACION-IA.md`](docs/INSTALACION-IA.md) — instalación del paquete
+  de IA (idioma, NER, embeddings y traducción) en Windows y Linux.
 - [`docs/TTS.md`](docs/TTS.md) — el noticiario por voz.
 - [`specs/`](specs/) — documentos de diseño y decisiones técnicas.
 - [`rss/README.md`](rss/README.md) — cómo se construye el paquete `.deb`.
