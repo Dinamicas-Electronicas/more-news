@@ -1,4 +1,4 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -7,7 +7,7 @@
 Postgres guarda estado y metadatos. Los archivos de audio viven en el volumen
 persistente; aqui solo se guarda su ruta relativa.
 
-Convenciones heredadas de RSS2:
+Convenciones heredadas de More News:
 
 - SQL en crudo con parametros posicionales ($1, $2, ...).
 - ``CHAR(5)`` se rellena con espacios: siempre se recorta con TRIM.

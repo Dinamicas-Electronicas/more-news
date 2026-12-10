@@ -1,8 +1,8 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
-# RSS2 Workers Makefile
+# More News Workers Makefile
 
 .PHONY: all build clean deps ingestor scraper discovery topics related server test parity headers headers-check sanitize entities-scan entities-scan-apply alerts-prune alerts-prune-apply dedupe-noticias event-clustering tts-models tts-test-db tts-test tts-test-local seed-feeds check-schema windows
 
@@ -116,8 +116,8 @@ alerts-prune-apply:
 # Elimina noticias duplicadas (mismo articulo con variantes de URL) y
 # regenera los contadores por fuente. Es idempotente: se puede repetir.
 dedupe-noticias:
-	@set -a; [ -f .env ] && . ./.env; [ -r /etc/rss2/rss2.env ] && . /etc/rss2/rss2.env; set +a; \
-	psql "$${DATABASE_URL:-postgres://$${DB_USER:-rss}:$${DB_PASS:-rss}@$${DB_HOST:-127.0.0.1}:$${DB_PORT:-5432}/$${DB_NAME:-rss}?sslmode=disable}" \
+	@set -a; [ -f .env ] && . ./.env; [ -r /etc/more-news/more-news.env ] && . /etc/more-news/more-news.env; set +a; \
+	psql "$${DATABASE_URL:-postgres://$${DB_USER:-morenews}:$${DB_PASS:-morenews}@$${DB_HOST:-127.0.0.1}:$${DB_PORT:-5432}/$${DB_NAME:-morenews}?sslmode=disable}" \
 		-v ON_ERROR_STOP=1 < database/maintenance/dedupe-noticias.sql
 
 # Importa feeds.csv en la tabla feeds (idempotente).
@@ -127,26 +127,26 @@ seed-feeds:
 # Comprueba que la base viva coincide con database/schema.sql.
 # El esquema es un unico archivo; no hay migraciones incrementales.
 check-schema:
-	@set -a; [ -f .env ] && . ./.env; [ -r /etc/rss2/rss2.env ] && . /etc/rss2/rss2.env; set +a; \
+	@set -a; [ -f .env ] && . ./.env; [ -r /etc/more-news/more-news.env ] && . /etc/more-news/more-news.env; set +a; \
 	DB_HOST=$${DB_HOST:-127.0.0.1} DB_PORT=$${DB_PORT:-5432} \
-	DB_PASS=$${DB_PASS:-$${POSTGRES_PASSWORD:-rss}} \
+	DB_PASS=$${DB_PASS:-$${POSTGRES_PASSWORD:-morenews}} \
 	python3 scripts/check-schema-drift.py
 
 # Run workers locally (requires DB and services)
 run-scraper:
-	DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss $(SCRAPER)
+	DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews $(SCRAPER)
 
 run-discovery:
-	DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss $(DISCOVERY)
+	DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews $(DISCOVERY)
 
 run-topics:
-	DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss $(TOPICS)
+	DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews $(TOPICS)
 
 run-related:
-	DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss RELATED_SLEEP=10 $(RELATED)
+	DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews RELATED_SLEEP=10 $(RELATED)
 
 run-event-clustering:
-	DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss CLUSTERING_SLEEP=900 CLUSTERING_BATCH=500 $(EVENT_CLUSTERING)
+	DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews CLUSTERING_SLEEP=900 CLUSTERING_BATCH=500 $(EVENT_CLUSTERING)
 
 # ---------------------------------------------------------------------------
 # Subsistema de sintesis de voz (TTS)
@@ -162,7 +162,7 @@ PYTHON ?= python3
 tts-models:
 	./scripts/prepare_tts_models.sh
 
-# Base de datos de pruebas del subsistema TTS (rss_tts_test).
+# Base de datos de pruebas del subsistema TTS (morenews_tts_test).
 tts-test-db:
 	./scripts/setup_tts_test_db.sh
 

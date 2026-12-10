@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -13,14 +13,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/auth"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/cache"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/middleware"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/models"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/services"
 	"github.com/gin-gonic/gin"
 	"github.com/rs/zerolog/log"
-	"github.com/rss2/backend/internal/auth"
-	"github.com/rss2/backend/internal/cache"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/middleware"
-	"github.com/rss2/backend/internal/models"
-	"github.com/rss2/backend/internal/services"
 )
 
 // LogSearch records a logged-in user's search term so frequent searches gain priority.

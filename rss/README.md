@@ -1,59 +1,59 @@
-# RSS2 para Linux (edición nativa, `.deb`)
+# More News para Linux (edición nativa, `.deb`)
 
 Misma aplicación que la edición Windows, empaquetada para Ubuntu sin
 servicios externos: PostgreSQL, el API Go con la SPA embebida y los workers
 corren como servicios systemd en el propio equipo.
 
 > Guía de usuario de la edición Linux: [`../docs/LINUX.md`](../docs/LINUX.md).
-> Explicación del producto sin tecnicismos: [`../docs/QUE-ES-RSS2.md`](../docs/QUE-ES-RSS2.md).
+> Explicación del producto sin tecnicismos: [`../docs/QUE-ES-MORE-NEWS.md`](../docs/QUE-ES-MORE-NEWS.md).
 
 Este directorio (`rss/`) es una edición aparte: **no modifica** el árbol
 original. El script de build copia `backend/`, `rss-ingestor-go/`, `frontend/`,
 `database/`, `workers/` y `translator/` a `rss/build/`, compila allí y ensambla
 el paquete.
 
-- Paquete: `rss2_<versión>_amd64.deb` (Ubuntu 24.04 o posterior, x86_64).
+- Paquete: `more-news_<versión>_amd64.deb` (Ubuntu 24.04 o posterior, x86_64).
 - API y SPA: `http://127.0.0.1:8080` (solo loopback; si ese puerto está
   ocupado, el instalador usa el primero libre entre 8081 y 8099).
-- Datos: `/var/lib/rss2` (se conservan al desinstalar).
-- Configuración: `/etc/rss2/rss2.env`.
+- Datos: `/var/lib/more-news` (se conservan al desinstalar).
+- Configuración: `/etc/more-news/more-news.env`.
 
 ## Qué instala
 
 | Ruta | Contenido |
 |---|---|
-| `/usr/lib/rss2/bin/` | `server`, `rss-ingestor`, `scraper`, `discovery`, `topics`, `wiki`, `event-clustering`, `sanitize`, `entityscan` |
-| `/usr/lib/rss2/database/` | `schema.sql` (esquema monolítico), `seed/core.sql`, `schema.version` |
-| `/usr/lib/rss2/ai/` | código de los workers Python y `requirements-linux.txt` (los modelos se bajan aparte) |
-| `/usr/lib/rss2/scripts/` | `install-db.sh`, `apply-schema.sh`, `seed-feeds.sh`, `ai-setup.sh`, `postgres-start` |
-| `/usr/bin/` | `rss2ctl` (control), `rss2-desktop` (ventana WebKitGTK) |
-| `/usr/share/applications/com.dinamicas.rss2.desktop` | entrada del menú de aplicaciones |
-| `/usr/share/metainfo/rss2.metainfo.xml` | ficha de la tienda (App Center / GNOME Software) |
-| `/usr/share/icons/hicolor/*/apps/rss2.png` | icono (16–512 px) del menú y de la tienda |
-| `/usr/share/doc/rss2/screenshots/` | capturas que usa la ficha de la tienda |
-| `/usr/lib/systemd/system/` | unidades `rss2-*.service` |
-| `/etc/rss2/rss2.env` | configuración; se genera con contraseña y `SECRET_KEY` aleatorias |
-| `/etc/rss2/rss2.url` | URL local escrita por el instalador (legible sin privilegios) |
-| `/etc/polkit-1/rules.d/49-rss2.rules` | permite al usuario `rss2` gestionar solo sus unidades desde el panel System |
-| `/var/lib/rss2/` | `pgdata/` (**no borrar**), `logs/`, `wiki_images/`, `tts_audio/`, `backups/`, `ai/` |
+| `/usr/lib/more-news/bin/` | `server`, `rss-ingestor`, `scraper`, `discovery`, `topics`, `wiki`, `event-clustering`, `sanitize`, `entityscan` |
+| `/usr/lib/more-news/database/` | `schema.sql` (esquema monolítico), `seed/core.sql`, `schema.version` |
+| `/usr/lib/more-news/ai/` | código de los workers Python y `requirements-linux.txt` (los modelos se bajan aparte) |
+| `/usr/lib/more-news/scripts/` | `install-db.sh`, `apply-schema.sh`, `seed-feeds.sh`, `ai-setup.sh`, `postgres-start` |
+| `/usr/bin/` | `more-newsctl` (control), `more-news-desktop` (ventana WebKitGTK) |
+| `/usr/share/applications/com.dinamicas.more-news.desktop` | entrada del menú de aplicaciones |
+| `/usr/share/metainfo/more-news.metainfo.xml` | ficha de la tienda (App Center / GNOME Software) |
+| `/usr/share/icons/hicolor/*/apps/more-news.png` | icono (16–512 px) del menú y de la tienda |
+| `/usr/share/doc/more-news/screenshots/` | capturas que usa la ficha de la tienda |
+| `/usr/lib/systemd/system/` | unidades `more-news-*.service` |
+| `/etc/more-news/more-news.env` | configuración; se genera con contraseña y `SECRET_KEY` aleatorias |
+| `/etc/more-news/more-news.url` | URL local escrita por el instalador (legible sin privilegios) |
+| `/etc/polkit-1/rules.d/49-more-news.rules` | permite al usuario `more-news` gestionar solo sus unidades desde el panel System |
+| `/var/lib/more-news/` | `pgdata/` (**no borrar**), `logs/`, `wiki_images/`, `tts_audio/`, `backups/`, `ai/` |
 
-Servicios (`systemctl status 'rss2-*'`):
+Servicios (`systemctl status 'more-news-*'`):
 
 | Unidad | Qué es |
 |---|---|
-| `rss2-postgres` | PostgreSQL del sistema con un clúster privado en `127.0.0.1:55432` |
-| `rss2-server` | API + SPA embebida + planificador de trabajos SQL |
-| `rss2-ingestor` | ingesta de los feeds RSS |
-| `rss2-scraper` | descarga el contenido de las noticias |
-| `rss2-discovery` | descubrimiento de feeds |
-| `rss2-topics` | clasificación por temas y país |
-| `rss2-wiki` | resúmenes e imágenes de Wikipedia |
-| `rss2-event-clustering` | agrupación de eventos |
-| `rss2-langdetect`, `rss2-ner`, `rss2-embeddings`, `rss2-translator` | pack de IA (se saltan si no está instalado) |
-| `rss2-translator@N` | workers 2..N del traductor (instancias de la plantilla) |
+| `more-news-postgres` | PostgreSQL del sistema con un clúster privado en `127.0.0.1:55432` |
+| `more-news-server` | API + SPA embebida + planificador de trabajos SQL |
+| `more-news-ingestor` | ingesta de los feeds RSS |
+| `more-news-scraper` | descarga el contenido de las noticias |
+| `more-news-discovery` | descubrimiento de feeds |
+| `more-news-topics` | clasificación por temas y país |
+| `more-news-wiki` | resúmenes e imágenes de Wikipedia |
+| `more-news-event-clustering` | agrupación de eventos |
+| `more-news-langdetect`, `more-news-ner`, `more-news-embeddings`, `more-news-translator` | pack de IA (se saltan si no está instalado) |
+| `more-news-translator@N` | workers 2..N del traductor (instancias de la plantilla) |
 
 `related` y `cooccurrences` no son servicios: son trabajos SQL que ejecuta
-`rss2-server` cuando su feature flag está encendida (viene activada).
+`more-news-server` cuando su feature flag está encendida (viene activada).
 
 ## Puertos
 
@@ -69,31 +69,31 @@ No se abre ningún puerto en la LAN.
 ## Instalación
 
 ```bash
-sudo apt install ./rss2_1.3.1_amd64.deb
+sudo apt install ./more-news_1.3.1_amd64.deb
 ```
 
 `apt` instala las dependencias (`postgresql`, `postgresql-client` y el paquete
 `postgresql-<versión>-pgvector` que corresponda) y el `postinst`:
 
-1. crea el usuario de sistema `rss2` y los directorios de datos;
-2. genera `/etc/rss2/rss2.env` con contraseña de PostgreSQL y `SECRET_KEY`
+1. crea el usuario de sistema `more-news` y los directorios de datos;
+2. genera `/etc/more-news/more-news.env` con contraseña de PostgreSQL y `SECRET_KEY`
    aleatorias (en una actualización conserva las existentes);
-3. inicializa el clúster PostgreSQL en `/var/lib/rss2/pgdata` (UTF-8, SCRAM,
+3. inicializa el clúster PostgreSQL en `/var/lib/more-news/pgdata` (UTF-8, SCRAM,
    solo `127.0.0.1:55432`);
-4. crea el rol y la base `rss`, aplica `schema.sql` + `seed/core.sql`, siembra
+4. crea el rol y la base `morenews`, aplica `schema.sql` + `seed/core.sql`, siembra
    `feeds.csv` (1.655 canales) y activa las feature flags;
 5. registra y arranca los servicios; espera a `http://127.0.0.1:8080/health`.
 
 Si el puerto 8080 (o el 55432) ya están ocupados, el instalador elige el
-primero libre de su rango, lo escribe en `rss2.env` y deja la URL en
-`/etc/rss2/rss2.url` (legible por cualquier usuario; la usa el lanzador del
-menú). Para consultarla: `rss2ctl url`.
+primero libre de su rango, lo escribe en `more-news.env` y deja la URL en
+`/etc/more-news/more-news.url` (legible por cualquier usuario; la usa el lanzador del
+menú). Para consultarla: `more-newsctl url`.
 
 Si el API no responde, `dpkg` deja el paquete sin configurar y el diagnóstico
-queda en `/var/lib/rss2/logs/` y en `journalctl -u rss2-server`.
+queda en `/var/lib/more-news/logs/` y en `journalctl -u more-news-server`.
 
-Abre la aplicación en **RSS2** (menú de aplicaciones) o en
-`rss2ctl url`. **El primer usuario que se registre será
+Abre la aplicación en **More News** (menú de aplicaciones) o en
+`more-newsctl url`. **El primer usuario que se registre será
 administrador.**
 
 ### Instalar desde la tienda de Ubuntu
@@ -109,13 +109,13 @@ Para que desaparezca el aviso hay que servir el paquete desde un **repositorio
 APT firmado** y añadirlo al sistema:
 
 ```bash
-./rss/build-apt-repo.sh --url https://tu-dominio/rss2/apt   # genera dist/apt
+./rss/build-apt-repo.sh --url https://tu-dominio/more-news/apt   # genera dist/apt
 # publica dist/apt/ en esa URL y en el equipo cliente:
 sudo install -d -m 0755 /etc/apt/keyrings
-sudo install -m 0644 rss2-archive-keyring.gpg /etc/apt/keyrings/
-echo "deb [signed-by=/etc/apt/keyrings/rss2-archive-keyring.gpg] \
-  https://tu-dominio/rss2/apt stable main" | sudo tee /etc/apt/sources.list.d/rss2.list
-sudo apt update && sudo apt install rss2
+sudo install -m 0644 more-news-archive-keyring.gpg /etc/apt/keyrings/
+echo "deb [signed-by=/etc/apt/keyrings/more-news-archive-keyring.gpg] \
+  https://tu-dominio/more-news/apt stable main" | sudo tee /etc/apt/sources.list.d/more-news.list
+sudo apt update && sudo apt install more-news
 ```
 
 Con el repositorio firmado, `apt` verifica la firma y la App Center reconoce la
@@ -125,10 +125,10 @@ el repositorio del proyecto, que es lo que espera AppStream.
 ### Comprobar la instalación
 
 ```bash
-sudo rss2ctl verify     # servicios, /health, SPA, pgvector, esquema, conteos
-rss2ctl status          # estado resumido
-rss2ctl url             # URL local
-rss2ctl credentials     # rutas y datos de acceso (sin secretos)
+sudo more-newsctl verify     # servicios, /health, SPA, pgvector, esquema, conteos
+more-newsctl status          # estado resumido
+more-newsctl url             # URL local
+more-newsctl credentials     # rutas y datos de acceso (sin secretos)
 ```
 
 ### Actualizar / reparar
@@ -138,25 +138,25 @@ noticias, traducciones y audios. Los servicios se reinician con los binarios
 nuevos.
 
 ```bash
-sudo apt install ./rss2_1.3.1_amd64.deb
+sudo apt install ./more-news_1.3.1_amd64.deb
 ```
 
 Si el `schema.version` del paquete no coincide con el de la base, `postinst`
 avisa y **conserva** los datos: cada release instala el esquema desde cero, así
-que para adoptar un esquema nuevo hay que recrear la base (`rss2ctl db reset`,
+que para adoptar un esquema nuevo hay que recrear la base (`more-newsctl db reset`,
 perdiendo noticias y usuarios) o restaurar una copia.
 
 ## Configuración
 
-`/etc/rss2/rss2.env` (root:rss2, 0640). Tras editarlo:
+`/etc/more-news/more-news.env` (root:morenews, 0640). Tras editarlo:
 
 ```bash
-sudo systemctl restart rss2-server rss2-ingestor rss2-scraper rss2-discovery \
-    rss2-topics rss2-wiki rss2-event-clustering
+sudo systemctl restart more-news-server more-news-ingestor more-news-scraper more-news-discovery \
+    more-news-topics more-news-wiki more-news-event-clustering
 ```
 
 Variables destacadas: `SERVER_HOST=127.0.0.1`, `SERVER_PORT`, `DB_*`,
-`DATABASE_URL`, `SECRET_KEY`, `RSS2_DATA_DIR`, `TARGET_LANGS`, `LOG_LEVEL`.
+`DATABASE_URL`, `SECRET_KEY`, `MORENEWS_DATA_DIR`, `TARGET_LANGS`, `LOG_LEVEL`.
 `REDIS_URL` vacío desactiva Redis: la caché es en memoria, como en Windows.
 
 ## Pack de IA (opcional)
@@ -166,19 +166,19 @@ paquete: son varios GB de modelos y no todos los equipos los necesitan. Se
 instalan una sola vez, con red:
 
 ```bash
-sudo rss2ctl ai install                # venv + torch CPU + spaCy + embeddings + NLLB
-sudo rss2ctl ai status
-sudo rss2ctl ai disable                # detiene y desactiva los workers (conserva ficheros)
+sudo more-newsctl ai install                # venv + torch CPU + spaCy + embeddings + NLLB
+sudo more-newsctl ai status
+sudo more-newsctl ai disable                # detiene y desactiva los workers (conserva ficheros)
 ```
 
 Son unos 6 GB de descarga y 20-40 minutos. Si el sistema no tiene Python
 3.11/3.12 (Ubuntu 26.04 trae 3.14, sin ruedas de spaCy/CTranslate2), el
 instalador descarga un **Python 3.12 portátil** de python-build-standalone en
-`/var/lib/rss2/ai/python` y verifica su SHA-256. También acepta `RSS2_PYTHON_URL`
+`/var/lib/more-news/ai/python` y verifica su SHA-256. También acepta `MORENEWS_PYTHON_URL`
 para usar una copia propia.
 
-El pack vive en `/var/lib/rss2/ai` (`venv/`, `models/`). Mientras no exista, las
-unidades `rss2-langdetect`, `rss2-ner`, `rss2-embeddings` y `rss2-translator` se
+El pack vive en `/var/lib/more-news/ai` (`venv/`, `models/`). Mientras no exista, las
+unidades `more-news-langdetect`, `more-news-ner`, `more-news-embeddings` y `more-news-translator` se
 saltan por `ConditionPathExists` y el resto de la aplicación funciona igual
 (sin traducción automática, sin búsqueda semántica y sin NER). En el panel
 **System → Estado del sistema** esas cuatro aparecen como «Parado» y la
@@ -189,8 +189,8 @@ cabecera avisa de que falta el pack; no es un fallo.
 El traductor puede correr en una GPU NVIDIA en vez de en CPU:
 
 ```bash
-sudo rss2ctl ai install-nvidia     # requiere el pack de IA ya instalado
-sudo rss2ctl ai uninstall-nvidia   # vuelve a CPU sin desinstalar nada
+sudo more-newsctl ai install-nvidia     # requiere el pack de IA ya instalado
+sudo more-newsctl ai uninstall-nvidia   # vuelve a CPU sin desinstalar nada
 ```
 
 Qué hace `install-nvidia`:
@@ -206,22 +206,22 @@ Qué hace `install-nvidia`:
    prueba real** con el modelo. Si falla, no toca nada y el traductor sigue en
    CPU.
 5. Escribe un drop-in de systemd
-   (`/etc/systemd/system/rss2-translator.service.d/nvidia.conf` y el de la
-   plantilla `rss2-translator@.service.d/`) con `CT2_DEVICE=cuda`,
+   (`/etc/systemd/system/more-news-translator.service.d/nvidia.conf` y el de la
+   plantilla `more-news-translator@.service.d/`) con `CT2_DEVICE=cuda`,
    `CT2_COMPUTE_TYPE`, `LD_LIBRARY_PATH` y un `MAX_SEQ_PER_CALL` acorde a la
    VRAM (4 secuencias hasta 8 GB, 8 hasta 12 GB, 16 por encima; el KV cache en
    GPU crece con la VRAM), y reinicia las instancias que estén activas.
 
 Con GPU lo normal es **un solo worker**: cada instancia carga su copia del
 modelo en la VRAM. Si hay más de una, el comando avisa:
-`sudo rss2ctl workers 1`.
+`sudo more-newsctl workers 1`.
 
 ### Workers del traductor
 
 Cada worker es un proceso independiente con su propia copia de NLLB en memoria
 (~1,9 GB de pico con `MAX_SEQ_PER_CALL=8`). La instancia 1 es
-`rss2-translator.service` y las siguientes son instancias de
-`rss2-translator@N.service` (plantilla `rss2-translator@.service`).
+`more-news-translator.service` y las siguientes son instancias de
+`more-news-translator@N.service` (plantilla `more-news-translator@.service`).
 
 Se ajustan de tres formas, todas equivalentes (el número se guarda en
 `config.translator_workers`):
@@ -229,10 +229,10 @@ Se ajustan de tres formas, todas equivalentes (el número se guarda en
 - **Panel System → Estado del sistema**: botones − / + y la tabla *Workers del
   traductor en tiempo real*, que enseña cuántas instancias hay, el ritmo de cada
   una y el de la cola.
-- **CLI**: `sudo rss2ctl workers 3` (o `sudo rss2ctl workers status`).
-- **systemd**: `sudo systemctl start rss2-translator@2`.
+- **CLI**: `sudo more-newsctl workers 3` (o `sudo more-newsctl workers status`).
+- **systemd**: `sudo systemctl start more-news-translator@2`.
 
-`rss2-server` reconcilia cada 30 s el número de instancias con la configuración,
+`more-news-server` reconcilia cada 30 s el número de instancias con la configuración,
 así que el ajuste sobrevive a reinicios sin `systemctl enable` por instancia.
 El API nunca arranca más workers de los que caben en la RAM libre (lee
 `/proc/meminfo`, deja 2 GB de margen y reserva 1,9 GB por worker), y avisa
@@ -248,12 +248,12 @@ DESC`), así que lo nuevo se traduce primero y el histórico puede tardar días.
 En un equipo de 8 núcleos se puede subir el paralelismo sin tocar el paquete:
 
 ```bash
-sudo systemctl edit rss2-translator
+sudo systemctl edit more-news-translator
 # añade:
 # [Service]
 # Environment=CT2_INTRA_THREADS=4
 # Environment=CT2_INTER_THREADS=2
-sudo systemctl restart rss2-translator
+sudo systemctl restart more-news-translator
 ```
 
 Cada hilo extra consume CPU y memoria (el KV cache de CTranslate2 crece con
@@ -264,16 +264,16 @@ dejarlo en 2.
 de apuntar su métrica en `translation_stats`, que es lo que alimenta la tabla
 en tiempo real del panel. Lotes grandes (128) tardaban ~10 minutos en reportar y
 en el panel parecía que no había ningún worker trabajando; con 24 reporta cada
-~30-60 s. Se puede subir por instancia con `systemctl edit rss2-translator`.
+~30-60 s. Se puede subir por instancia con `systemctl edit more-news-translator`.
 
 ## Copias de seguridad, restauración y reset
 
 ```bash
-sudo rss2ctl db backup                       # /var/lib/rss2/backups/rss2-<fecha>.dump
-sudo rss2ctl db backup /ruta/copia.dump
-sudo rss2ctl db restore /ruta/copia.dump     # pg_restore --clean
-sudo rss2ctl db reset --yes                  # BORRA noticias y usuarios; recrea el esquema
-sudo rss2ctl db apply                        # repara esquema/semillas si faltan
+sudo more-newsctl db backup                       # /var/lib/more-news/backups/more-news-<fecha>.dump
+sudo more-newsctl db backup /ruta/copia.dump
+sudo more-newsctl db restore /ruta/copia.dump     # pg_restore --clean
+sudo more-newsctl db reset --yes                  # BORRA noticias y usuarios; recrea el esquema
+sudo more-newsctl db apply                        # repara esquema/semillas si faltan
 ```
 
 La copia es lógica (`pg_dump -Fc`): sirve entre instalaciones Linux y Windows.
@@ -285,31 +285,31 @@ Las utilidades leen la configuración del entorno, no de un fichero junto al
 binario:
 
 ```bash
-sudo -u rss2 sh -c '. /etc/rss2/rss2.env; exec /usr/lib/rss2/bin/sanitize'
-sudo -u rss2 sh -c '. /etc/rss2/rss2.env; exec /usr/lib/rss2/bin/sanitize -apply -requeue'
-sudo -u rss2 sh -c '. /etc/rss2/rss2.env; exec /usr/lib/rss2/bin/entityscan'
-sudo -u rss2 sh -c '. /etc/rss2/rss2.env; exec /usr/lib/rss2/bin/entityscan -apply'
+sudo -u morenews sh -c '. /etc/more-news/more-news.env; exec /usr/lib/more-news/bin/sanitize'
+sudo -u morenews sh -c '. /etc/more-news/more-news.env; exec /usr/lib/more-news/bin/sanitize -apply -requeue'
+sudo -u morenews sh -c '. /etc/more-news/more-news.env; exec /usr/lib/more-news/bin/entityscan'
+sudo -u morenews sh -c '. /etc/more-news/more-news.env; exec /usr/lib/more-news/bin/entityscan -apply'
 ```
 
 ## Desinstalar
 
 ```bash
-sudo apt remove rss2      # para los servicios; conserva /var/lib/rss2 y /etc/rss2
-sudo apt purge rss2       # además borra /etc/rss2; los datos siguen en /var/lib/rss2
+sudo apt remove more-news      # para los servicios; conserva /var/lib/more-news y /etc/more-news
+sudo apt purge more-news       # además borra /etc/more-news; los datos siguen en /var/lib/more-news
 ```
 
 Para empezar de cero:
 
 ```bash
-sudo rss2ctl purge        # pide confirmación escribiendo BORRAR
-sudo apt remove rss2
+sudo more-newsctl purge        # pide confirmación escribiendo BORRAR
+sudo apt remove more-news
 ```
 
 También se puede hacer a mano:
 
 ```bash
-sudo rm -rf /var/lib/rss2 /etc/rss2
-sudo deluser --system rss2
+sudo rm -rf /var/lib/more-news /etc/more-news
+sudo deluser --system morenews
 ```
 
 Igual que en Windows, la desinstalación **nunca** borra la base de datos.
@@ -332,7 +332,7 @@ incrusta la SPA, compila los binarios con `-tags webui`, genera el icono y la
 **ficha AppStream** (con la versión real; si `appstreamcli` está instalado, la
 valida), ensambla el árbol Debian y ejecuta `dpkg-deb --build`.
 
-Salidas en `rss/dist/`: `rss2_<versión>_amd64.deb` y `SHA256SUMS`.
+Salidas en `rss/dist/`: `more-news_<versión>_amd64.deb` y `SHA256SUMS`.
 
 ### Repositorio APT firmado
 
@@ -341,16 +341,16 @@ inseguro», sírvelo desde un repositorio firmado:
 
 ```bash
 ./rss/build-apt-repo.sh                       # firma con tu clave GPG
-./rss/build-apt-repo.sh --key 0xABCD --url https://tu-dominio/rss2/apt
+./rss/build-apt-repo.sh --key 0xABCD --url https://tu-dominio/more-news/apt
 ./rss/build-apt-repo.sh --unsigned            # sin firma (la tienda seguirá avisando)
 ```
 
 Genera `rss/dist/apt/` con `pool/`, `dists/stable/{Release,InRelease,Release.gpg}`,
-la clave pública y un `rss2.list` con las instrucciones para el cliente.
+la clave pública y un `more-news.list` con las instrucciones para el cliente.
 
 ### Ficha y capturas de la tienda
 
-- `rss/debian/rss2.metainfo.xml.in` es la ficha (AppStream): resumen,
+- `rss/debian/more-news.metainfo.xml.in` es la ficha (AppStream): resumen,
   descripción, categorías y capturas. `build-deb.sh` sustituye `@VERSION@` y
   `@DATE@` y la instala en `/usr/share/metainfo/`.
 - `rss/screenshots/*.png` son las capturas reales del producto (1600×900) que
@@ -358,7 +358,7 @@ la clave pública y un `rss2.list` con las instrucciones para el cliente.
   `python3 frontend/tools/preview-server.py` sirve el `dist/` y hace proxy al
   API, y el script entra con un usuario demo y captura Overview, el mapa, el
   buscador y System Status.
-- El icono sale de `windows/assets/rss2-logo.png` a 16–512 px (hicolor y
+- El icono sale de `windows/assets/more-news-logo.png` a 16–512 px (hicolor y
   pixmaps) en `make_icons`.
 
 ### Prueba de humo sin root
@@ -389,7 +389,7 @@ Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
 | SPA | embebida (`-tags webui`) | embebida (`-tags webui`) |
 | Servicios | WinSW | systemd |
 | WebView | WebView2 | WebKitGTK (o navegador) |
-| Datos | `%ProgramData%\RSS2` | `/var/lib/rss2` |
+| Datos | `%ProgramData%\MoreNews` | `/var/lib/more-news` |
 
 ## Límites conocidos
 
@@ -397,7 +397,7 @@ Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
   necesitan toolchain nativo y varios GB). Los endpoints `/api/tts/*` responden
   que el servicio no está disponible; el resto de la aplicación funciona.
 - **Modelos de IA**: no van dentro del `.deb`; se descargan con
-  `rss2ctl ai install`. La traducción NLLB-200 distilled está bajo CC BY-NC
+  `more-newsctl ai install`. La traducción NLLB-200 distilled está bajo CC BY-NC
   4.0: una distribución comercial necesita derechos compatibles o un modelo
   sustituto.
 - **Arquitectura**: `amd64`. Para ARM64 hay que compilar con
@@ -405,19 +405,19 @@ Requiere los binarios de servidor de PostgreSQL (`apt install postgresql`).
 - **Un solo equipo**: la caché es en memoria, no hay `remote-worker` ni
   réplicas; para monitorización se puede apuntar un Prometheus externo al API.
 - **pgvector**: la extensión la aporta la distribución y debe coincidir con la
-  versión mayor de PostgreSQL. Si `rss2ctl verify` la marca como ausente:
+  versión mayor de PostgreSQL. Si `more-newsctl verify` la marca como ausente:
   `sudo apt install postgresql-$(ls /usr/lib/postgresql | sort -V | tail -1)-pgvector`.
 
 ## Problemas frecuentes
 
 | Síntoma | Diagnóstico |
 |---|---|
-| `rss2-postgres` no arranca | `journalctl -u rss2-postgres -n 100`; `ls -l /var/lib/rss2/pgdata` |
-| `rss2-server` en bucle | `journalctl -u rss2-server -n 100`; suele ser `SECRET_KEY` vacío o la base caída |
-| `/health` no responde | `rss2ctl verify`; mira el puerto real con `rss2ctl url` |
+| `more-news-postgres` no arranca | `journalctl -u more-news-postgres -n 100`; `ls -l /var/lib/more-news/pgdata` |
+| `more-news-server` en bucle | `journalctl -u more-news-server -n 100`; suele ser `SECRET_KEY` vacío o la base caída |
+| `/health` no responde | `more-newsctl verify`; mira el puerto real con `more-newsctl url` |
 | La SPA carga en blanco | Borra la caché del navegador; el binario sirve `index.html` para rutas de React Router |
-| Error al aplicar el esquema | `/var/lib/rss2/logs/schema.log`; casi siempre falta `pgvector` |
-| Quiero ver los logs de un worker | `sudo rss2ctl logs rss2-scraper -f` |
-| Detección de idioma, NER, embeddings y traductor en «Parado» | Falta el pack de IA: `sudo rss2ctl ai install` (las unidades se saltan por `ConditionPathExists`) |
+| Error al aplicar el esquema | `/var/lib/more-news/logs/schema.log`; casi siempre falta `pgvector` |
+| Quiero ver los logs de un worker | `sudo more-newsctl logs more-news-scraper -f` |
+| Detección de idioma, NER, embeddings y traductor en «Parado» | Falta el pack de IA: `sudo more-newsctl ai install` (las unidades se saltan por `ConditionPathExists`) |
 | La App Center dice «potencialmente inseguro» | Es el aviso que pone a cualquier `.deb` instalado a mano; publica el paquete en un repositorio APT firmado (`rss/build-apt-repo.sh`) |
 | El panel dice que caben menos workers de los configurados | El límite lo pone la RAM libre (1,9 GB por worker); se recorta solo y se avisa |

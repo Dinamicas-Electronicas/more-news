@@ -1,4 +1,4 @@
-# RSS2 — Hoja de Ruta
+# More News — Hoja de Ruta
 
 > Vista de **qué existe**, **qué falta** y **en qué orden**.
 > El detalle técnico de cada corrección está en `REMEDIATION_PLAN.md`; el catálogo de problemas,

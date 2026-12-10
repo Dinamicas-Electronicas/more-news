@@ -1,4 +1,4 @@
-# RSS2 — prepara y comprueba el entorno de build en Windows 11.
+# More News — prepara y comprueba el entorno de build en Windows 11.
 #
 #   powershell -ExecutionPolicy Bypass -File .\preparar-entorno.ps1
 #   powershell -ExecutionPolicy Bypass -File .\preparar-entorno.ps1 -Instalar
@@ -86,7 +86,7 @@ function Test-Internet([string]$targetHost) {
 Refresh-Path
 
 Write-Host ""
-Write-Host "== Comprobando el entorno de build de RSS2" -ForegroundColor Cyan
+Write-Host "== Comprobando el entorno de build de More News" -ForegroundColor Cyan
 
 $admin = Test-Admin
 if ($admin) { Write-OK "ejecutando como administrador" } else { Write-Info "no es administrador (solo hace falta para -Instalar)" }

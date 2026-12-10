@@ -1,4 +1,4 @@
-# Cache Redis - RSS2
+# Cache Redis - More News
 
 ## Configuración
 

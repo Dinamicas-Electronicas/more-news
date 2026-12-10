@@ -1,5 +1,5 @@
 /**
- * RSS2 — Agregador multilingüe de noticias RSS
+ * More News — Agregador multilingüe de noticias RSS
  * Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
  * SPDX-License-Identifier: MIT
  */
@@ -8,7 +8,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* RSS2 Intelligence Center - Global Styles */
+/* More News Intelligence Center - Global Styles */
 
 /* Sin tipografias remotas: la edicion Windows funciona con Internet
  * desconectado y no debe llamar a fonts.googleapis.com en cada arranque. Si

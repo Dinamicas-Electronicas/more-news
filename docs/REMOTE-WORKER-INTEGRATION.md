@@ -8,7 +8,7 @@ locales (`FOR UPDATE SKIP LOCKED`).
 
 ```
 ┌────────────────────┐        WebSocket         ┌────────────────────┐
-│ Remote worker 1    │ ───────────────────────► │ Backend RSS2       │
+│ Remote worker 1    │ ───────────────────────► │ Backend More News       │
 │ (host externo)     │  ws://host:8080/ws/worker│ (systemd / WinSW)  │
 └────────────────────┘                          └────────────────────┘
 ┌────────────────────┐                                  ▲

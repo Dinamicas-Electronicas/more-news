@@ -1,4 +1,4 @@
-# Constitución del proyecto RSS2
+# Constitución del proyecto More News
 
 Principios obligatorios para cualquier cambio (código, compose o docs).
 Aprobados a partir del estado verificado del sistema en `rss/systemd/`,
@@ -40,7 +40,7 @@ Aprobados a partir del estado verificado del sistema en `rss/systemd/`,
 ## 3. Definición de terminado
 
 Un cambio está terminado cuando: compila en local y en nativo, `vet` limpio,
-verificado en vivo contra el stack (`rss2ctl`), y `specs/` actualizado
+verificado en vivo contra el stack (`more-newsctl`), y `specs/` actualizado
 si cambia comportamiento, contrato o topología.
 
 ---

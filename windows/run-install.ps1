@@ -1,4 +1,4 @@
-# RSS2 — ejecuta install.ps1 en un proceso aparte y deja un marcador de fin.
+# More News — ejecuta install.ps1 en un proceso aparte y deja un marcador de fin.
 #
 # Lo llama el instalador para poder mostrar el progreso mientras corre la
 # configuracion (PostgreSQL, migraciones y servicios). Escribe:

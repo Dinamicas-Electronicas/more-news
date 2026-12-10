@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -46,8 +46,8 @@ const navigation: Record<string, string> = {
     'System observability panel: worker status, processing queues, news ingestion and performance metrics.',
   'Administración de usuarios del sistema: creación, permisos, autenticación y gestión de acceso.':
     'System user administration: creation, permissions, authentication and access management.',
-  'Configuración global del sistema RSS2: parámetros de procesamiento, límites y opciones de funcionamiento.':
-    'Global RSS2 system configuration: processing parameters, limits and runtime options.',
+  'Configuración global del sistema More News: parámetros de procesamiento, límites y opciones de funcionamiento.':
+    'Global More News system configuration: processing parameters, limits and runtime options.',
 }
 
 export default navigation

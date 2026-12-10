@@ -19,11 +19,11 @@
 
 | Servicio | Imagen | Entrypoint | Dependencias |
 |----------|--------|------------|--------------|
-| `langdetect` | rss2-scheduler | langdetect_worker.py | db |
-| `translation-scheduler` | rss2-scheduler | translation_scheduler.py | db |
-| `translator` | rss2-translator | ctranslator_worker.py | db, redis, modelo |
-| `ner` | rss2-ner | ner_worker.py | db |
-| `embeddings` | rss2-embeddings | embeddings_worker.py | db, redis, modelo |
+| `langdetect` | more-news-scheduler | langdetect_worker.py | db |
+| `translation-scheduler` | more-news-scheduler | translation_scheduler.py | db |
+| `translator` | more-news-translator | ctranslator_worker.py | db, redis, modelo |
+| `ner` | more-news-ner | ner_worker.py | db |
+| `embeddings` | more-news-embeddings | embeddings_worker.py | db, redis, modelo |
 
 ## Contratos de base de datos
 

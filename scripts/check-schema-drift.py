@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -21,11 +21,11 @@ import re
 import subprocess
 import sys
 
-DB_NAME = os.environ.get("DB_NAME", "rss")
-DB_USER = os.environ.get("DB_USER", "rss")
+DB_NAME = os.environ.get("DB_NAME", "morenews")
+DB_USER = os.environ.get("DB_USER", "morenews")
 DB_HOST = os.environ.get("DB_HOST", "127.0.0.1")
 DB_PORT = os.environ.get("DB_PORT", "5432")
-DB_PASS = os.environ.get("DB_PASS", "rss")
+DB_PASS = os.environ.get("DB_PASS", "morenews")
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
 SCHEMA_FILE = os.environ.get("SCHEMA_FILE", "database/schema.sql")

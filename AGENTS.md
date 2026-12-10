@@ -1,16 +1,16 @@
-# RSS2 — Agent Instructions
+# More News — Agent Instructions
 
 ## Arquitectura
 
 - **Backend Go** (`backend/`): API + workers Go (scraper, discovery, topics,
-  wiki, related, sanitize, entityscan, event-clustering, rss2ctl).
+  wiki, related, sanitize, entityscan, event-clustering, more-newsctl).
 - **Ingestor Go** (`rss-ingestor-go/`): módulo aparte para la ingesta RSS.
 - **Workers Python** (`workers/`, `translator/`): ner, langdetect,
   translation-scheduler, embeddings, TTS y traductor NLLB.
 - **Frontend** (`frontend/`): React + Vite + TypeScript + Tailwind.
 - **PostgreSQL 16 + pgvector**: almacén principal.
 - **Caché**: en memoria por defecto; Redis opcional con `REDIS_URL`.
-- **Linux nativo**: unidades systemd `rss2-*` y `rss2ctl` (`rss/systemd/`).
+- **Linux nativo**: unidades systemd `more-news-*` y `more-newsctl` (`rss/systemd/`).
 - **Windows nativo**: servicios WinSW y PostgreSQL portable (`windows/`).
 - **Sin orquestadores ni servicios externos obligatorios.** La SPA va embebida
   en el binario del servidor con `-tags webui`.
@@ -18,10 +18,10 @@
 ### Linux nativo (`.deb`, systemd)
 
 - Paquete: `rss/build-deb.sh`; guía `docs/LINUX.md` y `rss/README.md`.
-- `rss2-server.service` sirve API + SPA en `127.0.0.1:8080` (o 8081-8099).
-- `rss2-postgres.service` mantiene un clúster privado en `127.0.0.1:55432`.
-- `rss2ctl` gestiona servicios, base de datos, IA, workers y diagnóstico.
-- `SECRET_KEY` y `TTS_API_KEY` viven en `/etc/rss2/rss2.env` (root:rss2, 0640).
+- `more-news-server.service` sirve API + SPA en `127.0.0.1:8080` (o 8081-8099).
+- `more-news-postgres.service` mantiene un clúster privado en `127.0.0.1:55432`.
+- `more-newsctl` gestiona servicios, base de datos, IA, workers y diagnóstico.
+- `SECRET_KEY` y `TTS_API_KEY` viven en `/etc/more-news/more-news.env` (root:morenews, 0640).
 - Los workers Go usan `WORKER_HEALTH_PORT` (18081-18085) para no chocar con el
   API en el mismo host.
 
@@ -30,7 +30,7 @@
 - `windows/build.ps1` compila los binarios con la SPA embebida.
 - `windows/install.ps1` registra servicios WinSW y PostgreSQL portable.
 - `windows/build-msi.ps1` + `installer-msi.wxs` generan el MSI (sin custom
-  actions): el servicio `RSS2Bootstrap` ejecuta `rss2ctl install --in-place`.
+  actions): el servicio `MoreNewsBootstrap` ejecuta `more-newsctl install --in-place`.
 - Guía: `docs/WINDOWS.md`; aceptación: `windows/VM-TEST.md`.
 
 ## Comandos de desarrollo
@@ -49,10 +49,10 @@ make parity      # diff textclean backend <-> ingestor
 ### Workers Go en local
 
 ```bash
-make run-scraper     DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss
-make run-discovery   DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss
-make run-topics      DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss
-make run-related     DB_HOST=localhost DB_PORT=5432 DB_NAME=rss DB_USER=rss DB_PASS=rss RELATED_SLEEP=10
+make run-scraper     DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews
+make run-discovery   DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews
+make run-topics      DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews
+make run-related     DB_HOST=localhost DB_PORT=5432 DB_NAME=morenews DB_USER=morenews DB_PASS=morenews RELATED_SLEEP=10
 # wiki: bin/wiki_worker (sin target en Makefile)
 ```
 
@@ -86,7 +86,7 @@ npm run build
   inglesa en `frontend/src/i18n/messages/*.ts`.
 - Fuera de React (hooks con `alert()`) se usa `translate()`.
 - Selector en `components/ui/LanguageSwitcher.tsx`; preferencia en
-  `localStorage` (`rss2_lang`).
+  `localStorage` (`morenews_lang`).
 - No hardcodees textos ni `'es-ES'`; usa el locale del hook.
 
 ### Windows
@@ -103,9 +103,9 @@ make windows
 
 ```bash
 ARCH=amd64 ./rss/build-deb.sh
-sudo apt install ./dist/rss2_<version>_amd64.deb
-rss2ctl status
-rss2ctl verify
+sudo apt install ./dist/more-news_<version>_amd64.deb
+more-newsctl status
+more-newsctl verify
 ./rss/tests/smoke-test.sh
 ```
 
@@ -154,8 +154,8 @@ rss2ctl verify
 
 ## Reset del corpus
 
-1. Parar servicios: `sudo rss2ctl stop`.
-2. Backup verificado: `sudo rss2ctl db backup`.
+1. Parar servicios: `sudo more-newsctl stop`.
+2. Backup verificado: `sudo more-newsctl db backup`.
 3. `TRUNCATE` noticias y estado derivado (`traducciones`, `tags`,
    `traduccion_embeddings`, `entity_*`, `event_clusters`, `eventos`,
    `noticia_clusters`, `related_noticias`, `news_topics`, `favoritos`, `tts_*`,
@@ -163,7 +163,7 @@ rss2ctl verify
    `fuentes_url`, `paises`, `categorias`, `idiomas_disponibles`, `users`,
    `user_*`, `config`.
 4. Reconstruir `feed_stats`.
-5. Arrancar `sudo rss2ctl start` y comprobar `rss2ctl status`.
+5. Arrancar `sudo more-newsctl start` y comprobar `more-newsctl status`.
 6. Re-sembrar feeds si hace falta: `./scripts/seed-feeds.sh`.
 
 ## Fuentes de verdad
@@ -178,8 +178,8 @@ rss2ctl verify
 ## Convenciones de BD
 
 - **Nunca borres `data/pgdata`** en producción; en Linux es
-  `/var/lib/rss2/pgdata`.
-- **Rota contraseñas** con `ALTER USER` y actualiza `rss2.env`.
+  `/var/lib/more-news/pgdata`.
+- **Rota contraseñas** con `ALTER USER` y actualiza `more-news.env`.
 - **TTS**: el DDL de `tts_*` debe estar sincronizado entre
   `database/schema.sql` y `workers/tts/schema.py`
   (`workers/tests/test_tts_schema_parity.py`).
@@ -188,7 +188,7 @@ rss2ctl verify
 
 | Directorio | Lenguaje | Rol |
 |---|---|---|
-| `backend/` | Go | API + workers Go + `rss2ctl` |
+| `backend/` | Go | API + workers Go + `more-newsctl` |
 | `rss-ingestor-go/` | Go | ingesta RSS |
 | `workers/` | Python | ner, langdetect, scheduler, embeddings, TTS |
 | `translator/` | Python | traductor NLLB/CTranslate2 |
@@ -204,7 +204,7 @@ rss2ctl verify
 - **Go**: `make test`.
 - **Frontend**: `npm test` (vitest).
 - **TTS**: `make tts-test` (pytest en `workers/tests`); integración con
-  `TEST_DATABASE_URL` (`make tts-test-db` crea `rss_tts_test`).
+  `TEST_DATABASE_URL` (`make tts-test-db` crea `morenews_tts_test`).
 - **Integración**: `rss/tests/smoke-test.sh` (Linux) y `windows/VM-TEST.md`.
 
 ## Remote workers

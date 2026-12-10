@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -33,7 +33,7 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
     }
     setLoading(true)
     try {
-      const result = await apiService.register('admin@rss2.local', 'admin', password)
+      const result = await apiService.register('admin@more-news.local', 'admin', password)
       localStorage.setItem('token', result.token)
       localStorage.setItem('user', JSON.stringify(result.user))
       try {
@@ -64,7 +64,7 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
           <div className="w-16 h-16 rounded-2xl bg-[#DFF3E8] flex items-center justify-center mx-auto mb-4 shadow-sm">
             <span className="text-2xl font-bold text-[#2E8F68]">R2</span>
           </div>
-          <h1 className="text-2xl font-bold text-[#1E2D26]">{t('Bienvenido a RSS2')}</h1>
+          <h1 className="text-2xl font-bold text-[#1E2D26]">{t('Bienvenido a More News')}</h1>
           <p className="text-sm text-[#6B7F75] mt-1">{t('Tu agregador de noticias del mundo')}</p>
         </div>
 
@@ -76,7 +76,7 @@ export function WelcomeWizard({ onComplete }: WelcomeWizardProps) {
             <div>
               <h2 className="font-semibold text-[#1E2D26]">{t('Pon tu contraseña de administrador')}</h2>
               <p className="text-xs text-[#6B7F75] mt-1">
-                {t('Solo la necesitas para administrar RSS2 en este equipo.')}
+                {t('Solo la necesitas para administrar More News en este equipo.')}
               </p>
             </div>
           </div>

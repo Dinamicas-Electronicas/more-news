@@ -1,7 +1,7 @@
-# RSS2 — comprobacion rapida de una instalacion Windows.
+# More News — comprobacion rapida de una instalacion Windows.
 #
 # Pensado para la VM de pruebas y para soporte:
-#   powershell -ExecutionPolicy Bypass -File verify.ps1 -AppDir "C:\Program Files\RSS2"
+#   powershell -ExecutionPolicy Bypass -File verify.ps1 -AppDir "C:\Program Files\MoreNews"
 #
 # Comprueba: servicios, API, PostgreSQL, version de pg_dump y volumen de datos.
 
@@ -9,11 +9,11 @@ param(
     [Parameter(Mandatory = $true)][string]$AppDir,
     [int]$Port = 8080,
     [int]$PgPort = 55432,
-    [string]$DbUser = "rss",
-    [string]$DbName = "rss",
+    [string]$DbUser = "morenews",
+    [string]$DbName = "morenews",
     [switch]$RequireDesktop,
     # Para diagnosticar una copia o un sandbox sin tocar la instalacion real.
-    # Por defecto: %ProgramData%\RSS2 y su rss2.env.
+    # Por defecto: %ProgramData%\MoreNews y su more-news.env.
     [string]$DataDir = "",
     [string]$EnvFile = "",
     [switch]$SkipServices
@@ -21,8 +21,8 @@ param(
 
 $ErrorActionPreference = "Continue"
 
-if (-not $DataDir) { $DataDir = Join-Path $env:ProgramData "RSS2" }
-if (-not $EnvFile) { $EnvFile = Join-Path $DataDir "rss2.env" }
+if (-not $DataDir) { $DataDir = Join-Path $env:ProgramData "MoreNews" }
+if (-not $EnvFile) { $EnvFile = Join-Path $DataDir "more-news.env" }
 $PgBin   = Join-Path $AppDir "pgsql\bin"
 $fails   = 0
 
@@ -38,15 +38,15 @@ function Check([string]$Name, [bool]$Ok, [string]$Detail = "") {
 Write-Host "== Servicios"
 $requiredServices = @()
 if (-not $SkipServices) {
-    $requiredServices = @("RSS2Postgres", "RSS2Server", "RSS2Ingestor", "RSS2Scraper", "RSS2Discovery",
-                          "RSS2Topics", "RSS2Wiki", "RSS2EventClustering")
+    $requiredServices = @("MoreNewsPostgres", "MoreNewsServer", "MoreNewsIngestor", "MoreNewsScraper", "MoreNewsDiscovery",
+                          "MoreNewsTopics", "MoreNewsWiki", "MoreNewsEventClustering")
     if (Test-Path (Join-Path $AppDir "ai\python.exe")) {
-        $requiredServices += @('RSS2Langdetect', 'RSS2Translator')
+        $requiredServices += @('MoreNewsLangdetect', 'MoreNewsTranslator')
         if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'ai\TRANSLATION_ONLY'))) {
-            $requiredServices += @('RSS2NER', 'RSS2Embeddings')
+            $requiredServices += @('MoreNewsNER', 'MoreNewsEmbeddings')
         }
     }
-    if (Test-Path (Join-Path $AppDir "ai\TTS_INSTALLED")) { $requiredServices += "RSS2TTS" }
+    if (Test-Path (Join-Path $AppDir "ai\TTS_INSTALLED")) { $requiredServices += "MoreNewsTTS" }
 } else {
     Write-Host "  INFO    comprobacion de servicios omitida (-SkipServices)" -ForegroundColor DarkGray
 }
@@ -71,13 +71,13 @@ foreach ($name in $requiredServices) {
 
 Write-Host "== API"
 if ($RequireDesktop) {
-    Check "RSS2.exe" (Test-Path -LiteralPath (Join-Path $AppDir 'RSS2.exe'))
+    Check "MoreNews.exe" (Test-Path -LiteralPath (Join-Path $AppDir 'MoreNews.exe'))
     Check "WebView2 privado" (Test-Path -LiteralPath (Join-Path $AppDir 'webview2\msedgewebview2.exe'))
 }
 try {
     $r = Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:$Port/health" -TimeoutSec 5
     Check "GET /health" ($r.StatusCode -eq 200) "[$($r.StatusCode)]"
-    if ($RequireDesktop) { Check "Identificador de RSS2 Desktop" ($r.Headers['X-RSS2-Desktop'] -eq '1') }
+    if ($RequireDesktop) { Check "Identificador de More News Desktop" ($r.Headers['X-MoreNews-Desktop'] -eq '1') }
 } catch {
     Check "GET /health" $false $_.Exception.Message
 }
@@ -96,7 +96,7 @@ if (Test-Path $pgIsReady) {
     Check "pg_isready" ($LASTEXITCODE -eq 0)
 }
 
-# rss2.env solo lo pueden leer SYSTEM/Administradores/NetworkService. Desde una
+# more-news.env solo lo pueden leer SYSTEM/Administradores/NetworkService. Desde una
 # cuenta estandar las comprobaciones de base de datos no son posibles: se
 # avisan y se sigue, en vez de dar la instalacion por rota.
 $envBody = $null

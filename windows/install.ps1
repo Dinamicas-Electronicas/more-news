@@ -1,9 +1,9 @@
-# RSS2 — instalacion como servicios de Windows (todo-en-uno).
+# More News — instalacion como servicios de Windows (todo-en-uno).
 #
 # Lo ejecuta el instalador Inno Setup despues de copiar los ficheros. Tambien
 # se puede ejecutar a mano (como administrador) para reparar una instalacion:
 #
-#   powershell -ExecutionPolicy Bypass -File install.ps1 -AppDir "C:\Program Files\RSS2"
+#   powershell -ExecutionPolicy Bypass -File install.ps1 -AppDir "C:\Program Files\MoreNews"
 #
 # Es idempotente: no borra datos y conserva la contrasena de PostgreSQL y
 # SECRET_KEY ya generadas. Los procesos se registran con WinSW (no con
@@ -26,18 +26,18 @@ $ErrorActionPreference = "Stop"
 
 $BinDir      = Join-Path $AppDir "bin"
 $PgBin       = Join-Path $AppDir "pgsql\bin"
-$DataDir     = Join-Path $env:ProgramData "RSS2"
+$DataDir     = Join-Path $env:ProgramData "MoreNews"
 $PgData      = Join-Path $DataDir "pgdata"
-$EnvFile     = Join-Path $DataDir "rss2.env"
+$EnvFile     = Join-Path $DataDir "more-news.env"
 $LogsDir     = Join-Path $DataDir "logs"
 $ServicesDir = Join-Path $DataDir "services"
 $WinSW       = Join-Path $BinDir "winsw.exe"
 $PgPort      = 55432
 $AppPort     = 8080
-$PgService   = "RSS2Postgres"
-$AppServices = @("RSS2TTS", "RSS2Translator", "RSS2Embeddings", "RSS2NER", "RSS2Langdetect",
-                 "RSS2EventClustering", "RSS2Wiki", "RSS2Topics", "RSS2Discovery", "RSS2Scraper",
-                 "RSS2Ingestor", "RSS2Server")
+$PgService   = "MoreNewsPostgres"
+$AppServices = @("MoreNewsTTS", "MoreNewsTranslator", "MoreNewsEmbeddings", "MoreNewsNER", "MoreNewsLangdetect",
+                 "MoreNewsEventClustering", "MoreNewsWiki", "MoreNewsTopics", "MoreNewsDiscovery", "MoreNewsScraper",
+                 "MoreNewsIngestor", "MoreNewsServer")
 
 function Write-Step([string]$msg) { Write-Host "== $msg" -ForegroundColor Cyan }
 function Fail([string]$msg) { throw $msg }
@@ -61,7 +61,7 @@ function Report([int]$Percent, [string]$Text) {
 if (-not (Test-Path (Join-Path $PgBin "initdb.exe"))) { Fail "No existe $PgBin (paquete incompleto)" }
 if (-not (Test-Path $WinSW)) { Fail "No existe $WinSW (falta el wrapper de servicios en el paquete)" }
 
-if (Test-Path -LiteralPath (Join-Path $AppDir 'RSS2.exe')) {
+if (Test-Path -LiteralPath (Join-Path $AppDir 'MoreNews.exe')) {
     $webViewDir = Join-Path $AppDir 'webview2'
     if (-not (Test-Path -LiteralPath (Join-Path $webViewDir 'msedgewebview2.exe'))) {
         Fail 'Falta el runtime privado de WebView2.'
@@ -92,7 +92,7 @@ New-Item -ItemType Directory -Force -Path `
     (Join-Path $DataDir "tts_voices"), (Join-Path $DataDir "tts_tmp"), `
     (Join-Path $DataDir "models") | Out-Null
 
-# rss2.env contiene la contrasena de PostgreSQL y SECRET_KEY: el resto de
+# more-news.env contiene la contrasena de PostgreSQL y SECRET_KEY: el resto de
 # usuarios locales no necesita leerlos. SIDs en vez de nombres para que
 # funcione en Windows en cualquier idioma.
 & icacls.exe $DataDir /inheritance:r `
@@ -100,7 +100,7 @@ New-Item -ItemType Directory -Force -Path `
 if ($LASTEXITCODE -ne 0) { Fail "No se pudo proteger el directorio de datos $DataDir" }
 
 # Diagnostico en cuenta estandar (WIN-06): los logs y el marcador de
-# instalacion se pueden leer sin elevar. rss2.env y pgdata siguen solo para
+# instalacion se pueden leer sin elevar. more-news.env y pgdata siguen solo para
 # SYSTEM/Administradores/NetworkService.
 & icacls.exe $LogsDir /grant:r "*S-1-5-32-545:(OI)(CI)(RX)" | Out-Null
 if ($LASTEXITCODE -ne 0) { Fail "No se pudieron hacer legibles los logs de $LogsDir" }
@@ -185,7 +185,7 @@ if (-not (Test-Path (Join-Path $PgData "PG_VERSION"))) {
     $pw = [System.Web.Security.Membership]::GeneratePassword(24, 6) -replace '[^A-Za-z0-9]', 'x'
     if (Test-Path -LiteralPath $PgData) { Fail "Ya existe $PgData sin PG_VERSION; se conserva para diagnóstico." }
     $programDataRoot = (Resolve-Path -LiteralPath $env:ProgramData).Path
-    $staging = Join-Path $programDataRoot ('RSS2-init-' + [Guid]::NewGuid().ToString('N'))
+    $staging = Join-Path $programDataRoot ('MoreNews-init-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $staging | Out-Null
     $installerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $pwFile = Join-Path $staging 'password.txt'
@@ -209,7 +209,7 @@ if (-not (Test-Path (Join-Path $PgData "PG_VERSION"))) {
 
         Add-Content -LiteralPath (Join-Path $cluster 'postgresql.conf') -Value @"
 
-# RSS2
+# More News
 listen_addresses = '127.0.0.1'
 port = $PgPort
 shared_buffers = 256MB
@@ -222,7 +222,7 @@ max_connections = 100
         Remove-Item -LiteralPath $pwFile -Force -ErrorAction SilentlyContinue
         $resolvedStaging = Get-Item -LiteralPath $staging -ErrorAction SilentlyContinue
         if ($resolvedStaging -and (Split-Path -Parent $resolvedStaging.FullName) -eq $programDataRoot -and
-            $resolvedStaging.Name -match '^RSS2-init-[0-9a-f]{32}$' -and
+            $resolvedStaging.Name -match '^MoreNews-init-[0-9a-f]{32}$' -and
             -not $resolvedStaging.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
             Remove-Item -LiteralPath $resolvedStaging.FullName -Recurse -Force
         }
@@ -237,22 +237,22 @@ if (-not (Test-Path $PgData)) { Fail "No existe $PgData" }
 # elevado). El servicio corre como LocalSystem/NetworkService: garantizar acceso.
 & icacls.exe $PgData /grant:r "*S-1-5-18:(OI)(CI)F" "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-20:(OI)(CI)F" | Out-Null
 
-# --- 2) configuracion (rss2.env) -------------------------------------------
+# --- 2) configuracion (more-news.env) -------------------------------------------
 Report 22 "Generando la configuracion"
 $envMap = Read-EnvFile $EnvFile
 if ($envMap.Count -eq 0) {
     if (-not $pw) {
-        Fail "Falta $EnvFile y la base ya existe: no se puede recuperar la contrasena. Restaura rss2.env o empieza de cero."
+        Fail "Falta $EnvFile y la base ya existe: no se puede recuperar la contrasena. Restaura more-news.env o empieza de cero."
     }
     $secret = -join ((1..48) | ForEach-Object { '{0:x}' -f (Get-Random -Maximum 16) })
 
     $envMap = [ordered]@{
         SERVER_HOST              = "127.0.0.1"
         SERVER_PORT              = "$AppPort"
-        DATABASE_URL             = "postgres://rss:$pw@127.0.0.1:$PgPort/rss?sslmode=disable"
+        DATABASE_URL             = "postgres://morenews:$pw@127.0.0.1:$PgPort/morenews?sslmode=disable"
         SECRET_KEY               = $secret
         REDIS_URL                = ""
-        RSS2_DATA_DIR            = $DataDir
+        MORENEWS_DATA_DIR            = $DataDir
         PG_BIN_DIR               = $PgBin
         WIKI_IMAGES_PATH         = (Join-Path $DataDir "wiki_images")
         TTS_AUDIO_PATH           = (Join-Path $DataDir "tts_audio")
@@ -272,8 +272,8 @@ if ($envMap.Count -eq 0) {
         # Workers Python (mismos nombres que usa el codigo)
         DB_HOST                  = "127.0.0.1"
         DB_PORT                  = "$PgPort"
-        DB_NAME                  = "rss"
-        DB_USER                  = "rss"
+        DB_NAME                  = "morenews"
+        DB_USER                  = "morenews"
         DB_PASS                  = $pw
         TARGET_LANGS             = "es"
         LANG_DETECT_BATCH        = "1000"
@@ -306,14 +306,14 @@ if ($envMap.Count -eq 0) {
 } else {
     Write-Step "Configuracion existente: se conserva $EnvFile"
     if ($newCluster) {
-        # Se borro pgdata pero quedo rss2.env: la contrasena nueva manda.
-        $envMap["DATABASE_URL"] = "postgres://rss:$pw@127.0.0.1:$PgPort/rss?sslmode=disable"
+        # Se borro pgdata pero quedo more-news.env: la contrasena nueva manda.
+        $envMap["DATABASE_URL"] = "postgres://morenews:$pw@127.0.0.1:$PgPort/morenews?sslmode=disable"
         $envMap["DB_PASS"] = $pw
     }
     # Claves nuevas que no existian en instalaciones anteriores.
     if (-not $envMap.Contains("SERVER_HOST"))            { $envMap["SERVER_HOST"] = "127.0.0.1" }
     if (-not $envMap.Contains("PG_BIN_DIR"))             { $envMap["PG_BIN_DIR"] = $PgBin }
-    if (-not $envMap.Contains("RSS2_DATA_DIR"))          { $envMap["RSS2_DATA_DIR"] = $DataDir }
+    if (-not $envMap.Contains("MORENEWS_DATA_DIR"))          { $envMap["MORENEWS_DATA_DIR"] = $DataDir }
     if (-not $envMap.Contains("WIKI_IMAGES_PATH"))       { $envMap["WIKI_IMAGES_PATH"] = (Join-Path $DataDir "wiki_images") }
     if (-not $envMap.Contains("TTS_AUDIO_PATH"))         { $envMap["TTS_AUDIO_PATH"] = (Join-Path $DataDir "tts_audio") }
     if (-not $envMap.Contains("EMB_HOST"))               { $envMap["EMB_HOST"] = "127.0.0.1" }
@@ -326,15 +326,15 @@ if ((Test-Path -LiteralPath (Join-Path $AppDir 'ai\TTS_INSTALLED')) -and -not $e
 Save-EnvFile $EnvFile $envMap
 
 # La ventana de escritorio (windows\desktop\main.cpp) apunta a
-# http://127.0.0.1:8080 de forma fija: no puede leer rss2.env (es un secreto).
+# http://127.0.0.1:8080 de forma fija: no puede leer more-news.env (es un secreto).
 # Si alguien cambia SERVER_PORT a mano, la app abriria un puerto vacio.
-if ((Test-Path -LiteralPath (Join-Path $AppDir 'RSS2.exe')) -and
+if ((Test-Path -LiteralPath (Join-Path $AppDir 'MoreNews.exe')) -and
     $envMap['SERVER_PORT'] -and $envMap['SERVER_PORT'] -ne "$AppPort") {
-    Fail "SERVER_PORT=$($envMap['SERVER_PORT']) en $EnvFile, pero RSS2.exe abre el puerto $AppPort. Usa $AppPort o la variante -CoreOnly."
+    Fail "SERVER_PORT=$($envMap['SERVER_PORT']) en $EnvFile, pero MoreNews.exe abre el puerto $AppPort. Usa $AppPort o la variante -CoreOnly."
 }
 
 # Retirar el archivo de versiones anteriores que duplicaba credenciales.
-$legacyEnv = Join-Path $BinDir "rss2-env.cmd"
+$legacyEnv = Join-Path $BinDir "more-news-env.cmd"
 if (Test-Path -LiteralPath $legacyEnv) { Remove-Item -LiteralPath $legacyEnv -Force }
 
 $dbUrl = $envMap["DATABASE_URL"]
@@ -364,12 +364,12 @@ $env:PGPASSWORD = $dbPass
 $env:PGCLIENTENCODING = "UTF8"
 
 # --- 4) base y esquema monolítico -------------------------------------------
-$exists = & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='rss'"
+$exists = & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d postgres -tAc "SELECT 1 FROM pg_database WHERE datname='morenews'"
 if ($LASTEXITCODE -ne 0) { Fail "No se pudo consultar la lista de bases" }
 $freshDatabase = (($exists | Out-String).Trim() -ne "1")
 if ($freshDatabase) {
-    Write-Step "Creando base rss"
-    & "$PgBin\createdb.exe" -h 127.0.0.1 -p $PgPort -U rss rss
+    Write-Step "Creando base morenews"
+    & "$PgBin\createdb.exe" -h 127.0.0.1 -p $PgPort -U morenews morenews
     if ($LASTEXITCODE -ne 0) { Fail "createdb fallo" }
 }
 
@@ -378,19 +378,19 @@ $seedFile   = Join-Path $AppDir "database\seed\core.sql"
 if (-not (Test-Path -LiteralPath $schemaFile)) { Fail "Falta database\schema.sql en el paquete" }
 if (-not (Test-Path -LiteralPath $seedFile))   { Fail "Falta database\seed\core.sql en el paquete" }
 
-$hasSchema = (& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -tAc "SELECT to_regclass('app.schema') IS NOT NULL" | Out-String).Trim()
+$hasSchema = (& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -tAc "SELECT to_regclass('app.schema') IS NOT NULL" | Out-String).Trim()
 if ($hasSchema -ne "t") {
     if (-not $freshDatabase) {
-        Fail "La base existente no usa el esquema monolítico. Desinstala, borra C:\ProgramData\RSS2 y vuelve a instalar esta versión."
+        Fail "La base existente no usa el esquema monolítico. Desinstala, borra C:\ProgramData\MoreNews y vuelve a instalar esta versión."
     }
     Write-Step "Aplicando el esquema monolítico"
     Report 45 "Aplicando el esquema de la base"
-    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -v ON_ERROR_STOP=1 -q -f $schemaFile
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -v ON_ERROR_STOP=1 -q -f $schemaFile
     if ($LASTEXITCODE -ne 0) { Fail "database\schema.sql falló (ver $LogsDir\install.log)" }
-    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -v ON_ERROR_STOP=1 -q -f $seedFile
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -v ON_ERROR_STOP=1 -q -f $seedFile
     if ($LASTEXITCODE -ne 0) { Fail "database\seed\core.sql falló (ver $LogsDir\install.log)" }
     $schemaHash = (Get-FileHash -LiteralPath $schemaFile -Algorithm SHA256).Hash.ToLowerInvariant()
-    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -q -c "UPDATE app.schema SET sha256='$schemaHash', applied_at=now() WHERE id" | Out-Null
+    & "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -q -c "UPDATE app.schema SET sha256='$schemaHash', applied_at=now() WHERE id" | Out-Null
     Report 60 "Esquema aplicado"
 } else {
     Write-Step "Esquema monolítico existente; se conserva"
@@ -399,7 +399,7 @@ if ($hasSchema -ne "t") {
 
 $seedMarker = Join-Path $DataDir "feeds-initialized"
 if (-not $SkipSeed -and -not (Test-Path -LiteralPath $seedMarker)) {
-    $feedCount = (& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -tAc "SELECT count(*) FROM feeds;" | Out-String).Trim()
+    $feedCount = (& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -tAc "SELECT count(*) FROM feeds;" | Out-String).Trim()
     if ($LASTEXITCODE -ne 0) { Fail "No se pudo comprobar la tabla de feeds" }
     if ($feedCount -eq "0" -and -not (Test-Path (Join-Path $DataDir "install-ok.txt"))) {
         Write-Step "Sembrando feeds"
@@ -419,7 +419,7 @@ if (Test-Path (Join-Path $AppDir "ai\models\nllb-ct2\model.bin")) {
     $flagKeys = "'sql_translation_scheduler', 'sql_related', 'sql_cooccurrences'"
 }
 Write-Step "Activando trabajos SQL"
-& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U rss -d rss -v ON_ERROR_STOP=1 -q -c @"
+& "$PgBin\psql.exe" -h 127.0.0.1 -p $PgPort -U morenews -d morenews -v ON_ERROR_STOP=1 -q -c @"
 UPDATE app.feature_flags SET enabled = true WHERE key IN ($flagKeys);
 "@
 if ($LASTEXITCODE -ne 0) {
@@ -452,7 +452,7 @@ function Install-WinSWService {
     Remove-Item $svcExe -Force -ErrorAction SilentlyContinue
     Copy-Item $WinSW $svcExe -Force
 
-    $pairs = Select-RSS2ServiceEnv -Map $envMap -AllowSecrets:$AllowSecrets -EnvFile $EnvFile
+    $pairs = Select-MoreNewsServiceEnv -Map $envMap -AllowSecrets:$AllowSecrets -EnvFile $EnvFile
     foreach ($k in $ExtraEnv.Keys) { $pairs[$k] = [string]$ExtraEnv[$k] }
     if ($HealthPort -gt 0) { $pairs["WORKER_HEALTH_PORT"] = "$HealthPort" }
 
@@ -466,7 +466,7 @@ function Install-WinSWService {
         Env         = $pairs
     }
 
-    $xml = New-RSS2ServiceXml @serviceXmlArgs -Account $ServiceAccount
+    $xml = New-MoreNewsServiceXml @serviceXmlArgs -Account $ServiceAccount
     [System.IO.File]::WriteAllText($svcXml, $xml, (New-Object System.Text.UTF8Encoding($false)))
 
     Write-Host "   registrando $Id"
@@ -481,7 +481,7 @@ function Install-WinSWService {
         # La cuenta configurada no se pudo aplicar en este equipo: se degrada a
         # LocalSystem para no dejar la instalacion a medias, y se registra.
         Write-Warning "No se pudo registrar $Id con la cuenta $ServiceAccount; se usa LocalSystem."
-        [System.IO.File]::WriteAllText($svcXml, (New-RSS2ServiceXml @serviceXmlArgs -Account ""), (New-Object System.Text.UTF8Encoding($false)))
+        [System.IO.File]::WriteAllText($svcXml, (New-MoreNewsServiceXml @serviceXmlArgs -Account ""), (New-Object System.Text.UTF8Encoding($false)))
         Add-Content -LiteralPath (Join-Path $LogsDir "install.log") `
             -Value "AVISO: $Id corre como LocalSystem (no se pudo aplicar $ServiceAccount)."
         & $svcExe install | Out-Null
@@ -530,18 +530,18 @@ function Install-WinSWService {
 Write-Step "Registrando servicios de la aplicacion"
 Report 70 "Registrando los 12 servicios"
 
-Install-WinSWService -Id "RSS2Server" -Exe (Join-Path $BinDir "server.exe") -Arguments "" `
-    -WorkDir $BinDir -Description "RSS2 API + SPA + scheduler SQL" -AllowSecrets
+Install-WinSWService -Id "MoreNewsServer" -Exe (Join-Path $BinDir "server.exe") -Arguments "" `
+    -WorkDir $BinDir -Description "More News API + SPA + scheduler SQL" -AllowSecrets
 
-Install-WinSWService -Id "RSS2Ingestor" -Exe (Join-Path $BinDir "rss-ingestor.exe") -Arguments "" `
-    -WorkDir $BinDir -Description "RSS2 ingestor RSS"
+Install-WinSWService -Id "MoreNewsIngestor" -Exe (Join-Path $BinDir "rss-ingestor.exe") -Arguments "" `
+    -WorkDir $BinDir -Description "More News ingestor RSS"
 
 $goWorkers = @(
-    @("RSS2Scraper",         "scraper.exe",          "RSS2 scraper (contenido de noticias)", 18081),
-    @("RSS2Discovery",       "discovery.exe",        "RSS2 descubrimiento de feeds",         18082),
-    @("RSS2Topics",          "topics.exe",           "RSS2 clasificacion por topics",        18083),
-    @("RSS2Wiki",            "wiki_worker.exe",      "RSS2 resumenes de Wikipedia",          18084),
-    @("RSS2EventClustering", "event_clustering.exe", "RSS2 agrupacion de eventos",           18085)
+    @("MoreNewsScraper",         "scraper.exe",          "More News scraper (contenido de noticias)", 18081),
+    @("MoreNewsDiscovery",       "discovery.exe",        "More News descubrimiento de feeds",         18082),
+    @("MoreNewsTopics",          "topics.exe",           "More News clasificacion por topics",        18083),
+    @("MoreNewsWiki",            "wiki_worker.exe",      "More News resumenes de Wikipedia",          18084),
+    @("MoreNewsEventClustering", "event_clustering.exe", "More News agrupacion de eventos",           18085)
 )
 foreach ($w in $goWorkers) {
     Install-WinSWService -Id $w[0] -Exe (Join-Path $BinDir $w[1]) -Arguments "" `
@@ -557,7 +557,7 @@ if (Test-Path $AiPython) {
     $AiRunner = Join-Path $AppDir 'ai\run-worker.py'
     $AiModels = Join-Path $AppDir 'ai\models'
     $translationOnly = Test-Path -LiteralPath (Join-Path $AppDir 'ai\TRANSLATION_ONLY')
-    if (-not (Test-Path -LiteralPath $AiRunner)) { Fail 'Falta el lanzador de workers Python de RSS2' }
+    if (-not (Test-Path -LiteralPath $AiRunner)) { Fail 'Falta el lanzador de workers Python de More News' }
     $requiredModels = @('nllb-ct2\model.bin', 'nllb-tokenizer\tokenizer_config.json')
     if (-not $translationOnly) { $requiredModels += 'embeddings\modules.json' }
     foreach ($file in $requiredModels) {
@@ -567,10 +567,10 @@ if (Test-Path $AiPython) {
     }
 
     $aiWorkers = @()
-    $aiWorkers += ,@('RSS2Langdetect', 'langdetect_worker', 'RSS2 deteccion de idioma')
+    $aiWorkers += ,@('MoreNewsLangdetect', 'langdetect_worker', 'More News deteccion de idioma')
     if (-not $translationOnly) {
-        $aiWorkers += ,@('RSS2NER', 'ner_worker', 'RSS2 NER (entidades)')
-        $aiWorkers += ,@('RSS2Embeddings', 'embeddings_worker', 'RSS2 embeddings')
+        $aiWorkers += ,@('MoreNewsNER', 'ner_worker', 'More News NER (entidades)')
+        $aiWorkers += ,@('MoreNewsEmbeddings', 'embeddings_worker', 'More News embeddings')
     }
     foreach ($w in $aiWorkers) {
         $entry = Join-Path $AiApp ('workers\{0}.py' -f $w[1])
@@ -582,9 +582,9 @@ if (Test-Path $AiPython) {
             }
     }
 
-    Install-WinSWService -Id 'RSS2Translator' -Exe $AiPython `
+    Install-WinSWService -Id 'MoreNewsTranslator' -Exe $AiPython `
         -Arguments ('"{0}" translator workers.ctranslator_worker' -f $AiRunner) -WorkDir $AiTr `
-        -Description 'RSS2 traductor NLLB' -ExtraEnv @{
+        -Description 'More News traductor NLLB' -ExtraEnv @{
             HF_HUB_OFFLINE = '1'
             CT2_TOKENIZER_PATH = (Join-Path $AiModels 'nllb-tokenizer')
             CT2_DEVICE = 'cpu'
@@ -594,8 +594,8 @@ if (Test-Path $AiPython) {
         }
 
     if (Test-Path (Join-Path $AppDir "ai\TTS_INSTALLED")) {
-        Install-WinSWService -Id "RSS2TTS" -Exe $AiPython -Arguments ('"{0}" app workers.tts_worker' -f $AiRunner) `
-            -WorkDir $AiApp -Description "RSS2 sintesis de voz" -AllowSecrets -ExtraEnv @{
+        Install-WinSWService -Id "MoreNewsTTS" -Exe $AiPython -Arguments ('"{0}" app workers.tts_worker' -f $AiRunner) `
+            -WorkDir $AiApp -Description "More News sintesis de voz" -AllowSecrets -ExtraEnv @{
                 HF_HUB_OFFLINE = '1'
                 HF_HOME = (Join-Path $AiModels 'hf')
                 NLTK_DATA = (Join-Path $AiModels 'nltk')
@@ -610,7 +610,7 @@ if (Test-Path $AiPython) {
 # --- 6) comprobacion --------------------------------------------------------
 # El API corre como NetworkService y necesita arrancar/parar los servicios
 # desde el panel de Sistema. Se concede solo START/STOP (RP/WP).
-function Grant-RSS2ServiceControl {
+function Grant-MoreNewsServiceControl {
     param([string]$Name)
     if (-not (Get-Service -Name $Name -ErrorAction SilentlyContinue)) { return }
     $sd = (& sc.exe sdshow $Name) -join ''
@@ -623,7 +623,7 @@ function Grant-RSS2ServiceControl {
     }
 }
 Report 82 "Concediendo control de servicios al panel"
-foreach ($svcName in @($PgService) + $AppServices) { Grant-RSS2ServiceControl $svcName }
+foreach ($svcName in @($PgService) + $AppServices) { Grant-MoreNewsServiceControl $svcName }
 
 Report 85 "Servicios registrados; comprobando el API"
 Write-Step "Comprobando la API en http://127.0.0.1:$AppPort/health"
@@ -638,18 +638,18 @@ for ($i = 0; $i -lt 120; $i++) {
 
 if (-not $ok) {
     Write-Host ""
-    Write-Host "== Ultimas lineas de $LogsDir\RSS2Server.err.log" -ForegroundColor Yellow
-    $errLog = Join-Path $LogsDir "RSS2Server.err.log"
+    Write-Host "== Ultimas lineas de $LogsDir\MoreNewsServer.err.log" -ForegroundColor Yellow
+    $errLog = Join-Path $LogsDir "MoreNewsServer.err.log"
     if (Test-Path $errLog) { Get-Content $errLog -Tail 40 | Write-Host }
     Fail "La API no respondio en 120 s. Revisa $LogsDir"
 }
 
 Set-Content -Path (Join-Path $DataDir "install-ok.txt") -Encoding ascii `
-    -Value ("installed_at=" + (Get-Date).ToString("s") + "`napp_dir=$AppDir`nport=$AppPort`nservice_account=$ServiceAccount`nservice_account_effective=" + ((Get-CimInstance Win32_Service -Filter "Name='RSS2Server'" -ErrorAction SilentlyContinue).StartName))
+    -Value ("installed_at=" + (Get-Date).ToString("s") + "`napp_dir=$AppDir`nport=$AppPort`nservice_account=$ServiceAccount`nservice_account_effective=" + ((Get-CimInstance Win32_Service -Filter "Name='MoreNewsServer'" -ErrorAction SilentlyContinue).StartName))
 # El marcador lo lee verify.ps1 desde una cuenta estandar.
 & icacls.exe (Join-Path $DataDir "install-ok.txt") /grant "*S-1-5-32-545:(R)" | Out-Null
 
 Write-Host ""
-Write-Host "RSS2 listo: http://127.0.0.1:$AppPort" -ForegroundColor Green
+Write-Host "More News listo: http://127.0.0.1:$AppPort" -ForegroundColor Green
 Report 100 "Instalacion completada"
 try { Stop-Transcript | Out-Null } catch { }

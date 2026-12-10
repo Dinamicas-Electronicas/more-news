@@ -1,4 +1,4 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -72,7 +72,7 @@ credentials.json
 service-account.json
 
 # ==================================================================================
-# RSS2 Data & Models (downloaded at runtime)
+# More News Data & Models (downloaded at runtime)
 # ==================================================================================
 # ML Models - downloaded/converted by workers
 models/
@@ -166,7 +166,7 @@ backend/internal/webui/dist/
 # ==================================================================================
 # Copia del repositorio que se uso como fuente de la linea base (spec 11).
 # Se registra su huella en specs/11-windows-desktop/spec.md, no el fichero.
-/rss2-src.zip
+/more-news-src.zip
 
 
 # Binarios sueltos generados por 'go build ./cmd/x' en la raiz (los del

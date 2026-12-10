@@ -1,6 +1,6 @@
 # Architecture 01 — Contexto del Sistema
 
-## Sistema: RSS2
+## Sistema: More News
 
 Agregador multilingüe de noticias RSS que ingiere feeds, detecta idioma, traduce automáticamente al español usando NLLB, y proporciona búsqueda, alertas de picos de actividad y frontend React.
 
@@ -25,7 +25,7 @@ Agregador multilingüe de noticias RSS que ingiere feeds, detecta idioma, traduc
 ## Fronteras de confianza
 
 ```
-[Internet] --- RSS Feeds ---> [RSS2 Ingestor]
+[Internet] --- RSS Feeds ---> [More News Ingestor]
                                     |
                                     v
                               [Base de Datos]

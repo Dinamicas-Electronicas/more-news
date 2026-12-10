@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -133,8 +133,8 @@ const admin: Record<string, string> = {
     'System status',
   'Exportar CSV':
     'Export CSV',
-  'Falta configurar RSS2_GPU_PACK_URL':
-    'RSS2_GPU_PACK_URL is not configured',
+  'Falta configurar MORENEWS_GPU_PACK_URL':
+    'MORENEWS_GPU_PACK_URL is not configured',
   'Fecha de registro':
     'Registration date',
   'Feeds (CSV por país)':

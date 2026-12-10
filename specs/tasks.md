@@ -87,14 +87,14 @@ Estado global. El detalle y la evidencia están en cada `specs/NN-*/spec.md`.
       llegaba a umbral. `alertas.periodo` DATE→TIMESTAMP (migración
       idempotente en el arranque). Verificado: 29 alertas, `ratio`
       coherente con `hits/baseline`.
-- [x] Activados `wiki` y `topics` (reutilizan imagen `rss2-backend`, sin
+- [x] Activados `wiki` y `topics` (reutilizan imagen `more-news-backend`, sin
       build extra; `build script.wiki` queda legacy por contexto raíz pesado).
       Wiki enriquece (`Putin` ya tiene `wiki_summary`); topics procesa
       500/batch (`news_topics` creciendo).
 - [x] Eliminado `backend/cmd/main.go` roto (importaba paquete main; rompía
       `go vet ./...`). `build script` compila cada `cmd/*` por separado.
 - [x] Activados `related`, `qdrant-worker`, `scraper`, `discovery`
-      (2026-09-14, reutilizan `rss2-backend` + `entrypoint`, todos
+      (2026-09-14, reutilizan `more-news-backend` + `entrypoint`, todos
       `healthy`): related 6000+ filas, qdrant subiendo a `news_vectors`,
       scraper enriqueciendo, discovery en espera (`fuentes_url` vacía).
 - [x] Embeddings local (servicio `embeddings`, `build script.embeddings`,

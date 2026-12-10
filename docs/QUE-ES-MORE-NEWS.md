@@ -1,6 +1,6 @@
-# Qué es RSS2 (explicado con calma)
+# Qué es More News (explicado con calma)
 
-Este documento cuenta, sin entrar en detalles de programación, qué hace RSS2,
+Este documento cuenta, sin entrar en detalles de programación, qué hace More News,
 qué ocurre desde que un medio publica una noticia hasta que la ves en pantalla,
 y qué puedes hacer en cada parte de la aplicación. Si solo quieres instalarlo,
 el [`README`](../README.md) es más corto.
@@ -10,11 +10,11 @@ el [`README`](../README.md) es más corto.
 ## 1. La idea en dos minutos
 
 Un medio de comunicación publica sus noticias en un «canal» (RSS) al que
-cualquiera puede suscribirse. RSS2 se suscribe a muchísimos canales a la vez,
+cualquiera puede suscribirse. More News se suscribe a muchísimos canales a la vez,
 recoge lo que publican y lo organiza en una sola aplicación.
 
 El problema es que esos canales están en decenas de idiomas y producen más
-noticias de las que una persona puede leer. RSS2 hace el trabajo pesado:
+noticias de las que una persona puede leer. More News hace el trabajo pesado:
 
 1. **Recoge** las noticias nuevas.
 2. **Averigua en qué idioma están**.
@@ -30,7 +30,7 @@ Todo ocurre en tu ordenador. No hay una empresa en medio decidiendo qué ves.
 
 ## 2. El problema, con un poco más de detalle
 
-Antes de RSS2, seguir la actualidad de verdad implica:
+Antes de More News, seguir la actualidad de verdad implica:
 
 - Abrir diez o veinte webs cada mañana.
 - Aceptar que lo que publica un medio en noruego, chino o árabe no lo vas a
@@ -39,18 +39,18 @@ Antes de RSS2, seguir la actualidad de verdad implica:
 - Depender de un algoritmo que decide qué es «importante» para ti, muchas veces
   para que pases más tiempo en una aplicación.
 
-RSS2 no intenta sustituir a los medios: los lee por ti y te da el control. Tú
+More News no intenta sustituir a los medios: los lee por ti y te da el control. Tú
 decides qué fuentes entran, qué temas te interesan y qué quieres guardar.
 
 ---
 
 ## 3. El recorrido de una noticia
 
-Cuando un medio publica algo, esto es lo que ocurre dentro de RSS2:
+Cuando un medio publica algo, esto es lo que ocurre dentro de More News:
 
 ### 3.1 Se recoge la noticia
 
-RSS2 consulta cada canal cada pocos minutos. Si hay una noticia nueva, la
+More News consulta cada canal cada pocos minutos. Si hay una noticia nueva, la
 guarda con su título, resumen, enlace, fecha e imagen. Las fechas se normalizan
 a hora universal (UTC) para que el orden sea correcto aunque el medio esté en
 otro huso horario.
@@ -60,7 +60,7 @@ y `http://medio.com/a` es la misma, y no se guarda dos veces.
 
 ### 3.2 Se descarga el artículo completo
 
-Muchos canales solo publican un titular y un resumen. RSS2 visita la página de
+Muchos canales solo publican un titular y un resumen. More News visita la página de
 la noticia y guarda el texto completo (si el medio lo permite), para que puedas
 leerla sin salir de la aplicación.
 
@@ -83,11 +83,11 @@ La traducción es local: no se envía el texto a ningún servicio externo.
 
 Un modelo de lenguaje (spaCy) lee la noticia y marca las entidades: «Pedro
 Sánchez», «Naciones Unidas», «Ucrania», «el Banco Central Europeo». Con eso
-RSS2 puede construir la página de cada entidad y avisarte cuando aparece mucho.
+More News puede construir la página de cada entidad y avisarte cuando aparece mucho.
 
 ### 3.6 Se clasifica por tema y país
 
-RSS2 asigna la noticia a categorías (Política, Economía, Tecnología, Deportes…)
+More News asigna la noticia a categorías (Política, Economía, Tecnología, Deportes…)
 y, cuando puede deducirlo, a un país. Eso alimenta los filtros de la portada.
 
 ### 3.7 Se calculan relaciones y vectores
@@ -102,7 +102,7 @@ palabras distintas. Gracias a eso:
 
 ### 3.8 Se generan alertas
 
-RSS2 compara cuántas veces aparece una entidad en una hora con lo habitual en
+More News compara cuántas veces aparece una entidad en una hora con lo habitual en
 esa misma entidad. Si un nombre aparece mucho más de lo normal, crea una
 **alerta**. Así te enteras de un tema que está empezando a moverse sin tener
 que estar mirando.
@@ -177,14 +177,14 @@ Aquí se gestionan los canales. Puedes:
 - **Favoritos**: un corazón en cada noticia. Es tu marcador rápido.
 - **Listas**: agrupaciones con nombre («Para el lunes», «Investigación»,
   «Tecnología») para organizar lecturas.
-- **Sugerencias**: RSS2 propone noticias parecidas a lo que guardas.
+- **Sugerencias**: More News propone noticias parecidas a lo que guardas.
 
 ### Noticiario (voz)
 
 Permite crear un boletín hablado:
 
 1. Buscas las noticias que quieres incluir.
-2. RSS2 prepara un guion ordenado.
+2. More News prepara un guion ordenado.
 3. Lo revisas y lo ajustas.
 4. Se genera el audio con una voz.
 5. Puedes escucharlo o descargarlo.
@@ -222,7 +222,7 @@ dirección.
 
 ### ¿Qué significa «traducido»?
 
-En RSS2, una noticia está «traducida» cuando su texto ya está disponible en
+En More News, una noticia está «traducida» cuando su texto ya está disponible en
 español, bien porque el medio publica en español, bien porque el traductor la
 ha convertido. No es lo mismo que «tener una fila en la tabla de
 traducciones»: las noticias que ya nacen en español no necesitan traducción y
@@ -250,7 +250,7 @@ elegida a mano: es una señal estadística de que algo se está moviendo.
 
 ---
 
-## 6. Las dos formas de usar RSS2
+## 6. Las dos formas de usar More News
 
 | Edición | Para quién | Cómo se instala |
 |---|---|---|
@@ -270,7 +270,7 @@ Documentación técnica de cada una:
 
 ---
 
-## 7. Lo que RSS2 no hace
+## 7. Lo que More News no hace
 
 Para que no haya sorpresas:
 

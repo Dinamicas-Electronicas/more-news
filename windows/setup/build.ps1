@@ -1,11 +1,11 @@
-# RSS2 — compila la ventana nativa del instalador (F3).
+# More News — compila la ventana nativa del instalador (F3).
 #
-#   .\windows\setup\build.ps1 -Rss2Ctl ..\..\dist\windows\payload-desktop\bin\rss2ctl.exe
+#   .\windows\setup\build.ps1 -MoreNewsCtl ..\..\dist\windows\payload-desktop\bin\more-newsctl.exe
 #
-# Salida: dist\windows\setup\rss2-setup.exe + rss2ctl.exe + logo/icono.
+# Salida: dist\windows\setup\more-news-setup.exe + more-newsctl.exe + logo/icono.
 param(
     [string]$OutDir = "",
-    [string]$Rss2Ctl = "",
+    [string]$MoreNewsCtl = "",
     [switch]$SkipCtl
 )
 
@@ -23,7 +23,7 @@ if (Test-Path $vswhere) {
     }
 }
 
-$exe = Join-Path $OutDir "rss2-setup.exe"
+$exe = Join-Path $OutDir "more-news-setup.exe"
 $res = Join-Path $OutDir "setup.res"
 Push-Location $PSScriptRoot
 try {
@@ -39,13 +39,13 @@ try {
         (Join-Path $PSScriptRoot "main.cpp") "$res" `
         /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
         gdiplus.lib comctl32.lib shell32.lib ole32.lib shlwapi.lib advapi32.lib user32.lib gdi32.lib
-    if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar rss2-setup.exe" }
+    if ($LASTEXITCODE -ne 0) { throw "No se pudo compilar more-news-setup.exe" }
 } finally {
     Pop-Location
 }
 
 $assets = Join-Path $Root "windows\assets"
-foreach ($name in @("rss2-logo.png", "rss2.ico")) {
+foreach ($name in @("more-news-logo.png", "more-news.ico")) {
     $dst = Join-Path $OutDir $name
     try {
         Copy-Item (Join-Path $assets $name) $dst -Force -ErrorAction Stop
@@ -56,9 +56,9 @@ foreach ($name in @("rss2-logo.png", "rss2.ico")) {
     }
 }
 if (-not $SkipCtl) {
-    if (-not $Rss2Ctl) { $Rss2Ctl = Join-Path $Root "dist\windows\payload-desktop\bin\rss2ctl.exe" }
-    if (-not (Test-Path $Rss2Ctl)) { throw "Falta rss2ctl.exe: $Rss2Ctl" }
-    Copy-Item $Rss2Ctl $OutDir -Force
+    if (-not $MoreNewsCtl) { $MoreNewsCtl = Join-Path $Root "dist\windows\payload-desktop\bin\more-newsctl.exe" }
+    if (-not (Test-Path $MoreNewsCtl)) { throw "Falta more-newsctl.exe: $MoreNewsCtl" }
+    Copy-Item $MoreNewsCtl $OutDir -Force
 }
 
 Write-Host "Instalador nativo: $exe"

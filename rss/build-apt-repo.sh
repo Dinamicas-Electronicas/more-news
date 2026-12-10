@@ -10,10 +10,10 @@
 #   ./rss/build-apt-repo.sh                    # firma con la clave GPG por defecto
 #   ./rss/build-apt-repo.sh --key ABCD1234     # clave concreta
 #   ./rss/build-apt-repo.sh --unsigned         # sin firma (la tienda seguirá avisando)
-#   ./rss/build-apt-repo.sh --url https://rss2.example.com/apt
+#   ./rss/build-apt-repo.sh --url https://more-news.example.com/apt
 #
 # Salida en rss/dist/apt/: pool/, dists/stable/{Release,InRelease,Release.gpg},
-# rss2-archive-keyring.gpg y rss2.list (lo que se publica y lo que se añade en
+# more-news-archive-keyring.gpg y more-news.list (lo que se publica y lo que se añade en
 # el equipo cliente).
 #
 # SPDX-License-Identifier: MIT
@@ -25,13 +25,13 @@ OUT_DIR="$DIST_DIR/apt"
 SUITE="stable"
 COMPONENT="main"
 ARCH="${ARCH:-amd64}"
-ORIGIN="RSS2"
-LABEL="RSS2"
-DESCRIPTION="Repositorio APT de RSS2 (edicion nativa Linux)"
+ORIGIN="More News"
+LABEL="More News"
+DESCRIPTION="Repositorio APT de More News (edicion nativa Linux)"
 KEY=""
 SIGN=1
 URL=""
-KEYRING_NAME="rss2-archive-keyring.gpg"
+KEYRING_NAME="more-news-archive-keyring.gpg"
 
 log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
 die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
@@ -53,7 +53,7 @@ command -v python3 >/dev/null || die "falta python3"
 command -v dpkg-deb >/dev/null || die "falta dpkg-deb (dpkg-dev)"
 
 shopt -s nullglob
-DEBS=("$DIST_DIR"/rss2_*_"$ARCH".deb)
+DEBS=("$DIST_DIR"/more-news_*_"$ARCH".deb)
 shopt -u nullglob
 [ "${#DEBS[@]}" -gt 0 ] || die "no hay .deb en $DIST_DIR (ejecuta antes ./rss/build-deb.sh)"
 
@@ -83,7 +83,7 @@ dist_dir, out_dir, suite, component, arch, origin, label, desc = sys.argv[1:9]
 debs = sorted(
     os.path.join(dist_dir, f)
     for f in os.listdir(dist_dir)
-    if f.startswith("rss2_") and f.endswith("_%s.deb" % arch)
+    if f.startswith("more-news_") and f.endswith("_%s.deb" % arch)
 )
 
 def deb_field(path, field):
@@ -177,18 +177,18 @@ else
     log "repositorio sin firmar (--unsigned)"
 fi
 
-PUBLIC_URL="${URL:-https://TU-DOMINIO/rss2/apt}"
-cat >"$OUT_DIR/rss2.list" <<EOF
+PUBLIC_URL="${URL:-https://TU-DOMINIO/more-news/apt}"
+cat >"$OUT_DIR/more-news.list" <<EOF
 # Añade este repositorio en el equipo cliente:
 #
 #   sudo install -d -m 0755 /etc/apt/keyrings
-#   sudo install -m 0644 $KEYRING_NAME /etc/apt/keyrings/rss2-archive-keyring.gpg
-#   echo "deb [signed-by=/etc/apt/keyrings/rss2-archive-keyring.gpg] $PUBLIC_URL $SUITE $COMPONENT" \\
-#     | sudo tee /etc/apt/sources.list.d/rss2.list
-#   sudo apt update && sudo apt install rss2
-deb [signed-by=/etc/apt/keyrings/rss2-archive-keyring.gpg] $PUBLIC_URL $SUITE $COMPONENT
+#   sudo install -m 0644 $KEYRING_NAME /etc/apt/keyrings/more-news-archive-keyring.gpg
+#   echo "deb [signed-by=/etc/apt/keyrings/more-news-archive-keyring.gpg] $PUBLIC_URL $SUITE $COMPONENT" \\
+#     | sudo tee /etc/apt/sources.list.d/more-news.list
+#   sudo apt update && sudo apt install more-news
+deb [signed-by=/etc/apt/keyrings/more-news-archive-keyring.gpg] $PUBLIC_URL $SUITE $COMPONENT
 EOF
 
 log "repositorio listo en $OUT_DIR"
 find "$OUT_DIR" -maxdepth 6 -type f | sed "s|^$OUT_DIR/|  |" | sort | head -20
-log "publica $OUT_DIR en $PUBLIC_URL y sigue las instrucciones de $OUT_DIR/rss2.list"
+log "publica $OUT_DIR en $PUBLIC_URL y sigue las instrucciones de $OUT_DIR/more-news.list"

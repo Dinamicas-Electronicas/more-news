@@ -33,48 +33,48 @@
 ### Núcleo de datos
 | Servicio | Proceso | Puerto | Propósito |
 |---|---|---|---|
-| `rss2-postgres` | PostgreSQL | 55432 (loopback) | Fuente de verdad |
+| `more-news-postgres` | PostgreSQL | 55432 (loopback) | Fuente de verdad |
 | caché | memoria (o Redis opcional) | — | Respuestas rápidas |
 
 ### API y frontend
 | Servicio | Binario | Puerto | Propósito |
 |---|---|---|---|
-| `rss2-server` | `server` | 8080 (loopback) | API REST + SPA embebida |
+| `more-news-server` | `server` | 8080 (loopback) | API REST + SPA embebida |
 
 ### Ingesta
 | Servicio | Binario | Frecuencia | Propósito |
 |---|---|---|---|
-| `rss2-ingestor` | `rss-ingestor` | configurable | RSS → noticias |
+| `more-news-ingestor` | `rss-ingestor` | configurable | RSS → noticias |
 
 ### Procesamiento de texto
 | Servicio | Proceso | Input | Output |
 |---|---|---|---|
-| `rss2-langdetect` | Python | noticias.lang=NULL | noticias.lang |
-| `rss2-translator`, `rss2-translator@N` | Python | traducciones.pending | traducciones.done |
-| `rss2-ner` | Python/spaCy | traducciones.done | tags |
+| `more-news-langdetect` | Python | noticias.lang=NULL | noticias.lang |
+| `more-news-translator`, `more-news-translator@N` | Python | traducciones.pending | traducciones.done |
+| `more-news-ner` | Python/spaCy | traducciones.done | tags |
 
 ### Enriquecimiento
 | Servicio | Proceso | Input | Output |
 |---|---|---|---|
-| `rss2-embeddings` | Python | traducciones.done | traduccion_embeddings |
-| `rss2-wiki` | Go | tags | wiki_summary |
-| `rss2-topics` | Go | noticias | news_topics |
-| `rss2-scraper` | Go | noticias.resumen | noticias.contenido |
-| `rss2-event-clustering` | Go | noticias | event_clusters |
+| `more-news-embeddings` | Python | traducciones.done | traduccion_embeddings |
+| `more-news-wiki` | Go | tags | wiki_summary |
+| `more-news-topics` | Go | noticias | news_topics |
+| `more-news-scraper` | Go | noticias.resumen | noticias.contenido |
+| `more-news-event-clustering` | Go | noticias | event_clusters |
 
 `related` y `cooccurrences` son trabajos SQL del servidor.
 
 ### Workers opcionales
 | Servicio | Hardware |
 |---|---|
-| `rss2-translator` con drop-in NVIDIA | GPU NVIDIA |
+| `more-news-translator` con drop-in NVIDIA | GPU NVIDIA |
 
 ## Variables compartidas
 
 ```yaml
 SERVER_HOST: 127.0.0.1
 SERVER_PORT: 8080
-DATABASE_URL: postgres://rss:...@127.0.0.1:55432/rss?sslmode=disable
+DATABASE_URL: postgres://morenews:...@127.0.0.1:55432/morenews?sslmode=disable
 REDIS_URL: ""   # vacío = caché en memoria
 ```
 

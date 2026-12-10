@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -47,11 +47,11 @@ type Config struct {
 }
 
 // Load construye la configuracion leyendo el entorno (y, en Windows, el
-// fichero rss2.env). La usan los `main` y los tests; el codigo que atiende
+// fichero more-news.env). La usan los `main` y los tests; el codigo que atiende
 // peticiones debe usar Get, que la cachea.
 func Load() *Config {
-	// Instalacion nativa: la configuracion viaja en rss2.env junto al .exe en
-	// Windows, o en /etc/rss2/rss2.env en Linux.
+	// Instalacion nativa: la configuracion viaja en more-news.env junto al .exe en
+	// Windows, o en /etc/more-news/more-news.env en Linux.
 	loadEnvFile()
 
 	secretKey := os.Getenv("SECRET_KEY")
@@ -71,7 +71,7 @@ func Load() *Config {
 		redisURL = v
 	}
 
-	dataDir := getEnv("RSS2_DATA_DIR", "")
+	dataDir := getEnv("MORENEWS_DATA_DIR", "")
 	wikiDefault := filepath.Join("data", "wiki_images")
 	ttsDefault := filepath.Join("data", "tts_audio")
 	if dataDir != "" {
@@ -82,7 +82,7 @@ func Load() *Config {
 	return &Config{
 		ServerPort:         getEnv("SERVER_PORT", "8080"),
 		ServerHost:         getEnv("SERVER_HOST", "127.0.0.1"),
-		DatabaseURL:        getEnv("DATABASE_URL", "postgres://rss:rss@127.0.0.1:5432/rss"),
+		DatabaseURL:        getEnv("DATABASE_URL", "postgres://morenews:morenews@127.0.0.1:5432/morenews"),
 		RedisURL:           redisURL,
 		SecretKey:          secretKey,
 		JWTExpiration:      getEnvDuration("JWT_EXPIRATION", 24*time.Hour),
@@ -111,7 +111,7 @@ var (
 )
 
 // Get devuelve la configuracion cacheada del proceso. Los handlers la usan en
-// cada peticion: Load() lee el entorno y, en Windows, el fichero rss2.env del
+// cada peticion: Load() lee el entorno y, en Windows, el fichero more-news.env del
 // disco, asi que llamarlo por peticion es caro y puede paniquear si el proceso
 // no tiene SECRET_KEY. Los `main` y los tests siguen usando Load().
 func Get() *Config {
@@ -119,16 +119,16 @@ func Get() *Config {
 	return defaultCfg
 }
 
-// loadEnvFile carga KEY=VALUE desde RSS2_ENV_FILE o, si no esta definida,
-// desde un rss2.env junto al ejecutable. No pisa variables ya presentes.
+// loadEnvFile carga KEY=VALUE desde MORENEWS_ENV_FILE o, si no esta definida,
+// desde un more-news.env junto al ejecutable. No pisa variables ya presentes.
 func loadEnvFile() {
-	path := os.Getenv("RSS2_ENV_FILE")
+	path := os.Getenv("MORENEWS_ENV_FILE")
 	if path == "" {
 		exe, err := os.Executable()
 		if err != nil {
 			return
 		}
-		candidate := filepath.Join(filepath.Dir(exe), "rss2.env")
+		candidate := filepath.Join(filepath.Dir(exe), "more-news.env")
 		if _, err := os.Stat(candidate); err != nil {
 			return
 		}

@@ -1,4 +1,4 @@
-# Auditoría de Seguridad y Código - Módulo de Suscripciones RSS2
+# Auditoría de Seguridad y Código - Módulo de Suscripciones More News
 
 **Fecha:** 2026-10-12  
 **Auditor:** Code Review  

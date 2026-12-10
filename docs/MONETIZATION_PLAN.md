@@ -1,8 +1,8 @@
-# RSS2 — Plan de Monetización con App Android
+# More News — Plan de Monetización con App Android
 
 ## Resumen Ejecutivo
 
-Crear una app Android que monetice RSS2 ofreciendo dos modalidades de uso:
+Crear una app Android que monetice More News ofreciendo dos modalidades de uso:
 1. **Modo Cloud**: El usuario se conecta a tu servidor central (suscription-based)
 2. **Modo Local**: El usuario despliega un servidor completo en su teléfono (one-time purchase o freemium)
 
@@ -133,7 +133,7 @@ POST   /api/app/cancel        // Cancelar suscripción
 ```bash
 # Compilar backend Go para Android ARM64
 GOOS=linux GOARCH=arm64 CGO_ENABLED=1 \
-  go build -o rss2-backend-android ./backend/cmd/server
+  go build -o more-news-backend-android ./backend/cmd/server
 
 # Requiere:
 # - PostgreSQL compilado para Android (complicado)
@@ -154,7 +154,7 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=1 \
 # - backend-go-android
 
 # Estructura de directorios en el teléfono:
-# /data/data/com.rss2.app/
+# /data/data/com.morenews.app/
 #   ├── bin/
 #   │   ├── backend
 #   │   ├── postgres
@@ -167,7 +167,7 @@ GOOS=linux GOARCH=arm64 CGO_ENABLED=1 \
 
 #### Opción D: Container runtime (UserLAnd / Linux Deploy)
 - El usuario instala Linux en su Android
-- Luego instala RSS2 como si fuera un VPS
+- Luego instala More News como si fuera un VPS
 - La app se conecta al servidor Linux
 
 ### Desafíos técnicos del modo local
@@ -467,7 +467,7 @@ Si quieres un MVP en 2-3 semanas:
 ```bash
 # 1. Instalar Capacitor en el frontend existente
 npm install @capacitor/core @capacitor/cli @capacitor/android
-npx cap init RSS2App com.rss2.app
+npx cap init MoreNewsApp com.morenews.app
 npx cap add android
 
 # 2. Build y sync

@@ -1,26 +1,26 @@
 #!/bin/sh
 # Siembra la lista curada de feeds (feeds.csv) solo si la tabla está vacía.
 #
-# Es la misma sentencia que usa windows/install.ps1 / rss2ctl en Windows:
+# Es la misma sentencia que usa windows/install.ps1 / more-newsctl en Windows:
 # carga el CSV en una tabla temporal y resuelve categoría y país por nombre.
 # SPDX-License-Identifier: MIT
 set -e
 
-RSS2_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+MORENEWS_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
-. "$RSS2_SCRIPT_DIR/common.sh"
-load_env || rss2_die "falta $RSS2_ENV"
+. "$MORENEWS_SCRIPT_DIR/common.sh"
+load_env || morenews_die "falta $MORENEWS_ENV"
 
-CSV="$RSS2_LIB/feeds.csv"
-[ -f "$CSV" ] || rss2_die "falta $CSV"
+CSV="$MORENEWS_LIB/feeds.csv"
+[ -f "$CSV" ] || morenews_die "falta $CSV"
 
 COUNT="$(psql_app -tAc 'SELECT count(*) FROM feeds' | tr -d '[:space:]')"
 if [ "${COUNT:-0}" != "0" ]; then
-    rss2_log "la tabla feeds ya tiene $COUNT filas; no se siembra"
+    morenews_log "la tabla feeds ya tiene $COUNT filas; no se siembra"
     exit 0
 fi
 
-rss2_log "sembrando feeds desde $CSV"
+morenews_log "sembrando feeds desde $CSV"
 psql_app -v ON_ERROR_STOP=1 -c "CREATE UNLOGGED TABLE IF NOT EXISTS _seed_feeds (
     id INTEGER, nombre TEXT, descripcion TEXT, url TEXT, categoria_id INTEGER,
     categoria TEXT, pais_id INTEGER, pais TEXT, idioma TEXT, activo TEXT, fallos TEXT)" >/dev/null
@@ -38,4 +38,4 @@ LEFT JOIN paises p ON p.nombre = btrim(s.pais)
 WHERE coalesce(btrim(s.url), '') <> ''
 ON CONFLICT (url) DO NOTHING" >/dev/null
 psql_app -v ON_ERROR_STOP=1 -c 'DROP TABLE IF EXISTS _seed_feeds' >/dev/null
-rss2_log "feeds sembrados: $(psql_app -tAc 'SELECT count(*) FROM feeds' | tr -d '[:space:]')"
+morenews_log "feeds sembrados: $(psql_app -tAc 'SELECT count(*) FROM feeds' | tr -d '[:space:]')"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -20,14 +20,14 @@
 #   ./scripts/prepare_tts_models.sh --verify   # solo verifica
 #
 # Requiere: curl y, para la cache de HuggingFace, un Python con las
-# dependencias del servicio (rss2ctl ai install). Deja ~3,2 GB de Chatterbox
+# dependencias del servicio (more-newsctl ai install). Deja ~3,2 GB de Chatterbox
 # ademas de los 130 MB de OpenVoice.
 # =============================================================================
 
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MODELS_ROOT="${RSS2_TTS_MODELS_DIR:-${ROOT_DIR}/models}"
+MODELS_ROOT="${MORENEWS_TTS_MODELS_DIR:-${ROOT_DIR}/models}"
 MODEL_DIR="${MODELS_ROOT}/openvoice"
 CHECKPOINT_DIR="${MODEL_DIR}/checkpoints_v2"
 VOICES_DIR="${MODEL_DIR}/voices"
@@ -112,7 +112,7 @@ fi
 command -v curl >/dev/null 2>&1 || die "Se necesita curl."
 
 # Python del pack de IA nativo (melo, chatterbox y huggingface_hub viven ahi).
-PYTHON_BIN="${RSS2_AI_PYTHON:-${RSS2_DATA_DIR:-/var/lib/rss2}/ai/venv/bin/python}"
+PYTHON_BIN="${MORENEWS_AI_PYTHON:-${MORENEWS_DATA_DIR:-/var/lib/more-news}/ai/venv/bin/python}"
 if [[ ! -x "${PYTHON_BIN}" ]]; then
     PYTHON_BIN="$(command -v python3 || true)"
 fi
@@ -239,4 +239,4 @@ else
 fi
 
 verify || die "La preparacion no ha completado."
-log "Listo. Arranca el servicio con: sudo systemctl start rss2-tts (o rss2ctl start)"
+log "Listo. Arranca el servicio con: sudo systemctl start more-news-tts (o more-newsctl start)"

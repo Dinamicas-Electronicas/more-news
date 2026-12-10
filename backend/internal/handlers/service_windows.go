@@ -133,11 +133,11 @@ func controlService(name, action string) (string, error) {
 // translatorInstances: en Windows el traductor es un único servicio; el número
 // de "workers" son hilos de CTranslate2 dentro de ese proceso.
 func translatorInstances() []translatorInstance {
-	st := queryServiceState("RSS2Translator")
+	st := queryServiceState("MoreNewsTranslator")
 	if st == "not_installed" {
 		return nil
 	}
-	return []translatorInstance{{ID: "RSS2Translator", State: st}}
+	return []translatorInstance{{ID: "MoreNewsTranslator", State: st}}
 }
 
 // ensureTranslatorInstances no puede crear procesos nuevos en Windows: el
@@ -146,21 +146,21 @@ func ensureTranslatorInstances(n int) ([]string, []string, error) {
 	if n != 1 {
 		return nil, nil, fmt.Errorf("en Windows el traductor es un único servicio; ajusta los hilos (workers) en la configuración")
 	}
-	if queryServiceState("RSS2Translator") == "running" {
+	if queryServiceState("MoreNewsTranslator") == "running" {
 		return nil, nil, nil
 	}
-	if _, err := controlService("RSS2Translator", "start"); err != nil {
+	if _, err := controlService("MoreNewsTranslator", "start"); err != nil {
 		return nil, nil, err
 	}
-	return []string{"RSS2Translator"}, nil, nil
+	return []string{"MoreNewsTranslator"}, nil, nil
 }
 
 // packReady comprueba que el pack de IA con NLLB está instalado.
 func stopTranslatorInstances() error {
-	if queryServiceState("RSS2Translator") == "not_installed" {
+	if queryServiceState("MoreNewsTranslator") == "not_installed" {
 		return nil
 	}
-	_, err := controlService("RSS2Translator", "stop")
+	_, err := controlService("MoreNewsTranslator", "stop")
 	return err
 }
 
@@ -169,7 +169,7 @@ func packReady() bool {
 	if base == "" {
 		return false
 	}
-	_, err := os.Stat(filepath.Join(base, "RSS2", "ai", "models", "nllb-ct2", "model.bin"))
+	_, err := os.Stat(filepath.Join(base, "MoreNews", "ai", "models", "nllb-ct2", "model.bin"))
 	return err == nil
 }
 

@@ -1,4 +1,4 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -12,7 +12,7 @@ TEST_DATABASE_URL; si no esta definida se saltan. Para crearla:
 
     make test-tts-db
 
-que crea la base `rss_tts_test` con las tablas minimas y el esquema TTS.
+que crea la base `morenews_tts_test` con las tablas minimas y el esquema TTS.
 """
 
 from __future__ import annotations

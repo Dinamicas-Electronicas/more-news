@@ -1,4 +1,4 @@
-# Entidades y Relaciones RSS2
+# Entidades y Relaciones More News
 
 ## Entidades Principales
 

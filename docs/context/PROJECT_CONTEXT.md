@@ -1,14 +1,14 @@
-# RSS2 — Contexto del Proyecto
+# More News — Contexto del Proyecto
 
 > **Documento de entrada.** Léelo primero al empezar una sesión.
-> Última verificación: **2026-10-26 ~18:40 UTC**, contra el stack en producción (`rss2ctl status`).
+> Última verificación: **2026-10-26 ~18:40 UTC**, contra el stack en producción (`more-newsctl status`).
 > Todo lo que sigue está marcado con su origen: `[CÓDIGO]`, `[DB]`, `[DOC]`, `[PROPIETARIO]`, `[HIPÓTESIS]`.
 
 ---
 
 ## 1. Propósito
 
-RSS2 es un **agregador multilingüe de noticias RSS** que ingiere feeds de todo el mundo, detecta
+More News es un **agregador multilingüe de noticias RSS** que ingiere feeds de todo el mundo, detecta
 el idioma, traduce al español con NLLB, extrae entidades, genera embeddings semánticos, agrupa
 noticias por evento, detecta picos de atención ("alertas"), y produce **un informativo narrado en
 audio** con control editorial humano previo a la locución. `[CÓDIGO]`
@@ -22,7 +22,7 @@ diseño apunta a poder dar servicio a otros usuarios. `[DOC: README.md, AGENTS.m
 
 | Elemento | Valor | Fuente |
 |---|---|---|
-| Stack | 20 servicios en perfil por defecto + 4 en perfiles (`gpu`, `monitoring`) = 24 | `[DB] rss2ctl status` |
+| Stack | 20 servicios en perfil por defecto + 4 en perfiles (`gpu`, `monitoring`) = 24 | `[DB] more-newsctl status` |
 | PostgreSQL | 16.15 (imagen `pgvector/pgvector:pg16`), base de datos **3.592 MB** | `[DB]` |
 | Redis | 7-alpine, **413.732 claves / 137 MB** (máx 512 MB, `allkeys-lru`, `appendonly yes`) | `[DB]` |
 | Noticias | **814.290** | `[DB]` |

@@ -1,11 +1,11 @@
-# RSS2 — siembra de feeds para la instalacion Windows.
+# More News — siembra de feeds para la instalacion Windows.
 #
 # Equivalente a scripts/seed-feeds.sh: usa el psql.exe
 # empaquetado y el feeds.csv del repositorio. Es idempotente
 # (ON CONFLICT (url) DO NOTHING), asi que se puede ejecutar en cada upgrade.
 #
 # Uso:
-#   seed-feeds.ps1 -AppDir "C:\Program Files\RSS2"
+#   seed-feeds.ps1 -AppDir "C:\Program Files\MoreNews"
 #   seed-feeds.ps1 -AppDir "..." -Csv "C:\ruta\feeds.csv"
 
 param(
@@ -13,8 +13,8 @@ param(
     [string]$PgBin = "",
     [string]$DbHost = "127.0.0.1",
     [int]$DbPort = 55432,
-    [string]$DbUser = "rss",
-    [string]$DbName = "rss",
+    [string]$DbUser = "morenews",
+    [string]$DbName = "morenews",
     [string]$DbPass = "",
     [string]$Csv = ""
 )

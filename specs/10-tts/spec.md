@@ -8,7 +8,7 @@ persistente y dejar el resultado pendiente de revisión humana.
 
 ## 1. Objetivo
 
-RSS2 ingestiona, traduce y enrichece noticias. Este subsistema añade la
+More News ingestiona, traduce y enrichece noticias. Este subsistema añade la
 capacidad de **narrar** una noticia: un editor selecciona una noticia,
 aprueba el guion, encola la locución y recibe un WAV que puede usar en el
 informativo audiovisual.
@@ -34,10 +34,10 @@ fase.
                             tts_scripts / tts_jobs / tts_audios        ./data/tts_audio (WAV)
 ```
 
-- **RSS2 sigue siendo el sistema principal**: ingestión, traducción, gestión
+- **More News sigue siendo el sistema principal**: ingestión, traducción, gestión
   editorial. No se reescribe nada de lo existente.
 - **El servicio de TTS es independiente**: Python 3.11, CPU. No se publica
-  ningún puerto: solo es alcanzable desde la red `rss2_backend`.
+  ningún puerto: solo es alcanzable desde la red `more-news_backend`.
 - **PostgreSQL** guarda estado y metadatos (`tts_voices`, `tts_scripts`,
   `tts_jobs`, `tts_audios`).
 - **Redis** es el canal de despacho de tareas; Postgres es la fuente de verdad
@@ -312,7 +312,7 @@ descripción del modelo.
 - **Limpieza**: los temporales van a `./data/tts_tmp` y se borran al terminar
   (éxito o error). Nunca se borra un audio registrado.
 - **Proceso separado**: el TTS no comparte proceso ni límites con los workers
-  críticos de RSS2. Si el motor falla, la ingestión no se ve afectada.
+  críticos de More News. Si el motor falla, la ingestión no se ve afectada.
 
 Rendimiento medido en la máquina de desarrollo (ThinkCentre M700, i5-6500T,
 CPU): ~3.700 caracteres ≈ 4 minutos de audio en ≈ 220 segundos (≈ 17x tiempo

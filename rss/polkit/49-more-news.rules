@@ -1,18 +1,18 @@
-// Permite al usuario rss2 gestionar solo sus propias unidades systemd desde el
+// Permite al usuario morenews gestionar solo sus propias unidades systemd desde el
 // panel System del API, sin pedir autenticación interactiva.
 //
 // El API corre sin privilegios; en Windows el instalador concede permisos
-// equivalentes sobre los servicios RSS2*. Ámbito: únicamente unidades cuyo
-// nombre empieza por "rss2-".
+// equivalentes sobre los servicios More News*. Ámbito: únicamente unidades cuyo
+// nombre empieza por "more-news-".
 polkit.addRule(function (action, subject) {
     if (action.id !== "org.freedesktop.systemd1.manage-units") {
         return polkit.Result.NOT_HANDLED;
     }
-    if (subject.user !== "rss2") {
+    if (subject.user !== "morenews") {
         return polkit.Result.NOT_HANDLED;
     }
     var unit = action.lookup("unit") || "";
-    if (unit.indexOf("rss2-") === 0) {
+    if (unit.indexOf("more-news-") === 0) {
         return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;

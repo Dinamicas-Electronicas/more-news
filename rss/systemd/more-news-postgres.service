@@ -1,20 +1,20 @@
 [Unit]
-Description=RSS2 — PostgreSQL (clúster privado en 127.0.0.1:55432)
-Documentation=file:/usr/share/doc/rss2/README.md
+Description=More News — PostgreSQL (clúster privado en 127.0.0.1:55432)
+Documentation=file:/usr/share/doc/more-news/README.md
 After=network.target
-Before=rss2-server.service rss2-ingestor.service
+Before=more-news-server.service more-news-ingestor.service
 
 [Service]
 Type=notify
-User=rss2
-Group=rss2
-RuntimeDirectory=rss2
+User=morenews
+Group=morenews
+RuntimeDirectory=more-news
 RuntimeDirectoryMode=0750
-Environment=RSS2_PGDATA=/var/lib/rss2/pgdata
-ExecStart=/usr/lib/rss2/scripts/postgres-start \
+Environment=MORENEWS_PGDATA=/var/lib/more-news/pgdata
+ExecStart=/usr/lib/more-news/scripts/postgres-start \
     -c listen_addresses=127.0.0.1 \
     -c port=55432 \
-    -c unix_socket_directories=/run/rss2 \
+    -c unix_socket_directories=/run/more-news \
     -c shared_buffers=256MB \
     -c work_mem=16MB \
     -c maintenance_work_mem=256MB \
@@ -30,7 +30,7 @@ NoNewPrivileges=yes
 PrivateTmp=yes
 ProtectHome=yes
 ProtectSystem=strict
-ReadWritePaths=/var/lib/rss2/pgdata /run/rss2
+ReadWritePaths=/var/lib/more-news/pgdata /run/more-news
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 
 [Install]

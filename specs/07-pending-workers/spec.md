@@ -7,8 +7,8 @@ Activar solo con necesidad + env `DB_*` reales (y resto de su tabla).
 |---|---|---|---|---|
 | `scraper` | `fuentes_url` active + `noticias` resumen<200 | `noticias`, `fuentes_url.last_*` | `SCRAPER_INTERVAL=60`, `SCRAPER_WORKERS=5` | [x] ACTIVO 2026-09-14 (`/scraper`): enriquece resúmenes (verificado en logs); sin `fuentes_url` no hay ingesta nueva por esta vía |
 | `discovery` | `fuentes_url` | `feeds_pending`/`feeds`, `fuentes_url.last_*` | `DISCOVERY_INTERVAL=900` (sin run inicial), `MAX_FEEDS_PER_URL=5` | [x] ACTIVO 2026-09-14 (`/discovery`): en espera (`fuentes_url` vacía). `findFeedLinksInHTML` sigue stub: solo detecta URLs que YA son feeds |
-| `wiki-worker` | `tags` no checked | `tags.wiki_*`, thumbs en `/app/data/wiki_images` | `WIKI_SLEEP=30`, `WIKI_BATCH=20` | [x] ACTIVO 2026-09-14 como servicio `wiki` (imagen `rss2-backend`, `entrypoint: /wiki-worker`; `build script.wiki` legacy: contexto raíz demasiado pesado) |
-| `topics` | `noticias` no procesadas, `topics`, `paises` | `news_topics`, `noticias.pais_id` | `TOPICS_SLEEP=10`, `TOPICS_BATCH=500` | [x] ACTIVO 2026-09-14 como servicio `topics` (imagen `rss2-backend`, `entrypoint: /topics`; procesa 500/batch) |
+| `wiki-worker` | `tags` no checked | `tags.wiki_*`, thumbs en `/app/data/wiki_images` | `WIKI_SLEEP=30`, `WIKI_BATCH=20` | [x] ACTIVO 2026-09-14 como servicio `wiki` (imagen `more-news-backend`, `entrypoint: /wiki-worker`; `build script.wiki` legacy: contexto raíz demasiado pesado) |
+| `topics` | `noticias` no procesadas, `topics`, `paises` | `news_topics`, `noticias.pais_id` | `TOPICS_SLEEP=10`, `TOPICS_BATCH=500` | [x] ACTIVO 2026-09-14 como servicio `topics` (imagen `more-news-backend`, `entrypoint: /topics`; procesa 500/batch) |
 | `related` | `traduccion_embeddings` | `related_noticias` (coseno CPU) | `RELATED_*`, `EMB_MODEL` = mismo que embeddings | [x] ACTIVO 2026-09-14 (`/related`, verificado: 6000 filas y creciendo) |
 | ~~`qdrant-worker`~~ | — | — | — | [x] ELIMINADO 2026-09-15: nadie leía Qdrant (`SemanticSearch` es stub que devuelve vacío; frontend sin entrada semántica; related usa coseno SQL). Verificación exhaustiva previa en specs/tasks. |
 
@@ -34,7 +34,7 @@ Decisiones tomadas (ya no bloquean):
   `DB_*` (password URL-escaped). Antes solo verificaba `db.GetPool()`,
   que siempre era nil fuera de `server` → los 6 workers morían con
   "database pool not initialized" al activarlos.
-- Servicios nuevos reutilizan `image: rss2-backend` SIN `build` (el
+- Servicios nuevos reutilizan `image: more-news-backend` SIN `build` (el
   binario ya se compila en `backend/build script`): evita el conflicto
   `AlreadyExists` de construir dos servicios contra el mismo tag.
 - build scripts legacy de raíz (`build script.wiki/related/qdrant/scraper/

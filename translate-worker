@@ -13,11 +13,11 @@
 export WORKER_NAME="${WORKER_NAME:-termux-$(date +%s)}"
 
 # Pedir API key si no está puesta
-if [ -z "$RSS2_API_KEY" ]; then
-    echo "🔑 RSS2 Translation Worker"
+if [ -z "$MORENEWS_API_KEY" ]; then
+    echo "🔑 More News Translation Worker"
     echo "========================="
-    read -p "API key: " RSS2_API_KEY
-    export RSS2_API_KEY
+    read -p "API key: " MORENEWS_API_KEY
+    export MORENEWS_API_KEY
 fi
 
 echo "🚀 Iniciando worker de traducción mínima..."
@@ -26,4 +26,4 @@ echo "   Modo: Reenvío de jobs al servidor"
 echo ""
 
 # Ejecutar worker Python mínimo
-exec python3 /home/x/rss2/translate_worker_termux.py "$@"
+exec python3 /home/x/more-news/translate_worker_termux.py "$@"

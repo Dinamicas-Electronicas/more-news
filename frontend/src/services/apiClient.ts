@@ -1,9 +1,9 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
 /**
- * API Client para RSS2 - Soporta modo Local y Cloud
+ * API Client para More News - Soporta modo Local y Cloud
  * 
  * Modo Cloud: Se conecta a tu servidor central (ej: https://api.tusrss.com)
  * Modo Local: Se conecta al servidor desplegado en el teléfono
@@ -117,7 +117,7 @@ export interface FeedListResponse {
 // CONSTANTES
 // =============================================================================
 
-const DEFAULT_CLOUD_URL = 'https://api.rss2app.com'  // Cambiar por tu dominio
+const DEFAULT_CLOUD_URL = 'https://api.more-newsapp.com'  // Cambiar por tu dominio
 const DEFAULT_LOCAL_PORT = 8080
 
 // =============================================================================

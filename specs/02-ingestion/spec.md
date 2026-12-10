@@ -9,7 +9,7 @@ revisita cada `RSS_POKE_INTERVAL_MIN=8`, timeout `RSS_FEED_TIMEOUT=60`.
 
 ## Env (compose, obligatorias)
 
-`DB_HOST=db DB_PORT=5432 DB_NAME/DB_USER=${POSTGRES_*:-rss}
+`DB_HOST=db DB_PORT=5432 DB_NAME/DB_USER=${POSTGRES_*:-morenews}
 DB_PASS=${POSTGRES_PASSWORD}` (+ `RSS_MAX_WORKERS`, `RSS_POKE_INTERVAL_MIN`).
 
 ## Limpieza de textos (textclean)
@@ -76,8 +76,8 @@ Orden de despliegue: primero la imagen nueva (ingestor y scraper con
 limpias) y después el backfill. Opciones directas si no hay `make`:
 
 ```bash
-rss2ctl run --rm --entrypoint /sanitize backend            # dry-run
-rss2ctl run --rm --entrypoint /sanitize backend -apply -requeue
+more-newsctl run --rm --entrypoint /sanitize backend            # dry-run
+more-newsctl run --rm --entrypoint /sanitize backend -apply -requeue
 make sanitize-restore                                             # vuelta atrás
 ```
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
 """
-Remote Translation Worker para RSS2.
+Remote Translation Worker para More News.
 Se conecta al backend por WebSocket y traduce noticias.
 
 Traduce títulos, resúmenes y contenido completo.

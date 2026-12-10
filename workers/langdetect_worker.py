@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -35,9 +35,9 @@ LOG = logging.getLogger(__name__)
 DB_CONFIG = {
     'host': os.getenv('DB_HOST', 'db'),
     'port': int(os.getenv('DB_PORT', 5432)),
-    'database': os.getenv('DB_NAME', 'rss'),
-    'user': os.getenv('DB_USER', 'rss'),
-    'password': os.getenv('DB_PASS', 'rss')
+    'database': os.getenv('DB_NAME', 'morenews'),
+    'user': os.getenv('DB_USER', 'morenews'),
+    'password': os.getenv('DB_PASS', 'morenews')
 }
 
 BATCH_SIZE = int(os.getenv('LANG_DETECT_BATCH', '1000'))

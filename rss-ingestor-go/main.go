@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -113,9 +113,9 @@ func loadConfig() {
 	config = Config{
 		DBHost:      getEnv("DB_HOST", "localhost"),
 		DBPort:      getEnv("DB_PORT", "5432"),
-		DBUser:      getEnv("DB_USER", "rss"),
+		DBUser:      getEnv("DB_USER", "morenews"),
 		DBPass:      getEnv("DB_PASS", "x"),
-		DBName:      getEnv("DB_NAME", "rss"),
+		DBName:      getEnv("DB_NAME", "morenews"),
 		MaxWorkers:  getEnvInt("RSS_MAX_WORKERS", 20), // Default to higher concurrency in Go
 		MaxFailures: getEnvInt("RSS_MAX_FAILURES", 10),
 		// Idioma destino de la traduccion (el primero de TARGET_LANGS).
@@ -415,7 +415,7 @@ func processFeed(fp *gofeed.Parser, feed Feed, results chan<- int) {
 		results <- 0
 		return
 	}
-	req.Header.Set("User-Agent", "RSS2-Ingestor-Go/1.0")
+	req.Header.Set("User-Agent", "more-news-ingestor-go/1.0")
 
 	// Reuse ETag/Last-Modified so servers can reply 304 Not Modified,
 	// avoiding re-downloading unchanged feeds in every cycle.

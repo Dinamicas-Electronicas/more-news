@@ -1,4 +1,4 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -35,8 +35,8 @@ log = logging.getLogger("embeddings_worker")
 DB = dict(
     host=os.environ.get("DB_HOST", "localhost"),
     port=int(os.environ.get("DB_PORT", 5432)),
-    dbname=os.environ.get("DB_NAME", "rss"),
-    user=os.environ.get("DB_USER", "rss"),
+    dbname=os.environ.get("DB_NAME", "morenews"),
+    user=os.environ.get("DB_USER", "morenews"),
     password=os.environ.get("DB_PASS", "x"),
 )
 

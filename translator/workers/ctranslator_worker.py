@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
 """
-CTranslate2 Translation Worker para RSS2.
+CTranslate2 Translation Worker para More News.
 
 Traduce títulos, resúmenes y contenido completo de noticias.
 Soporta ejecución como servicio local y remota por WebSocket.
@@ -71,8 +71,8 @@ UNIVERSAL_MODEL = os.environ.get("UNIVERSAL_MODEL", "facebook/nllb-200-distilled
 DB_CONFIG = {
     "host": os.environ.get("DB_HOST", "localhost"),
     "port": int(os.environ.get("DB_PORT", 5432)),
-    "dbname": os.environ.get("DB_NAME", "rss"),
-    "user": os.environ.get("DB_USER", "rss"),
+    "dbname": os.environ.get("DB_NAME", "morenews"),
+    "user": os.environ.get("DB_USER", "morenews"),
     "password": os.environ.get("DB_PASS", "x"),
 }
 
@@ -691,7 +691,7 @@ def translate_field(items: List[dict], field: str, lang_from: str, lang_to: str)
 def worker_identity():
     """Identidad estable del worker para translation_stats.
 
-    Con varias instancias en el mismo equipo (rss2-translator@2, @3… o
+    Con varias instancias en el mismo equipo (more-news-translator@2, @3… o
     instancias systemd), HOSTNAME es el mismo para todas y el panel no
     podía distinguirlas. TRANSLATOR_ID (que fija systemd) desempata.
     """

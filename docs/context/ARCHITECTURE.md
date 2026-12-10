@@ -1,4 +1,4 @@
-# RSS2 — Arquitectura Técnica
+# More News — Arquitectura Técnica
 
 > Documento de referencia técnica. Verificado contra el código el **2026-10-26**.
 > Fuentes: `[CÓDIGO]` = lectura directa de ficheros; `[DB]` = consulta a la base de datos en producción;
@@ -8,7 +8,7 @@
 
 ## 1. Vista general
 
-RSS2 es un **pipeline deeltroque de datos** con una API de lectura encima. El corpus se ingestiona,
+More News es un **pipeline deeltroque de datos** con una API de lectura encima. El corpus se ingestiona,
 se enriquece de forma asíncrona y se sirve desde PostgreSQL + pgvector. El único puerto público es
 el `8888` (API) `[CÓDIGO: API.conf:52-54]`.
 
@@ -65,8 +65,8 @@ el `8888` (API) `[CÓDIGO: API.conf:52-54]`.
 
 ### 2.1 Red y exposición
 
-- **Red `backend`** (bridge, `rss2_backend`): todos los servicios de datos y el backend Go.
-- **Red `frontend`** (bridge, `rss2_frontend`): API gateway y el servicio `frontend`.
+- **Red `backend`** (bridge, `more-news_backend`): todos los servicios de datos y el backend Go.
+- **Red `frontend`** (bridge, `more-news_frontend`): API gateway y el servicio `frontend`.
 - **Puertos publicados** (sólo dos):
   - `8888:80` → `API` (gateway público único) `[CÓDIGO: rss/systemd/:816-841]`
   - `8080:8080` → `backend` — *"for remote workers WebSocket connection"* `[CÓDIGO: rss/systemd/:771]`
@@ -91,7 +91,7 @@ Sin `auth_request` (la autenticación es JWT en Go) y **sin `limit_req`** (el ra
 aplicación). `[CÓDIGO: API.conf:36-104]`
 
 > El `frontend` tiene su propio `API.conf` con `proxy_pass http://backend:8080` **estático** —
-> el mismo anti-patrón, pero es código muerto en esta topología (nada alcanza `rss2_frontend:80`
+> el mismo anti-patrón, pero es código muerto en esta topología (nada alcanza `more-news_frontend:80`
 > directamente). `[CÓDIGO: frontend/API.conf:37]`
 
 ### 2.3 Servicios y límites de recursos
@@ -106,25 +106,25 @@ aplicación). `[CÓDIGO: API.conf:36-104]`
 | `ingestor` | `Makefile` | 2 / 512M | grep cmdline | 20 workers HTTP |
 | `translator`, `translator-2` | `rss/scripts/ai-setup.sh` | 2 / 3G | grep cmdline | `MAX_SEQ_PER_CALL=8`, int8 |
 | `translator-gpu` | `rss/scripts/ai-setup.sh` | perfil `gpu` | — | `float16`/cuda, reservas GPU |
-| `translation-scheduler` | `scripts/ai-setup.sh` | 1 / 256M | grep cmdline | imagen `rss2-pyworkers` |
+| `translation-scheduler` | `scripts/ai-setup.sh` | 1 / 256M | grep cmdline | imagen `more-news-pyworkers` |
 | `langdetect` | `scripts/ai-setup.sh` | 1 / 256M | grep cmdline | mismo binario, otro `command` |
 | `ner` | `scripts/ai-setup.sh` | 2 / 2G | grep cmdline | `start_period: 180s` (carga spaCy) |
 | `embeddings` | `scripts/ai-setup.sh` | 2 / 2G | grep cmdline | `start_period: 300s` |
 | `tts` | `scripts/ai-setup.sh` | 3 / **8G** | grep cmdline | `start_period: 600s` (carga Chatterbox: 91 s) |
-| `wiki` | `rss2-backend` | 1 / 512M | grep cmdline | `/wiki-worker` |
-| `topics` | `rss2-backend` | 2 / 512M | grep cmdline | `/topics` |
-| `related` | `rss2-backend` | 2 / 1G | grep cmdline | `/related` |
-| `event-clustering` | `rss2-backend` | 2 / 1G | grep cmdline | `/event_clustering` |
-| `scraper` | `rss2-backend` | 2 / 512M | grep cmdline | `/scraper` |
-| `discovery` | `rss2-backend` | 2 / 512M | grep cmdline | `/discovery` |
-| `cooccurrences` | `rss2-backend` | 0.5 / 256M | grep cmdline | `interval: 1h` en el healthcheck |
+| `wiki` | `more-news-backend` | 1 / 512M | grep cmdline | `/wiki-worker` |
+| `topics` | `more-news-backend` | 2 / 512M | grep cmdline | `/topics` |
+| `related` | `more-news-backend` | 2 / 1G | grep cmdline | `/related` |
+| `event-clustering` | `more-news-backend` | 2 / 1G | grep cmdline | `/event_clustering` |
+| `scraper` | `more-news-backend` | 2 / 512M | grep cmdline | `/scraper` |
+| `discovery` | `more-news-backend` | 2 / 512M | grep cmdline | `/discovery` |
+| `cooccurrences` | `more-news-backend` | 0.5 / 256M | grep cmdline | `interval: 1h` en el healthcheck |
 | `prometheus`, `grafana`, `cadvisor` | upstream | — | — | perfil `monitoring`; **sin dashboards** |
 
-Todas las réplicas `rss2-backend-run-*` que se ven en `ps -ef` **no están en `rss/systemd/`**:
+Todas las réplicas `more-news-backend-run-*` que se ven en `ps -ef` **no están en `rss/systemd/`**:
 se crearon con `nativo run` para escalar el clustering worker. `nativo compose up/down` no las
 toca. `[DOC: AGENTS.md]` `[DB] ps -ef`
 
-### 2.4 Imagen `rss2-backend`: 10 binarios
+### 2.4 Imagen `more-news-backend`: 10 binarios
 
 `Makefile:28-37` compila y copia: `server`, `scraper`, `discovery`, `wiki-worker`,
 `topics`, `related`, `sanitize`, `entityscan`, `event_clustering`, `cooccurrences`.
@@ -239,7 +239,7 @@ Timeouts del servidor: `ReadTimeout 60s`, `WriteTimeout 120s`, `IdleTimeout 180s
 | Ciclo | `time.Ticker` de `RSS_POKE_INTERVAL_MIN`; **compose fija 60 min** (el `.env` dice 15 → configuración muerta). Si el ciclo anterior sigue vivo, **se salta el tick** `[CÓDIGO: main.go:643-648]` |
 | Selección de feeds | `SELECT ... FROM feeds WHERE activo = TRUE AND (fallos IS NULL OR fallos < 10) ORDER BY id` — **sin LIMIT**: materializa los 28.250 activos en RAM cada ciclo `[CÓDIGO: main.go:197-220]` |
 | Concurrencia | N goroutines (20 en compose), cada una con **su propio** `gofeed.Parser`; canal `jobs` bufferizado con `len(feeds)` `[CÓDIGO: main.go:586-600]` |
-| Cliente HTTP | Timeout 60 s; `MaxIdleConns=40`, `MaxIdleConnsPerHost=2`; UA `RSS2-Ingestor-Go/1.0`; **sin límite de tamaño de cuerpo** `[CÓDIGO: main.go:136-146, 407]` |
+| Cliente HTTP | Timeout 60 s; `MaxIdleConns=40`, `MaxIdleConnsPerHost=2`; UA `more-news-ingestor-go/1.0`; **sin límite de tamaño de cuerpo** `[CÓDIGO: main.go:136-146, 407]` |
 | Cortesía por host | `politeDelay(host)`: 500 ms entre peticiones al mismo host, con mutex `[CÓDIGO: main.go:94-106]` |
 | Condicionales | `If-None-Match` / `If-Modified-Since` desde `feeds.last_etag`/`last_modified`; 304 → `fallos=0` |
 | Rate limit | 429/503 → respeta `Retry-After` (hasta 1 h) **sin** incrementar `fallos` |
@@ -526,7 +526,7 @@ activar clonación de terceros (ver `ROADMAP.md`).
 | Logs de aplicación | `zerolog` (backend) y `logging` (Python). **Consola**, sin ficheros |
 | Logs de servicio | Ancla `x-logging`: `json-file`, `max-size: 20m`, `max-file: 3` en los 24 servicios |
 | Métricas Prometheus | **No existe endpoint `/metrics`** en la aplicación |
-| `prometheus.yml` | Sólo se auto-scrapea y a `cadvisor`. El target `rss2_web` está comentado |
+| `prometheus.yml` | Sólo se auto-scrapea y a `cadvisor`. El target `more-news_web` está comentado |
 | Dashboards Grafana | `monitoring/grafana/dashboards/json/` está **vacío** |
 | Métricas de traducción | Tabla `translation_stats` (lote, ms, host) — la única instrumentación propia |
 | Rate limit | `/api/stats/ratelimit` expone contadores en vivo |
@@ -612,7 +612,7 @@ con el primario. Es la respuesta literal a "que no le afecte las consultas".
 ```sql
 CREATE EXTENSION postgres_fdw;
 CREATE SERVER archive FOREIGN DATA WRAPPER postgres_fdw
-  OPTIONS (host 'archivo-db', dbname 'rss_archive', user 'rss');
+  OPTIONS (host 'archivo-db', dbname 'morenews_archive', user 'morenews');
 CREATE FOREIGN TABLE noticias_archive (id varchar(32), titulo text, ...)
   SERVER archive OPTIONS (schema_name 'public', table_name 'noticias');
 ```

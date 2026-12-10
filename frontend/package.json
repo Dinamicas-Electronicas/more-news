@@ -1,14 +1,14 @@
 {
-  "name": "rss2-frontend",
+  "name": "more-news-frontend",
   "private": true,
   "version": "1.0.0",
-  "description": "RSS2 — Agregador multilingüe de noticias RSS",
+  "description": "More News — Agregador multilingüe de noticias RSS",
   "author": "Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>",
   "license": "MIT",
-  "homepage": "https://github.com/Dinamicas-Electronicas/rss2",
+  "homepage": "https://github.com/Dinamicas-Electronicas/more-news",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Dinamicas-Electronicas/rss2.git"
+    "url": "git+https://github.com/Dinamicas-Electronicas/more-news.git"
   },
   "type": "module",
   "scripts": {

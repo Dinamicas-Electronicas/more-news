@@ -1,4 +1,4 @@
-# Cronograma de Mantenimiento RSS2
+# Cronograma de Mantenimiento More News
 
 ## Tareas Recurrentes
 
@@ -6,7 +6,7 @@
 
 | Tarea | Descripción | Comando/Script |
 |-------|-------------|---------------|
-| Verificar healthchecks | Verificar que todos los servicios estén healthy | `rss2ctl status` |
+| Verificar healthchecks | Verificar que todos los servicios estén healthy | `more-newsctl status` |
 | Verificar traducciones pending | Count de traducciones en cola | `SELECT COUNT(*) FROM traducciones WHERE status='pending'` |
 | Verificar errores de traducción | Traducciones con status='error' | `SELECT COUNT(*) FROM traducciones WHERE status='error'` |
 
@@ -14,7 +14,7 @@
 
 | Tarea | Descripción | Notas |
 |-------|-------------|-------|
-| Reiniciar workers colgados | Si CPU ~2% y MEM al límite, restart translator | `rss2ctl restart translator translator-2` |
+| Reiniciar workers colgados | Si CPU ~2% y MEM al límite, restart translator | `more-newsctl restart translator translator-2` |
 | Ver磁盘 espacio | Limpiar Redis si ocupa mucho | `redis-cli FLUSHDB` (si cache es prescindible) |
 | Ver logs de errores | Buscar patrones de errores recurrentes | `journalctl --since=7d | grep ERROR` |
 
@@ -40,7 +40,7 @@
 ### Translator worker colgado
 ```
 Síntoma: CPU ~2%, MEM al límite, no traduce
-Solución: rss2ctl restart translator translator-2
+Solución: more-newsctl restart translator translator-2
 ```
 
 ### Redis lleno
@@ -66,7 +66,7 @@ Solución: Máximo 2 réplicas de translator por host (22G)
 
 ### Reinicio de translator
 ```bash
-rss2ctl restart translator translator-2
+more-newsctl restart translator translator-2
 journalctl -f translator
 ```
 
@@ -80,7 +80,7 @@ WHERE status = 'error'
 
 ### Verificar santé de workers
 ```bash
-rss2ctl status
+more-newsctl status
 curl http://localhost:8080/health
 ```
 

@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -26,7 +26,7 @@ func main() {
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://rss:rss@localhost:5432/rss?sslmode=disable"
+		dbURL = "postgres://morenews:morenews@localhost:5432/morenews?sslmode=disable"
 	}
 
 	var err error

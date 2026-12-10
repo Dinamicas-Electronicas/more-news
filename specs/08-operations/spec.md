@@ -18,7 +18,7 @@
 
 ## Despliegue
 
-- `rss2ctl start --build <svc>`; gateway único `:8888`; `backend`
+- `more-newsctl start --build <svc>`; gateway único `:8888`; `backend`
   sin puertos publicados (solo vía gateway o `nativo exec`).
 - No construir dos servicios contra la misma etiqueta de imagen en un solo
   comando (`AlreadyExists`): construir uno y arrancar el resto `--no-build`.
@@ -37,7 +37,7 @@
 - Limpieza disco 2026-09-14 (raíz al 100%): `~/.cache/pip`,
   `~/.cache/google-chrome`, `~/.cache/go-build`, `~/.cache/tracker3`
   (cachés regenerables, ~11G); `nativo container prune` (12.4G de
-  servicios parados); eliminada imagen `rss2-translator-gpu` (8.3G, sin
+  servicios parados); eliminada imagen `more-news-translator-gpu` (8.3G, sin
   NVIDIA en esta máquina; reconstruible con `build script.translator-gpu`).
   NO tocar: `data/pgdata`, `backups/`, `hf_cache/`, `models/`,
   `~/.cache/huggingface` (modelos de otro proyecto).

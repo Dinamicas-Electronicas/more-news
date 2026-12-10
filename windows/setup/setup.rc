@@ -1,7 +1,7 @@
 #include <windows.h>
 
 // Icono de la ventana y del ejecutable (LoadIconW usa el ID 1).
-1 ICON "..\\assets\\rss2.ico"
+1 ICON "..\\assets\\more-news.ico"
 
 // Manifiesto: el instalador debe pedir elevación (UAC) al arrancar.
 1 RT_MANIFEST "setup.manifest"
@@ -20,11 +20,11 @@ BEGIN
         BLOCK "040a04b0"
         BEGIN
             VALUE "CompanyName", "Dinamicas Electronicas"
-            VALUE "FileDescription", "Instalador de RSS2"
+            VALUE "FileDescription", "Instalador de More News"
             VALUE "FileVersion", "1.0.0.0"
-            VALUE "InternalName", "rss2-setup"
-            VALUE "OriginalFilename", "rss2-setup.exe"
-            VALUE "ProductName", "RSS2"
+            VALUE "InternalName", "more-news-setup"
+            VALUE "OriginalFilename", "more-news-setup.exe"
+            VALUE "ProductName", "More News"
             VALUE "ProductVersion", "1.0.0.0"
         END
     END

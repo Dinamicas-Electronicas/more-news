@@ -1,10 +1,10 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
 """Configuracion del servicio de TTS.
 
-Todo se lee del entorno (rss2.env / variables de proceso). No hay rutas absolutas de
+Todo se lee del entorno (more-news.env / variables de proceso). No hay rutas absolutas de
 desarrollo ni credenciales en el repositorio: los pesos del modelo y las
 muestras de voz propias viven en volumenes montados.
 """
@@ -63,8 +63,8 @@ class TTSConfig:
     # --- Base de datos -----------------------------------------------------
     db_host: str = "db"
     db_port: int = 5432
-    db_name: str = "rss"
-    db_user: str = "rss"
+    db_name: str = "morenews"
+    db_user: str = "morenews"
     db_pass: str = ""
     # Si se define, tiene prioridad sobre db_host/port/... (formato URL).
     db_url: str = ""
@@ -161,8 +161,8 @@ class TTSConfig:
         return cls(
             db_host=_env_str("DB_HOST", "db"),
             db_port=_env_int("DB_PORT", 5432),
-            db_name=_env_str("DB_NAME", "rss"),
-            db_user=_env_str("DB_USER", "rss"),
+            db_name=_env_str("DB_NAME", "morenews"),
+            db_user=_env_str("DB_USER", "morenews"),
             db_pass=os.environ.get("DB_PASS", ""),
             db_url=_env_str("DATABASE_URL", ""),
             redis_url=os.environ.get("REDIS_URL", "redis://redis:6379").strip(),

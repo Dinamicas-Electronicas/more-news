@@ -1,6 +1,6 @@
-# RSS2 — Despliegue nativo
+# More News — Despliegue nativo
 
-RSS2 funciona como procesos independientes. No necesita orquestadores ni
+More News funciona como procesos independientes. No necesita orquestadores ni
 servicios externos obligatorios.
 
 - **Linux**: paquete `.deb` con PostgreSQL del sistema y unidades systemd.
@@ -11,30 +11,30 @@ servicios externos obligatorios.
 ## Linux (Ubuntu 24.04+)
 
 ```bash
-sudo apt install ./rss2_<version>_amd64.deb
-rss2ctl status
-rss2ctl url
+sudo apt install ./more-news_<version>_amd64.deb
+more-newsctl status
+more-newsctl url
 ```
 
 Servicios principales:
 
 ```bash
-sudo systemctl status 'rss2-*'
-sudo rss2ctl restart
-sudo journalctl -u rss2-server -f
+sudo systemctl status 'more-news-*'
+sudo more-newsctl restart
+sudo journalctl -u more-news-server -f
 ```
 
-El instalador crea `/etc/rss2/rss2.env`, aplica `database/schema.sql`, siembra
+El instalador crea `/etc/more-news/more-news.env`, aplica `database/schema.sql`, siembra
 `feeds.csv` y arranca todo. El API y la SPA escuchan solo en
 `http://127.0.0.1:8080` (o el primer puerto libre 8081-8099).
 
 ### Base de datos
 
 ```bash
-sudo rss2ctl db apply
-sudo rss2ctl db backup
-sudo rss2ctl db restore /ruta/copia.dump
-sudo rss2ctl db reset --yes   # BORRA noticias y usuarios
+sudo more-newsctl db apply
+sudo more-newsctl db backup
+sudo more-newsctl db restore /ruta/copia.dump
+sudo more-newsctl db reset --yes   # BORRA noticias y usuarios
 ```
 
 ### Feeds
@@ -63,7 +63,7 @@ redis-cli -u "$REDIS_URL" --scan --pattern 'feedlist:*' | xargs -r redis-cli -u 
 # o instalar el MSI de dist\windows
 ```
 
-Servicios: `RSS2Server`, `RSS2Ingestor`, `RSS2Scraper`, etc. Se gestionan desde
+Servicios: `MoreNewsServer`, `MoreNewsIngestor`, `MoreNewsScraper`, etc. Se gestionan desde
 `services.msc` o desde el panel **Admin → System**.
 
 ## Remote workers
@@ -97,8 +97,8 @@ make check-schema
 
 | Síntoma | Qué revisar |
 |---|---|
-| API no responde | `systemctl status rss2-server`, `journalctl -u rss2-server` |
+| API no responde | `systemctl status more-news-server`, `journalctl -u more-news-server` |
 | 404 en la SPA | compilar con `-tags webui` y que `frontend/dist` exista |
-| Sin noticias | `systemctl status rss2-ingestor`, `psql` y `feeds` |
+| Sin noticias | `systemctl status more-news-ingestor`, `psql` y `feeds` |
 | `total: 0` en feeds | ejecutar `./scripts/seed-feeds.sh` |
-| Traducciones paradas | `rss2ctl ai install` y `rss2ctl workers status` |
+| Traducciones paradas | `more-newsctl ai install` y `more-newsctl workers status` |

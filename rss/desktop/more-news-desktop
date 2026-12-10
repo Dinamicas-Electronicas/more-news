@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# RSS2 — ventana nativa de la edición Linux.
+# More News — ventana nativa de la edición Linux.
 #
 # Abre la SPA en una ventana propia con WebKitGTK (GTK3 + WebKit2 4.x o
 # GTK4 + WebKit 6.0). Si el sistema no tiene WebKitGTK instalado, abre el
@@ -15,13 +15,13 @@ import time
 import urllib.request
 
 def configured_url():
-    """URL del API: RSS2_URL, /etc/rss2/rss2.url (lo escribe el instalador,
+    """URL del API: MORENEWS_URL, /etc/more-news/more-news.url (lo escribe el instalador,
     legible por cualquier usuario) o el puerto por defecto."""
-    env_url = os.environ.get("RSS2_URL")
+    env_url = os.environ.get("MORENEWS_URL")
     if env_url:
         return env_url.rstrip("/")
     try:
-        with open("/etc/rss2/rss2.url", encoding="utf-8") as fh:
+        with open("/etc/more-news/more-news.url", encoding="utf-8") as fh:
             value = fh.readline().strip()
             if value:
                 return value.rstrip("/")
@@ -31,7 +31,7 @@ def configured_url():
 
 
 URL = configured_url()
-TIMEOUT = int(os.environ.get("RSS2_UI_TIMEOUT", "60"))
+TIMEOUT = int(os.environ.get("MORENEWS_UI_TIMEOUT", "60"))
 
 
 def typelibs(namespace):
@@ -56,8 +56,8 @@ def wait_for_server():
 
 def open_browser(reason=None):
     if reason:
-        print("RSS2: %s" % reason, file=sys.stderr)
-    print("RSS2: abriendo %s en el navegador" % URL)
+        print("More News: %s" % reason, file=sys.stderr)
+    print("More News: abriendo %s en el navegador" % URL)
     opener = "xdg-open" if os.path.exists("/usr/bin/xdg-open") else "sensible-browser"
     subprocess.Popen([opener, URL], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     return 0
@@ -78,9 +78,9 @@ def run_gtk3():
 
     from gi.repository import Gtk, WebKit2
 
-    window = Gtk.Window(title="RSS2")
+    window = Gtk.Window(title="More News")
     window.set_default_size(1280, 860)
-    window.set_icon_name("rss2")
+    window.set_icon_name("more-news")
     view = WebKit2.WebView()
     view.load_uri(URL)
     window.add(view)
@@ -97,10 +97,10 @@ def run_gtk4():
     gi.require_version("WebKit", "6.0")
     from gi.repository import Gtk, WebKit
 
-    app = Gtk.Application(application_id="com.dinamicaselectronicas.RSS2")
+    app = Gtk.Application(application_id="com.dinamicaselectronicas.More News")
 
     def on_activate(application):
-        window = Gtk.ApplicationWindow(application=application, title="RSS2")
+        window = Gtk.ApplicationWindow(application=application, title="More News")
         window.set_default_size(1280, 860)
         view = WebKit.WebView()
         view.load_uri(URL)
@@ -119,12 +119,12 @@ def main():
         try:
             return run_gtk3()
         except (ImportError, ValueError) as exc:
-            print("RSS2: WebKitGTK 4.x no disponible (%s)" % exc, file=sys.stderr)
+            print("More News: WebKitGTK 4.x no disponible (%s)" % exc, file=sys.stderr)
     if typelibs("WebKit") and typelibs("Gtk-4.0"):
         try:
             return run_gtk4()
         except (ImportError, ValueError) as exc:
-            print("RSS2: WebKit 6.0 no disponible (%s)" % exc, file=sys.stderr)
+            print("More News: WebKit 6.0 no disponible (%s)" % exc, file=sys.stderr)
 
     return open_browser("WebKitGTK no está instalado (apt install gir1.2-webkit2-4.1)")
 

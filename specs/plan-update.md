@@ -39,8 +39,8 @@ organizados por prioridad técnica y categorizados según el impacto en el siste
   ```
 
 **Verificación**:
-- `rss2ctl status translator` muestra `healthy`
-- `nativo inspect rss2_translator | grep -A5 Health`
+- `more-newsctl status translator` muestra `healthy`
+- `nativo inspect more-news_translator | grep -A5 Health`
 
 ---
 
@@ -334,7 +334,7 @@ n.Titulo = titulo
 - [ ] Crear template consistente
 
 **Verificación**:
-- `rss2ctl status` muestra todos healthy
+- `more-newsctl status` muestra todos healthy
 
 ---
 
@@ -592,7 +592,7 @@ n.Titulo = titulo
 **Archivos**: `monitoring/grafana/`
 
 **Tarea**:
-- [ ] Crear dashboard "RSS2 Health Overview"
+- [ ] Crear dashboard "More News Health Overview"
 - [ ] Incluir: news/hora, traducciones/hora, feeds activos, errores
 
 **Verificación**:
@@ -776,7 +776,7 @@ Un fase está completa cuando:
 - `go build ./backend/...` ✅
 - `go vet ./backend/...` ✅
 - `python3 -m py_compile workers/ner_worker.py` ✅
-- `rss2ctl config` ✅ (yaml válido)
+- `more-newsctl config` ✅ (yaml válido)
 
 ---
 
@@ -919,8 +919,8 @@ Un fase está completa cuando:
 ### Verificaciones
 
 - [x] `go build ./backend/...` ✅
-- [x] `rss2ctl build backend frontend` ✅
-- [x] `rss2ctl start backend frontend API` ✅
+- [x] `more-newsctl build backend frontend` ✅
+- [x] `more-newsctl start backend frontend API` ✅
 - [x] `curl http://localhost:8888/api/stats` → 200 ✅
 - [x] API de listas con keywords funcionando
 - [x] Nube de tags visible en vista de lista

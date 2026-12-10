@@ -1,11 +1,11 @@
-# RSS2 — construye el instalador Windows todo-en-uno.
+# More News — construye el instalador Windows todo-en-uno.
 #
 #   powershell -ExecutionPolicy Bypass -File windows\build.ps1
 #   powershell ... -File windows\build.ps1 -PgVersion 16.6 -SkipInstaller
 #   powershell ... -File windows\build.ps1 -Msi -SkipInstaller   # solo MSI
 #
-# -Msi genera dist\windows\RSS2-*.msi con WiX; -MsiNoStart no pide al SCM
-# arrancar RSS2Bootstrap durante la instalación (se inicializa al reiniciar).
+# -Msi genera dist\windows\MoreNews-*.msi con WiX; -MsiNoStart no pide al SCM
+# arrancar MoreNewsBootstrap durante la instalación (se inicializa al reiniciar).
 # -SkipInstaller omite Inno Setup.
 #
 # Requisitos: Go 1.26+, Node 24+, Visual Studio Build Tools (nmake) e Inno Setup 6 o 7.
@@ -17,9 +17,9 @@ param(
     [string]$PgSha256    = "",
     [string]$WinSWVersion = "2.12.0",
     [string]$WinSWSha256 = "b5066b7bbdfba1293e5d15cda3caaea88fbeab35bd5b38c41c913d492aadfc4f",
-    [string]$WebViewCab = $env:RSS2_WEBVIEW2_CAB,
-    [string]$WebViewSha256 = $env:RSS2_WEBVIEW2_SHA256,
-    [string]$WebViewDir = $env:RSS2_WEBVIEW2_DIR,
+    [string]$WebViewCab = $env:MORENEWS_WEBVIEW2_CAB,
+    [string]$WebViewSha256 = $env:MORENEWS_WEBVIEW2_SHA256,
+    [string]$WebViewDir = $env:MORENEWS_WEBVIEW2_DIR,
     [string]$TranslationPayload,
     [bool]$WithAI        = $true,
     [switch]$WithTTS,
@@ -83,7 +83,7 @@ if ($hasWebViewDir -and $hasWebViewCab) {
     throw 'Indica -WebViewCab/-WebViewSha256 o -WebViewDir, no ambos.'
 }
 if (-not $CoreOnly -and -not ($hasWebViewDir -or ($hasWebViewCab -and $WebViewSha256 -match '^[a-fA-F0-9]{64}$'))) {
-    throw 'Para construir RSS2 Desktop indica -WebViewCab y -WebViewSha256 (runtime fijo) o -WebViewDir (runtime instalado). Usa -CoreOnly solo para validar el núcleo.'
+    throw 'Para construir More News Desktop indica -WebViewCab y -WebViewSha256 (runtime fijo) o -WebViewDir (runtime instalado). Usa -CoreOnly solo para validar el núcleo.'
 }
 # Get-Command puede devolver varias entradas (runner con dos Node en PATH):
 # .Source de un array se une con espacios y & falla. Se toma la primera.
@@ -92,7 +92,7 @@ $go = (Get-Command go.exe -CommandType Application | Select-Object -First 1).Sou
 
 New-Item -ItemType Directory -Force -Path $Payload, $BinDir, $Work | Out-Null
 # Icono de la aplicacion (accesos directos y desinstalador).
-$iconSrc = Join-Path $PSScriptRoot 'assets\rss2.ico'
+$iconSrc = Join-Path $PSScriptRoot 'assets\more-news.ico'
 if (Test-Path -LiteralPath $iconSrc) { Copy-Item -LiteralPath $iconSrc -Destination $Payload -Force }
 
 # Payload reutilizado entre builds: no dejar un AI pack viejo si ahora se pide
@@ -142,15 +142,15 @@ try {
 # Motor de instalación/control (F2): sin PowerShell.
 Push-Location (Join-Path $Root "backend")
 try {
-    & $go build -trimpath -ldflags "-s -w" -o (Join-Path $BinDir "rss2ctl.exe") "./cmd/rss2ctl"
-    if ($LASTEXITCODE -ne 0) { throw "go build rss2ctl fallo" }
+    & $go build -trimpath -ldflags "-s -w" -o (Join-Path $BinDir "more-newsctl.exe") "./cmd/more-newsctl"
+    if ($LASTEXITCODE -ne 0) { throw "go build more-newsctl fallo" }
 } finally { Pop-Location }
 
 # Ventana nativa del instalador (F3).
 $setupBuild = Join-Path $PSScriptRoot "setup\build.ps1"
 if (Test-Path $setupBuild) {
     Step "Compilando la ventana del instalador"
-    & $setupBuild -OutDir (Join-Path $Root "dist\windows\setup") -Rss2Ctl (Join-Path $BinDir "rss2ctl.exe")
+    & $setupBuild -OutDir (Join-Path $Root "dist\windows\setup") -MoreNewsCtl (Join-Path $BinDir "more-newsctl.exe")
     if ($LASTEXITCODE -ne 0) { throw "build del instalador nativo fallo" }
 }
 
@@ -229,7 +229,7 @@ if (-not (Test-Path (Join-Path $PgDir "lib\vector.dll"))) {
 }
 
 if (-not $CoreOnly) {
-    Step "Compilando la ventana RSS2 y preparando WebView2"
+    Step "Compilando la ventana More News y preparando WebView2"
     $desktopArgs = @{ Payload = $Payload; Work = $Work }
     if ($hasWebViewDir) { $desktopArgs.RuntimeDir = $WebViewDir }
     else { $desktopArgs.RuntimeCab = $WebViewCab; $desktopArgs.RuntimeSha256 = $WebViewSha256 }
@@ -289,7 +289,7 @@ if ($CoreOnly) {
     @"
 [InternetShortcut]
 URL=http://127.0.0.1:8080
-"@ | Set-Content -Path (Join-Path $Payload "RSS2.url") -Encoding ascii
+"@ | Set-Content -Path (Join-Path $Payload "MoreNews.url") -Encoding ascii
 }
 
 # --- 6) instalador ------------------------------------------------------------

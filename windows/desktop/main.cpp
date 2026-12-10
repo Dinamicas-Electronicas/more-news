@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 namespace {
 // El origen es fijo a proposito: install.ps1 fija SERVER_PORT=8080 y
 // SERVER_HOST=127.0.0.1, y rechaza instalar la ventana con otro puerto. La
-// ventana no puede leer rss2.env (contiene SECRET_KEY y la contrasena de la
+// ventana no puede leer more-news.env (contiene SECRET_KEY y la contrasena de la
 // base), asi que el puerto no es configurable sin recompilar.
 constexpr std::wstring_view origin = L"http://127.0.0.1:8080";
 constexpr UINT saveDownloadMessage = WM_APP + 1;
@@ -71,7 +71,7 @@ bool IsLocalPage(std::wstring_view uri) {
 }
 
 // El arg se compara con CommandLineToArgvW y no con lpCmdLine: cuando el
-// ejecutable va entre comillas (C:\Program Files\RSS2\RSS2.exe), lpCmdLine
+// ejecutable va entre comillas (C:\Program Files\MoreNews\MoreNews.exe), lpCmdLine
 // empieza por un espacio y la comparacion exacta con "--smoke-test" fallaba
 // silenciosamente (la app abria la ventana y no salia nunca).
 bool HasSmokeTestFlag() {
@@ -87,7 +87,7 @@ bool HasSmokeTestFlag() {
 }
 
 bool IsDesktopServiceReady() {
-    HINTERNET session = WinHttpOpen(L"RSS2 Desktop", WINHTTP_ACCESS_TYPE_NO_PROXY,
+    HINTERNET session = WinHttpOpen(L"More News Desktop", WINHTTP_ACCESS_TYPE_NO_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) return false;
     WinHttpSetTimeouts(session, 500, 500, 500, 500);
@@ -104,7 +104,7 @@ bool IsDesktopServiceReady() {
         WinHttpReceiveResponse(request, nullptr) &&
         WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
             WINHTTP_HEADER_NAME_BY_INDEX, &status, &statusSize, WINHTTP_NO_HEADER_INDEX) && status == 200 &&
-        WinHttpQueryHeaders(request, WINHTTP_QUERY_CUSTOM, L"X-RSS2-Desktop", marker, &markerSize, WINHTTP_NO_HEADER_INDEX) &&
+        WinHttpQueryHeaders(request, WINHTTP_QUERY_CUSTOM, L"X-MoreNews-Desktop", marker, &markerSize, WINHTTP_NO_HEADER_INDEX) &&
         std::wstring_view(marker) == L"1";
     if (request) WinHttpCloseHandle(request);
     if (connection) WinHttpCloseHandle(connection);
@@ -174,7 +174,7 @@ int JsonIntAfter(const std::string& json, const char* key) {
 }
 
 bool HttpGetAgentAlerts(std::string& body) {
-    HINTERNET session = WinHttpOpen(L"RSS2 Agent", WINHTTP_ACCESS_TYPE_NO_PROXY,
+    HINTERNET session = WinHttpOpen(L"More News Agent", WINHTTP_ACCESS_TYPE_NO_PROXY,
         WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (!session) return false;
     WinHttpSetTimeouts(session, 800, 800, 1500, 1500);
@@ -216,7 +216,7 @@ void AddTrayIcon(HWND window) {
     g_trayIcon.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     g_trayIcon.uCallbackMessage = trayMessage;
     g_trayIcon.hIcon = LoadIconW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1));
-    wcsncpy_s(g_trayIcon.szTip, L"RSS2 — noticias y traducción", _TRUNCATE);
+    wcsncpy_s(g_trayIcon.szTip, L"More News — noticias y traducción", _TRUNCATE);
     g_trayAdded = Shell_NotifyIconW(NIM_ADD, &g_trayIcon) != FALSE;
 }
 
@@ -251,14 +251,14 @@ void PollAlerts(HWND window) {
     if (!g_notifications) return;
     const std::string title = JsonStringAfter(body, "\"latest\":\"");
     const std::wstring wide = WidenUtf8(title);
-    const std::wstring text = wide.empty() ? L"Hay una alerta nueva en RSS2." : (L"Nueva alerta: " + wide);
-    ShowBalloon(L"RSS2", text.c_str());
+    const std::wstring text = wide.empty() ? L"Hay una alerta nueva en More News." : (L"Nueva alerta: " + wide);
+    ShowBalloon(L"More News", text.c_str());
 }
 
 void ShowTrayMenu(HWND window) {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
-    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Abrir RSS2");
+    AppendMenuW(menu, MF_STRING, kMenuOpen, L"Abrir More News");
     AppendMenuW(menu, MF_STRING, kMenuSystem, L"Panel System (workers)");
     AppendMenuW(menu, MF_STRING, kMenuAlerts, L"Alertas");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
@@ -286,16 +286,16 @@ void ShowTrayMenu(HWND window) {
             break;
         case kMenuNotifications:
             g_notifications = !g_notifications;
-            ShowBalloon(L"RSS2", g_notifications ? L"Notificaciones activadas." : L"Notificaciones silenciadas.");
+            ShowBalloon(L"More News", g_notifications ? L"Notificaciones activadas." : L"Notificaciones silenciadas.");
             break;
         case kMenuStop: {
             wchar_t exe[MAX_PATH]{};
             GetModuleFileNameW(nullptr, exe, MAX_PATH);
-            const auto ctl = fs::path(exe).parent_path() / L"bin" / L"rss2ctl.exe";
+            const auto ctl = fs::path(exe).parent_path() / L"bin" / L"more-newsctl.exe";
             const auto result = ShellExecuteW(window, L"runas", ctl.c_str(), L"services stop-all",
                 nullptr, SW_HIDE);
             if (reinterpret_cast<INT_PTR>(result) <= 32) {
-                ShowBalloon(L"RSS2", L"No se pudieron detener los servicios.");
+                ShowBalloon(L"More News", L"No se pudieron detener los servicios.");
                 return;
             }
             g_quitting = true;
@@ -317,7 +317,7 @@ void Fail(HWND window, const wchar_t* message) {
     if (window) {
         PostMessageW(window, showErrorMessage, 0, reinterpret_cast<LPARAM>(message));
     } else if (!smokeTest) {
-        MessageBoxW(nullptr, message, L"RSS2", MB_OK | MB_ICONERROR);
+        MessageBoxW(nullptr, message, L"More News", MB_OK | MB_ICONERROR);
     }
 }
 
@@ -328,7 +328,7 @@ void SaveDownload(HWND window) {
 
     LPWSTR suggested = nullptr;
     args->get_ResultFilePath(&suggested);
-    const auto fileName = fs::path(suggested ? suggested : L"rss2-download").filename();
+    const auto fileName = fs::path(suggested ? suggested : L"more-news-download").filename();
     CoTaskMemFree(suggested);
 
     ComPtr<IFileSaveDialog> dialog;
@@ -336,7 +336,7 @@ void SaveDownload(HWND window) {
     PWSTR path = nullptr;
     if (SUCCEEDED(CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
             IID_PPV_ARGS(dialog.GetAddressOf())))) {
-        dialog->SetTitle(L"Guardar archivo de RSS2");
+        dialog->SetTitle(L"Guardar archivo de More News");
         dialog->SetOptions(FOS_FORCEFILESYSTEM | FOS_OVERWRITEPROMPT | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR);
         dialog->SetFileName(fileName.c_str());
         if (SUCCEEDED(dialog->Show(window)) && SUCCEEDED(dialog->GetResult(selected.GetAddressOf()))) {
@@ -507,7 +507,7 @@ void PaintSplash(HWND window, HDC dc) {
     HFONT stepFont = CreateFontW(-14, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, L"Segoe UI");
     HFONT hintFont = CreateFontW(-12, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, L"Segoe UI");
 
-    DrawCenteredText(dc, L"RSS2", top + 84, 44, titleFont, RGB(232, 240, 243), rc);
+    DrawCenteredText(dc, L"More News", top + 84, 44, titleFont, RGB(232, 240, 243), rc);
 
     const wchar_t* steps[4] = {
         L"Comprobando el entorno",
@@ -600,7 +600,7 @@ void StartWebView(HWND window) {
             [window](HRESULT status, ICoreWebView2Environment* environment) -> HRESULT {
                 if (!IsWindow(window)) return S_OK;
                 if (FAILED(status) || !environment) {
-                    Fail(window, L"RSS2 no pudo iniciar WebView2. Repara la instalación.");
+                    Fail(window, L"More News no pudo iniciar WebView2. Repara la instalación.");
                     return S_OK;
                 }
                 splashPercent = 70;
@@ -610,19 +610,19 @@ void StartWebView(HWND window) {
                         [window](HRESULT status, ICoreWebView2Controller* created) -> HRESULT {
                             if (!IsWindow(window)) return S_OK;
                             if (FAILED(status) || !created) {
-                                Fail(window, L"No se pudo abrir la ventana de RSS2.");
+                                Fail(window, L"No se pudo abrir la ventana de More News.");
                                 return S_OK;
                             }
                             created->put_IsVisible(FALSE);
                             if (FAILED(ConfigureWebView(window, created))) {
-                                Fail(window, L"No se pudo abrir la ventana de RSS2.");
+                                Fail(window, L"No se pudo abrir la ventana de More News.");
                             }
                             return S_OK;
                         }).Get());
-                if (FAILED(creation)) Fail(window, L"No se pudo crear la ventana de RSS2.");
+                if (FAILED(creation)) Fail(window, L"No se pudo crear la ventana de More News.");
                 return S_OK;
             }).Get());
-    if (FAILED(result)) Fail(window, L"RSS2 no pudo cargar WebView2.");
+    if (FAILED(result)) Fail(window, L"More News no pudo cargar WebView2.");
 }
 
 void UpdateStartup(HWND window) {
@@ -648,7 +648,7 @@ void UpdateStartup(HWND window) {
     }
     if (secs >= 120) {
         KillTimer(window, startupTimer);
-        Fail(window, L"El servicio local de RSS2 no responde. Comprueba que los servicios estén en marcha e inténtalo de nuevo.");
+        Fail(window, L"El servicio local de More News no responde. Comprueba que los servicios estén en marcha e inténtalo de nuevo.");
     }
 }
 
@@ -707,12 +707,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
             SaveDownload(window);
             return 0;
         case showErrorMessage:
-            if (!smokeTest) MessageBoxW(window, reinterpret_cast<const wchar_t*>(lParam), L"RSS2", MB_OK | MB_ICONERROR);
+            if (!smokeTest) MessageBoxW(window, reinterpret_cast<const wchar_t*>(lParam), L"More News", MB_OK | MB_ICONERROR);
             DestroyWindow(window);
             return 0;
         case WM_TIMER:
             if (wParam == smokeTimer) {
-                Fail(window, L"Tiempo de espera agotado al abrir RSS2.");
+                Fail(window, L"Tiempo de espera agotado al abrir More News.");
             } else if (wParam == startupTimer) {
                 UpdateStartup(window);
             } else if (wParam == alertsTimer) {
@@ -740,10 +740,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lPa
                 return DefWindowProcW(window, message, wParam, lParam);
             }
             if (MessageBoxW(window,
-                    L"¿Cerrar la ventana de RSS2?\n\nRSS2 seguirá funcionando en la bandeja de Windows: la traducción y el procesamiento de noticias continúan.\n\nPulsa el icono de RSS2 para abrir o configurar los workers.",
-                    L"RSS2", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                    L"¿Cerrar la ventana de More News?\n\nMore News seguirá funcionando en la bandeja de Windows: la traducción y el procesamiento de noticias continúan.\n\nPulsa el icono de More News para abrir o configurar los workers.",
+                    L"More News", MB_YESNO | MB_ICONQUESTION) == IDYES) {
                 ShowWindow(window, SW_HIDE);
-                ShowBalloon(L"RSS2 sigue funcionando",
+                ShowBalloon(L"More News sigue funcionando",
                     L"La traducción y el procesamiento de noticias están operativos. Pulsa el icono para configurar.");
             }
             return 0;
@@ -776,7 +776,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (length == 0 || length >= ARRAYSIZE(exePath)) return 1;
     g_runtime = fs::path(exePath).parent_path() / L"webview2";
     if (GetFileAttributesW((g_runtime / L"msedgewebview2.exe").c_str()) == INVALID_FILE_ATTRIBUTES) {
-        Fail(nullptr, L"Falta el runtime de RSS2. Vuelve a ejecutar el instalador para repararlo.");
+        Fail(nullptr, L"Falta el runtime de More News. Vuelve a ejecutar el instalador para repararlo.");
         return 1;
     }
 
@@ -786,7 +786,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         CoUninitialize();
         return 1;
     }
-    g_profile = fs::path(localData) / L"RSS2" / L"WebView2";
+    g_profile = fs::path(localData) / L"MoreNews" / L"WebView2";
     CoTaskMemFree(localData);
 
     int argCount = 0;
@@ -806,13 +806,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     wc.hInstance = instance;
     wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
     wc.hbrBackground = nullptr;
-    wc.lpszClassName = L"RSS2Desktop";
+    wc.lpszClassName = L"MoreNewsDesktop";
     wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
     if (!RegisterClassW(&wc)) {
         CoUninitialize();
         return 1;
     }
-    HWND window = CreateWindowExW(0, wc.lpszClassName, L"RSS2",
+    HWND window = CreateWindowExW(0, wc.lpszClassName, L"More News",
         WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, 1280, 850, nullptr, nullptr, instance, nullptr);
     if (!window) {
@@ -822,7 +822,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (smokeTest) {
         splashVisible = false;
         if (!IsDesktopServiceReady()) {
-            Fail(nullptr, L"El servicio local de RSS2 aún no está disponible. Vuelve a abrir la aplicación en unos segundos.");
+            Fail(nullptr, L"El servicio local de More News aún no está disponible. Vuelve a abrir la aplicación en unos segundos.");
             CoUninitialize();
             return 1;
         }

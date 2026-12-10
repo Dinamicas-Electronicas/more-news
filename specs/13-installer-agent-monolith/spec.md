@@ -1,7 +1,7 @@
-# RSS2 2.0 — Esquema monolítico, instalador nativo y agente de bandeja
+# More News 2.0 — Esquema monolítico, instalador nativo y agente de bandeja
 
 **Estado**: F1 completada (2026-11-24). F2 completada y probada desde cero
-(2026-11-25): `rss2ctl install` crea la instalación versionada, PostgreSQL,
+(2026-11-25): `more-newsctl install` crea la instalación versionada, PostgreSQL,
 esquema, semillas y 12 servicios sin PowerShell. F3 tiene la ventana nativa
 compilada y revisada visualmente; falta la prueba de instalación completa desde
 la UI (requiere aceptar el UAC).
@@ -18,11 +18,11 @@ Simplificar y cerrar la edición Windows con cuatro cambios de fondo:
    `database/schema.sql`.
 2. **Instalador nativo sin PowerShell**: toda la lógica de instalación,
    verificación, desinstalación y control de servicios pasa a un ejecutable Go
-   (`rss2ctl.exe`). La interfaz es una ventana nativa con el logo grande y
+   (`more-newsctl.exe`). La interfaz es una ventana nativa con el logo grande y
    centrado, explicación de la aplicación y una lista de pasos con el paso
    actual y los que quedan.
 3. **Reinstalación sin errores de DLL**: instalación versionada en
-   `C:\Program Files\RSS2\versions\<versión>` con un enlace `current`. Nunca se
+   `C:\Program Files\MoreNews\versions\<versión>` con un enlace `current`. Nunca se
    sobrescriben archivos de una versión en uso; los procesos huérfanos se
    detectan y se terminan antes de cambiar.
 4. **Agente de bandeja**: icono persistente, notificación al cerrar la ventana,
@@ -48,13 +48,13 @@ servicios, configuración de workers y GPU.
 
 ### F2 ejecutada (2026-11-25)
 
-- `backend/cmd/rss2ctl` compila y funciona en Windows:
+- `backend/cmd/more-newsctl` compila y funciona en Windows:
   `preflight`, `install --fresh`, `services list/start/stop/restart`, `cleanup`,
   `db reset/apply`, `verify`, `stage` y `uninstall`.
 - Probado `install --fresh` desde cero: esquema 1.0.0, sin migraciones,
   56 tablas, 12 topics, 182 tags, 7 flags (3 activas), 195 países,
   1.655 feeds, 12/12 servicios y `/health` 200.
-- `windows/build.ps1` compila `bin/rss2ctl.exe`.
+- `windows/build.ps1` compila `bin/more-newsctl.exe`.
 - Queda F3: UI nativa, accesos directos y registro de desinstalación.
 
 ### F3 ventana nativa (2026-11-25)
@@ -65,7 +65,7 @@ servicios, configuración de workers y GPU.
   `WS_CLIPCHILDREN`: sin parpadeos al cambiar de estado.
 - `windows/setup/setup.rc` + `setup.manifest` incrustan icono, versión y
   `requireAdministrator`: sin el `.rc` el ejecutable no pedía UAC.
-- Ejecuta `rss2ctl.exe install --progress-json` en un proceso hijo, lee los
+- Ejecuta `more-newsctl.exe install --progress-json` en un proceso hijo, lee los
   eventos JSON y muestra los mensajes del motor dosificados (650 ms) con
   tildes correctas.
 - **Un solo ejecutable**: al abrirlo pide UAC y arranca la instalación sin
@@ -91,28 +91,28 @@ servicios, configuración de workers y GPU.
 
 ### Distribución online (2026-11-25)
 
-- Componentes publicados en Cloudflare R2 (bucket `rss2`, jurisdicción EU) y
+- Componentes publicados en Cloudflare R2 (bucket `more-news`, jurisdicción EU) y
   servidos por `https://dl.dinamicaselectronicas.com/1.0.0`.
-- `rss2ctl install --online URL` descarga el manifiesto, baja los ZIP con
+- `more-newsctl install --online URL` descarga el manifiesto, baja los ZIP con
   reanudación, verifica SHA-256, los extrae en `versions\<v>` y sigue con la
   instalación normal. El instalador sin `payload` usa esa URL por defecto.
 - Manifiesto y componentes se piden con `?ts=`/`?v=<sha>` para evitar que
   Cloudflare sirva una versión vieja desde caché.
-- La caché de descarga (`ProgramData\RSS2\cache`) se elimina tras extraer.
+- La caché de descarga (`ProgramData\MoreNews\cache`) se elimina tras extraer.
 
 ### F5 agente de bandeja y tema claro (2026-11-25)
 
-- `RSS2.exe` añade un icono persistente con `Shell_NotifyIcon` (icono ID 1).
+- `MoreNews.exe` añade un icono persistente con `Shell_NotifyIcon` (icono ID 1).
 - Cerrar la ventana pide confirmación, oculta la ventana y muestra un globo:
   "La traducción y el procesamiento de noticias están operativos. Pulsa el
   icono para configurar."
-- Menú contextual: Abrir RSS2, Panel System (workers), Alertas,
-  Notificaciones, Detener servicios y salir (UAC + `rss2ctl services stop-all`)
+- Menú contextual: Abrir More News, Panel System (workers), Alertas,
+  Notificaciones, Detener servicios y salir (UAC + `more-newsctl services stop-all`)
   y Salir dejando los servicios.
 - `GET /api/agent/alerts` (solo loopback) devuelve `count`, `latest_id` y
   `latest`; el agente sondea cada 60 s y avisa con un globo de las nuevas.
 - Alta de primera vez: una sola pantalla para poner la contraseña de
-  administrador (usuario `admin`, correo `admin@rss2.local`).
+  administrador (usuario `admin`, correo `admin@more-news.local`).
 - Tema claro con tonos pastel en Tailwind/CSS; se eliminan las scanlines y se
   fuerza `color-scheme: light`.
 
@@ -149,7 +149,7 @@ database/
   `applied_at` y `sha256`. No guarda historial ni checksums por archivo; solo
   sirve para diagnóstico y para rechazar una base de otra versión.
 - El instalador **siempre** parte de cero: para el servicio PostgreSQL, crea
-  una base nueva `rss`, aplica `schema.sql` y `seed/`. Si ya existe una base,
+  una base nueva `morenews`, aplica `schema.sql` y `seed/`. Si ya existe una base,
   el instalador pide confirmación para borrarla; el valor por defecto es
   borrar (política “cada release de cero”).
 - Se eliminan `init-db/*.sql`, `windows/migrate.ps1`, `scripts/migrations.sh`,
@@ -170,21 +170,21 @@ Dos ejecutables, ambos compilados en el build:
 
 | Pieza | Responsabilidad |
 |---|---|
-| `rss2-setup.exe` (C++/Win32 + GDI+) | Ventana de instalación: logo, explicación, selección de componentes, lista de pasos, progreso, errores y enlaces al log. |
-| `rss2ctl.exe` (Go) | Motor: comprobaciones, descarga, SHA-256, extracción, limpieza de procesos, base de datos, servicios, accesos directos, registro de desinstalación, verificación y desinstalación. |
+| `more-news-setup.exe` (C++/Win32 + GDI+) | Ventana de instalación: logo, explicación, selección de componentes, lista de pasos, progreso, errores y enlaces al log. |
+| `more-newsctl.exe` (Go) | Motor: comprobaciones, descarga, SHA-256, extracción, limpieza de procesos, base de datos, servicios, accesos directos, registro de desinstalación, verificación y desinstalación. |
 
-- La UI lanza `rss2ctl.exe --progress-json` (extraído a `%TEMP%` o embebido) y
+- La UI lanza `more-newsctl.exe --progress-json` (extraído a `%TEMP%` o embebido) y
   lee eventos JSON por `stdout`/tubería: `{step, state, message, bytes, total,
   percent, log}`.
 - **Cero `powershell.exe`** en instalación, desinstalación, control de
-  servicios, agente y verificación. `rss2ctl` usa la API de Windows (SCM,
+  servicios, agente y verificación. `more-newsctl` usa la API de Windows (SCM,
   Toolhelp32, Registry, IShellLink, WinHTTP) y `psql.exe` solo para aplicar
   `schema.sql` y sembrar.
 - El control de servicios del panel System ya usa SCM desde Go; se reutiliza en
-  `rss2ctl` y en el agente.
+  `more-newsctl` y en el agente.
 - Se elimina Inno Setup del camino de producción. El registro en *Aplicaciones
-  instaladas*, los accesos directos y el desinstalador los crea `rss2ctl` /
-  `rss2-setup`. Inno puede quedarse solo como herramienta histórica de build,
+  instaladas*, los accesos directos y el desinstalador los crea `more-newsctl` /
+  `more-news-setup`. Inno puede quedarse solo como herramienta histórica de build,
   no se distribuye.
 - El instalador conserva las variantes online (manifiesto + SHA-256) y offline
   (payload embebido). La UI muestra tamaños de descarga e instalados.
@@ -192,7 +192,7 @@ Dos ejecutables, ambos compilados en el build:
 ### 3.3 Instalación versionada y bloqueo de DLL
 
 ```
-C:\Program Files\RSS2\
+C:\Program Files\MoreNews\
   current\                  -> junction a versions\1.2.3
   versions\1.2.2\           (en uso hasta el cambio)
   versions\1.2.3\           (nueva)
@@ -201,20 +201,20 @@ C:\Program Files\RSS2\
 - Los servicios apuntan a `current\bin\...`; al instalar se detienen, se crea
   la versión nueva, se cambia el junction y se arrancan.
 - Nunca se reemplaza un archivo de una versión en ejecución. Si un
-  `postgres.exe`, `python.exe`, `RSS2.exe` o `msedgewebview2.exe` con ruta bajo
-  `versions\` sigue vivo, `rss2ctl` lo enumera por ruta de imagen y lo termina;
+  `postgres.exe`, `python.exe`, `MoreNews.exe` o `msedgewebview2.exe` con ruta bajo
+  `versions\` sigue vivo, `more-newsctl` lo enumera por ruta de imagen y lo termina;
   después reintenta el cambio. Si el bloqueo persiste, la versión anterior se
   elimina al siguiente arranque (no hay diálogo de “ignorar”).
 - La desinstalación detiene servicios, termina procesos con ruta bajo
-  `C:\Program Files\RSS2`, elimina todas las versiones y el junction.
+  `C:\Program Files\MoreNews`, elimina todas las versiones y el junction.
 - El desinstalador pregunta si borrar datos; por política de release, el
-  instalador normal borra `C:\ProgramData\RSS2` y crea una base nueva.
+  instalador normal borra `C:\ProgramData\MoreNews` y crea una base nueva.
 
 ### 3.4 Interfaz de instalación y pasos
 
 Ventana de ~900×620, tema claro/oscuro, logo centrado de 320–360 px:
 
-1. **Bienvenida y requisitos** — logo grande centrado, qué es RSS2, cómo
+1. **Bienvenida y requisitos** — logo grande centrado, qué es More News, cómo
    funciona (ingesta → idioma/NER/embeddings → traducción → topics/clustering →
    búsqueda/alertas), requisitos y qué se va a instalar.
 2. **Componentes** — IA base, traductor, TTS (si está), tamaños de descarga e
@@ -225,7 +225,7 @@ Ventana de ~900×620, tema claro/oscuro, logo centrado de 320–360 px:
 5. **Base de datos** — creación, `schema.sql`, semilla.
 6. **Servicios** — registro y arranque de los 12 servicios.
 7. **Verificación** — `/health`, PostgreSQL, smoke de la ventana.
-8. **Fin** — abrir RSS2, ver log, finalizar.
+8. **Fin** — abrir More News, ver log, finalizar.
 
 Cada paso tiene estado **pendiente / en curso / hecho / error**; barra global;
 texto “Paso X de 8”; tiempo/bytes restantes; botón Cancelar que revierte la
@@ -234,7 +234,7 @@ la bienvenida y en el fin, no en una esquina.
 
 ### 3.5 Agente de bandeja
 
-`RSS2.exe` incorpora un agente Win32:
+`MoreNews.exe` incorpora un agente Win32:
 
 - **Icono persistente** con `Shell_NotifyIcon` (icono de la app).
 - **Cerrar la ventana** (`WM_CLOSE`) oculta la ventana y muestra una
@@ -245,7 +245,7 @@ la bienvenida y en el fin, no en una esquina.
   título de la alerta; el clic abre `/alertas`. Se puede silenciar desde el
   menú.
 - **Menú contextual** (botón derecho):
-  - Abrir RSS2
+  - Abrir More News
   - System (estado, traducciones, GPU)
   - ———
   - IA (activar/desactivar el grupo completo)
@@ -274,20 +274,20 @@ POST /api/agent/feature        { "feature": "ai|scraper|embeddings|translator|in
 GET  /api/agent/alerts?since=<id>
 ```
 
-- Token local de 32 bytes en `C:\ProgramData\RSS2\agent.token`, ACL de lectura
-  para Usuarios; cabecera `X-RSS2-Agent`. Se genera en la instalación y se pasa
+- Token local de 32 bytes en `C:\ProgramData\MoreNews\agent.token`, ACL de lectura
+  para Usuarios; cabecera `X-MoreNews-Agent`. Se genera en la instalación y se pasa
   al servicio del API.
 - `status` devuelve `healthy`, `alerts_unread`, `translations_pending`,
   `features` y `services`.
 - `feature` arranca/para los servicios del grupo con SCM y actualiza
   `config`. Grupos:
   - `ai`: langdetect, NER, embeddings, traductor, topics, wiki, clustering.
-  - `scraper`: RSS2Scraper.
-  - `embeddings`: RSS2Embeddings.
-  - `translator`: RSS2Translator.
-  - `ingest`: RSS2Ingestor.
-  - `discovery`: RSS2Discovery.
-- `RSS2Postgres` y `RSS2Server` nunca se pueden parar desde el agente.
+  - `scraper`: MoreNewsScraper.
+  - `embeddings`: MoreNewsEmbeddings.
+  - `translator`: MoreNewsTranslator.
+  - `ingest`: MoreNewsIngestor.
+  - `discovery`: MoreNewsDiscovery.
+- `MoreNewsPostgres` y `MoreNewsServer` nunca se pueden parar desde el agente.
 - Errores devuelven `{error, message, status}` y el agente muestra un globo o
   abre el log.
 
@@ -301,8 +301,8 @@ Se conserva y se conecta al agente:
 - configuración de workers CPU/GPU (escribe `CT2_DEVICE`,
   `CT2_COMPUTE_TYPE`, `CT2_INTER_THREADS` y reinicia el traductor);
 - GPU: detección `nvidia-smi`, compatibilidad (535+, 4 GB), preparación del pack
-  CUDA (`RSS2_GPU_PACK_URL`, SHA opcional, extracción en
-  `%ProgramData%\RSS2\gpu\cuda`).
+  CUDA (`MORENEWS_GPU_PACK_URL`, SHA opcional, extracción en
+  `%ProgramData%\MoreNews\gpu\cuda`).
 
 ## 4. Requisitos verificables
 
@@ -321,7 +321,7 @@ Se conserva y se conecta al agente:
 | ID | Requisito |
 |---|---|
 | INS-01 | La instalación completa no inicia ningún `powershell.exe` ni muestra consolas. |
-| INS-02 | La ventana muestra el logo centrado y grande (320–360 px) y el texto de qué hace y cómo funciona RSS2. |
+| INS-02 | La ventana muestra el logo centrado y grande (320–360 px) y el texto de qué hace y cómo funciona More News. |
 | INS-03 | Hay una lista de 8 pasos con estado, paso actual, pasos restantes y barra global. |
 | INS-04 | La descarga muestra archivo, tamaño, descargado, velocidad, porcentaje y SHA-256. |
 | INS-05 | Reinstalar sobre una instalación en marcha con `libcrypto-3-x64.dll` bloqueada termina sin diálogo de reintentar/ignorar. |
@@ -338,7 +338,7 @@ Se conserva y se conecta al agente:
 | AGT-01 | Al cerrar la ventana queda un icono de bandeja y los servicios siguen funcionando. |
 | AGT-02 | La primera vez que se cierra la ventana aparece la notificación “traducción y procesamiento operativos; pulsa para configurar”, que abre System. |
 | AGT-03 | Una alerta nueva (`status='nueva'`) genera una notificación en la esquina inferior derecha; el clic abre `/alertas`. |
-| AGT-04 | El menú contextual permite abrir RSS2/System, activar/desactivar IA, scraping, embeddings, traducción, ingesta y descubrimiento, silenciar notificaciones y salir. |
+| AGT-04 | El menú contextual permite abrir MoreNews/System, activar/desactivar IA, scraping, embeddings, traducción, ingesta y descubrimiento, silenciar notificaciones y salir. |
 | AGT-05 | Los toggles reflejan el estado real y no requieren UAC; Postgres y API están protegidos. |
 | AGT-06 | El agente no usa PowerShell y no bloquea el cierre de sesión. |
 | AGT-07 | “Salir” deja los servicios; “Detener servicios y salir” los para. |
@@ -349,8 +349,8 @@ Se conserva y se conecta al agente:
 | ID | Requisito |
 |---|---|
 | OPS-01 | Desinstalar elimina servicios, versiones, accesos y registro; los datos se borran por defecto en el flujo de release. |
-| OPS-02 | La instalación limpia deja 12 servicios `Running`, `/health` 200, `RSS2.exe --smoke-test` 0 y el panel System operativo. |
-| OPS-03 | El build produce un único `RSS2-Setup-<v>.exe` firmable, con logo e icono; el binario de la app lleva el icono. |
+| OPS-02 | La instalación limpia deja 12 servicios `Running`, `/health` 200, `MoreNews.exe --smoke-test` 0 y el panel System operativo. |
+| OPS-03 | El build produce un único `MoreNews-Setup-<v>.exe` firmable, con logo e icono; el binario de la app lleva el icono. |
 
 ## 5. Diseño técnico
 
@@ -368,18 +368,18 @@ Se revisan a mano las diferencias de `pg_dump` (propietarios, `search_path`,
 comentarios, extensiones). `schema.version` contiene `version` y `sha256`; el
 instalador lo compara con la base y, si no coincide, recrea.
 
-### 5.2 `rss2ctl` (Go)
+### 5.2 `more-newsctl` (Go)
 
 Comandos internos:
 
 ```
-rss2ctl preflight --json
-rss2ctl install --components ai,translator --source <url|dir> --progress-json
-rss2ctl db reset --schema database/schema.sql --seed database/seed
-rss2ctl services start|stop|restart <name>
-rss2ctl verify --json
-rss2ctl uninstall [--keep-data]
-rss2ctl agent-token
+more-newsctl preflight --json
+more-newsctl install --components ai,translator --source <url|dir> --progress-json
+more-newsctl db reset --schema database/schema.sql --seed database/seed
+more-newsctl services start|stop|restart <name>
+more-newsctl verify --json
+more-newsctl uninstall [--keep-data]
+more-newsctl agent-token
 ```
 
 - `preflight`: Windows x64, admin, espacio, puertos, versiones, GPU.
@@ -388,33 +388,33 @@ rss2ctl agent-token
 - `process cleanup`: Toolhelp32 + `QueryFullProcessImageName`; termina solo
   procesos con ruta bajo `versions\` o `current\`; espera y reintenta.
 - Progreso JSON por línea; la UI lo traduce a pasos.
-- Logs en `%ProgramData%\RSS2\logs\setup-<timestamp>.log`.
+- Logs en `%ProgramData%\MoreNews\logs\setup-<timestamp>.log`.
 
 ### 5.3 UI nativa
 
-- C++/Win32, GDI+ para el logo (`rss2-logo.png`/BMP), sin WebView2 para evitar
+- C++/Win32, GDI+ para el logo (`more-news-logo.png`/BMP), sin WebView2 para evitar
   dependencia en el instalador.
-- Recursos en `windows/assets`: `rss2.ico`, `rss2-logo.png`,
+- Recursos en `windows/assets`: `more-news.ico`, `more-news-logo.png`,
   `wizard-large.bmp` (se reemplaza por el render grande centrado).
 - Componentes: casillas con tamaños; botón Instalar; barra; lista de pasos.
-- La UI puede cancelar matando `rss2ctl` y limpiando la versión nueva.
+- La UI puede cancelar matando `more-newsctl` y limpiando la versión nueva.
 - El instalador se firma con el mismo certificado que la app cuando exista.
 
-### 5.4 Agente en `RSS2.exe`
+### 5.4 Agente en `MoreNews.exe`
 
 - `NOTIFYICONDATAW` + icono del exe; `WM_APP` para el callback.
 - `WM_CLOSE`: `ShowWindow(SW_HIDE)` + globo (una vez por sesión).
 - `SetTimer` para alertas (60 s) y para el estado (30 s).
 - Menú con `CreatePopupMenu`/`TrackPopupMenu`; marcas con `MF_CHECKED`.
 - Llamadas WinHTTP a `/api/agent`; el token se lee de
-  `C:\ProgramData\RSS2\agent.token` (ACL Usuarios:R).
+  `C:\ProgramData\MoreNews\agent.token` (ACL Usuarios:R).
 - El clic en el globo abre `http://127.0.0.1:8080/admin/workers` o `/alertas`
   según el tipo; el agente navega la WebView existente o la muestra.
 
 ### 5.5 Feature toggles
 
 - `config` guarda el estado deseado (`feature_ai`, `feature_scraper`, ...).
-- `rss2ctl`/API aplican el estado a los servicios; al arrancar, reconcilian.
+- `more-newsctl`/API aplican el estado a los servicios; al arrancar, reconcilian.
 - El panel System y el menú del agente muestran el estado efectivo (servicio
   `Running`), no solo el deseado.
 
@@ -424,7 +424,7 @@ rss2ctl agent-token
 |---|---|---|---|
 | F0 | Aprobar esta spec y congelar la línea base (instalación actual 12/12) | Spec aprobada | 0,5 día |
 | F1 | Generar `database/schema.sql`, `seed/`, `app.schema`; borrar migraciones y runners; adaptar nativo/Windows/check-schema/verify | Base creada desde un solo archivo | 1–2 días |
-| F2 | `rss2ctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | ✅ instalación desde cero probada | 3–4 días |
+| F2 | `more-newsctl.exe`: preflight, download, extract, DB, servicios, verify, uninstall | ✅ instalación desde cero probada | 3–4 días |
 | F3 | UI nativa: logo centrado/grande, explicación, 8 pasos, componentes, progreso, cancelar | ✅ Instalación real verificada; tarjeta de paso y Cerrar corregidos | 2-3 días |
 | F4 | Instalación versionada + limpieza de procesos + reintentos (DLL) | Reinstalación sin diálogos de DLL | 1–2 días |
 | F5 | Agente de bandeja + API `/api/agent` + token + notificaciones + menú | Icono, globos y toggles | 3–4 días |
@@ -454,7 +454,7 @@ rss2ctl agent-token
    datos por defecto; no quedan servicios ni archivos.
 8. **GPU**: sin GPU el panel lo indica y el traductor sigue en CPU; con GPU
    compatible se ofrece el pack y el cambio a CUDA tras reiniciar el traductor.
-9. **Release**: un solo `RSS2-Setup-<v>.exe` con icono/logo, hash y log de
+9. **Release**: un solo `MoreNews-Setup-<v>.exe` con icono/logo, hash y log de
    aceptación.
 
 ## 8. Riesgos y decisiones abiertas
@@ -462,7 +462,7 @@ rss2ctl agent-token
 | Tema | Riesgo | Decisión propuesta |
 |---|---|---|
 | UI del instalador | C++/Win32 es más trabajo que Inno | Aceptar: es la única forma de tener logo centrado/grande y pasos sin depender de WebView2/PowerShell |
-| Inno | Se pierde su desinstalador probado | Implementar registro/desinstalador en `rss2ctl` y probar en VM; mantener Inno solo como herramienta de transición |
+| Inno | Se pierde su desinstalador probado | Implementar registro/desinstalador en `more-newsctl` y probar en VM; mantener Inno solo como herramienta de transición |
 | Esquema monolítico | Perder historial de cambios | `schema.sql` versionado en git; `app.schema` con hash; sin upgrades incrementales por política |
 | Datos | El usuario puede querer conservarlos | Preguntar en el instalador; por defecto borrar; backup lógico opcional |
 | Alertas | Frecuencia de sondeo y duplicados | Sondeo 60 s, `alerts_unread`, deduplicar por id y silenciar |
@@ -477,9 +477,9 @@ rss2ctl agent-token
 | `database/schema.sql`, `database/seed/` | Nuevo esquema único y semillas |
 | `init-db/` | Se elimina (o se archiva fuera del build) |
 | `windows/migrate.ps1`, `scripts/migrations.sh` | Se eliminan; `make migrate*` desaparece |
-| `windows/install.ps1`, `bootstrap.ps1`, `run-install.ps1`, `seed-feeds.ps1`, `verify.ps1` | Se sustituyen por `rss2ctl` |
+| `windows/install.ps1`, `bootstrap.ps1`, `run-install.ps1`, `seed-feeds.ps1`, `verify.ps1` | Se sustituyen por `more-newsctl` |
 | `windows/installer.iss`, `installer-online.iss` | Se retiran del flujo de producción |
-| `windows/setup/` | Nuevo `rss2-setup.exe` (UI) y recursos |
+| `windows/setup/` | Nuevo `more-news-setup.exe` (UI) y recursos |
 | `windows/desktop/main.cpp` | Icono de bandeja, globos, menú, cierre a bandeja |
 | `backend/internal/handlers/agent.go` | API `/api/agent` y token |
 | `backend/internal/handlers/system.go` | Base del panel System/GPU |
@@ -490,7 +490,7 @@ rss2ctl agent-token
 ## 10. Orden recomendado de ejecución
 
 1. **F1** (esquema monolítico) primero: reduce el alcance de todo lo demás y
-   permite que `rss2ctl` haga `db reset` sin runners.
+   permite que `more-newsctl` haga `db reset` sin runners.
 2. **F2** (motor) antes que la UI: se prueba por CLI y luego se conecta la
    ventana.
 3. **F3/F4** (UI + versionado) juntos: el versionado elimina el error de DLL

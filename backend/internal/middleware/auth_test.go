@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -10,8 +10,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/auth"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/auth"
 )
 
 func init() {

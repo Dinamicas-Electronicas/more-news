@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -167,7 +167,7 @@ export function IntelligenceLayout() {
     },
     '/admin/settings': {
       title: t('Configuración'),
-      description: t('Configuración global del sistema RSS2: parámetros de procesamiento, límites y opciones de funcionamiento.')
+      description: t('Configuración global del sistema More News: parámetros de procesamiento, límites y opciones de funcionamiento.')
     },
   }
 
@@ -190,7 +190,7 @@ export function IntelligenceLayout() {
               <Zap className="w-5 h-5 text-rss-green-phosphor" />
             </div>
             <div className="flex flex-col">
-              <span className="font-mono font-bold text-rss-green-phosphor text-sm tracking-wider">RSS2</span>
+              <span className="font-mono font-bold text-rss-green-phosphor text-sm tracking-wider">More News</span>
               <span className="font-mono text-[10px] text-rss-text-secondary tracking-widest">INTELLIGENCE</span>
             </div>
           </Link>

@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -11,10 +11,10 @@ import (
 	"crypto/rand"
 	"encoding/csv"
 	"fmt"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/config"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/models"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/config"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/models"
 	"io"
 	"log"
 	"math"
@@ -657,8 +657,8 @@ func StartWorkers(c *gin.Context) {
 	// Windows). En Windows el traductor es un único servicio con hilos.
 	var started, stopped []string
 	if runtime.GOOS == "windows" {
-		if _, err = controlService("RSS2Translator", "start"); err == nil {
-			started = []string{"RSS2Translator"}
+		if _, err = controlService("MoreNewsTranslator", "start"); err == nil {
+			started = []string{"MoreNewsTranslator"}
 		}
 	} else {
 		started, stopped, err = ensureTranslatorInstances(workers)
@@ -872,17 +872,17 @@ func resolvePgConnInfo() pgConnInfo {
 		info.port = "5432"
 	}
 	if info.name == "" {
-		info.name = "rss"
+		info.name = "morenews"
 	}
 	if info.user == "" {
-		info.user = "rss"
+		info.user = "morenews"
 	}
 	return info
 }
 
 // pgBinary resuelve un binario cliente de PostgreSQL. En la instalacion
 // Windows los ejecutables viven en <app>\pgsql\bin y no estan en PATH, asi que
-// se miran PG_BIN_DIR (lo fija rss2.env) y la carpeta empaquetada antes de
+// se miran PG_BIN_DIR (lo fija more-news.env) y la carpeta empaquetada antes de
 // recurrir a PATH.
 func pgBinary(name string) string {
 	exe := name
@@ -1251,7 +1251,7 @@ func DownloadRemoteWorker(c *gin.Context) {
 
 	zipWriter.Close()
 
-	filename := fmt.Sprintf("rss2-remote-workers-%d.zip", count)
+	filename := fmt.Sprintf("more-news-remote-workers-%d.zip", count)
 
 	c.Header("Content-Type", "application/zip")
 	c.Header("Content-Disposition", fmt.Sprintf("attachment; filename=%s", filename))
@@ -1274,7 +1274,7 @@ func generateAPIKey() string {
 func generateWorkerPy() string {
 	return `#!/usr/bin/env python3
 """
-Remote Translation Worker para RSS2.
+Remote Translation Worker para More News.
 Se conecta al backend por WebSocket y traduce noticias.
 Traduce títulos, resúmenes y contenido completo.
 """
@@ -1618,9 +1618,9 @@ func generateEnvFile(apiKeys []string, serverURL string) string {
 }
 
 func generateReadme() string {
-	return `# RSS2 Remote Workers
+	return `# More News Remote Workers
 
-Descargado desde el panel de administración de RSS2.
+Descargado desde el panel de administración de More News.
 
 ## Arranque rápido
 

@@ -1,10 +1,10 @@
-Package: rss2
+Package: more-news
 Version: @VERSION@
 Architecture: @ARCH@
 Section: news
 Priority: optional
 Maintainer: Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
-Homepage: https://github.com/Dinamicas-Electronicas/rss2
+Homepage: https://github.com/Dinamicas-Electronicas/more-news
 Installed-Size: @INSTALLED_SIZE@
 Depends: postgresql (>= 16),
  postgresql-client-19 | postgresql-client-18 | postgresql-client-17 |
@@ -16,7 +16,7 @@ Recommends: python3, python3-gi, gir1.2-gtk-3.0,
  gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0 | gir1.2-webkit-6.0
 Suggests: python3-venv
 Description: las noticias del mundo, en español y en tu ordenador
- RSS2 reúne las noticias de cientos de medios internacionales, las ordena,
+ More News reúne las noticias de cientos de medios internacionales, las ordena,
  las traduce al español y te deja buscar, seguir temas, recibir avisos y
  hasta escuchar un resumen. Todo funciona en tu propio equipo: no depende
  de una web de terceros ni de una cuenta en la nube.
@@ -25,7 +25,7 @@ Description: las noticias del mundo, en español y en tu ordenador
  cientos de medios, en muchos idiomas, y te deja lo importante en el idioma
  que entiendes.
  .
- Con RSS2 puedes:
+ Con More News puedes:
   * Suscribirte a cientos de canales RSS y ver la cobertura por país en un
     mapa mundial.
   * Traducir las noticias al español con NLLB en local: nada sale del equipo.
@@ -42,4 +42,4 @@ Description: las noticias del mundo, en español y en tu ordenador
  que se registre será el administrador.
  .
  El pack de IA (detección de idioma, NER, embeddings y traducción NLLB) se
- instala aparte con «sudo rss2ctl ai install» porque ocupa varios GB.
+ instala aparte con «sudo more-newsctl ai install» porque ocupa varios GB.

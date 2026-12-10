@@ -1,4 +1,4 @@
-# RSS2 Desktop para Windows
+# More News Desktop para Windows
 
 > **Actualizado 2026-11-24:** la migración incremental de WIN-05 y la parte de
 > actualización de WIN-07 quedan sustituidas por
@@ -10,7 +10,7 @@
 
 ## 1. Objetivo y alcance
 
-Entregar `RSS2-Setup-<versión>-x64.exe`. El usuario ejecuta un archivo, autoriza la instalación de Windows y abre RSS2 desde el menú Inicio en una ventana propia. El mismo instalador resuelve todos los requisitos para que la aplicación funcione, incluida la IA local. Una instalación normal debe poder completarse sin terminal, cuentas de terceros, claves de API ni descargas que el usuario tenga que buscar o ejecutar aparte.
+Entregar `MoreNews-Setup-<versión>-x64.exe`. El usuario ejecuta un archivo, autoriza la instalación de Windows y abre More News desde el menú Inicio en una ventana propia. El mismo instalador resuelve todos los requisitos para que la aplicación funcione, incluida la IA local. Una instalación normal debe poder completarse sin terminal, cuentas de terceros, claves de API ni descargas que el usuario tenga que buscar o ejecutar aparte.
 
 La primera plataforma de aceptación es Windows 11 x64 mantenido, con CPU y almacenamiento local. Windows 10 y ARM64 requieren su propia validación antes de figurar como compatibles. El producto continúa usando Go, React, PostgreSQL y los workers existentes. «Nativa» exige una ventana y un ciclo de vida Windows, con todos los procesos ejecutándose directamente en Windows. Se conserva la interfaz React dentro de la aplicación.
 
@@ -26,13 +26,13 @@ Los perfiles de monitorización y GPU, los workers remotos y las suscripciones m
 
 ## 2. Línea base y brechas
 
-Integración inicial sobre `307afdc`. Archivo fuente `rss2-src.zip`, SHA-256 `2BB91EA2DA88A33443F389AC1EDD2D5FEE11012917E6D7F9866FFDFAAAB818A5`.
+Integración inicial sobre `307afdc`. Archivo fuente `more-news-src.zip`, SHA-256 `2BB91EA2DA88A33443F389AC1EDD2D5FEE11012917E6D7F9866FFDFAAAB818A5`.
 
 La implementación incluye el host Win32 y el empaquetado de WebView2 fijo en `windows/desktop`. El build de escritorio requiere una CAB x64 y su SHA-256 como entradas de publicación. El workflow prepara una prueba de arranque de la ventana. La compilación, la prueba de arranque y la aceptación de WIN-03 quedan pendientes de ejecución en Windows con el toolchain y la CAB configurados.
 
 | Evidencia | Hallazgo | Trabajo requerido |
 |---|---|---|
-| `rss2-src.zip` → `windows/build.ps1`, `installer.iss`, `install.ps1` | Ya contiene Inno Setup, WinSW, PostgreSQL portable y compilación de pgvector. El intento local con `-WithTTS` llegó al build de React y falló por falta de `npm`. | Integrar el código del ZIP en una rama de trabajo y repetir el build en un runner Windows equipado. Registrar revisión y huella del ZIP. |
+| `more-news-src.zip` → `windows/build.ps1`, `installer.iss`, `install.ps1` | Ya contiene Inno Setup, WinSW, PostgreSQL portable y compilación de pgvector. El intento local con `-WithTTS` llegó al build de React y falló por falta de `npm`. | Integrar el código del ZIP en una rama de trabajo y repetir el build en un runner Windows equipado. Registrar revisión y huella del ZIP. |
 | ZIP → `backend/internal/webui`, `backend/internal/cache`, `backend/internal/sqljobs` | SPA embebida, caché en memoria y trabajos SQL son la base de la edición Windows. | Revisar la diferencia con `master`, reutilizar esta implementación de SPA y mantener el comportamiento Compose. Portar cambios funcionales con trazabilidad. |
 | ZIP → `windows/installer.iss`, `.github/workflows/windows.yml` | El acceso abre una URL en el navegador y CI deja TTS desactivado por defecto. | Crear el ejecutable de escritorio, habilitar la variante completa y comprobar el artefacto de extremo a extremo. |
 | ZIP → `windows/build-ai.ps1`, `install.ps1`, requisitos Python | El empaquetado instala paquetes y algunos modelos. El servicio de voz apunta a rutas bajo `ProgramData`. Importar un paquete Python no demuestra que sus pesos y recursos estén disponibles allí. | Inventariar ruedas, DLL, pesos, diccionarios y cachés de cada motor. Empaquetar y resolver rutas explícitas. Probar inferencia real por motor con red bloqueada. |
@@ -42,7 +42,7 @@ La implementación incluye el host Win32 y el empaquetado de WebView2 fijo en `w
 
 | Componente | Contrato del instalador |
 |---|---|
-| Ventana | `RSS2.exe`, host Win32 x64 con WebView2. Abre la SPA embebida en el servidor de Go. WebView2 Fixed Version va en el paquete de la aplicación, con su loader y ACL según la documentación de Microsoft. El equipo de RSS2 actualiza ese runtime junto con la app. [Distribución de WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution) |
+| Ventana | `MoreNews.exe`, host Win32 x64 con WebView2. Abre la SPA embebida en el servidor de Go. WebView2 Fixed Version va en el paquete de la aplicación, con su loader y ACL según la documentación de Microsoft. El equipo de More News actualiza ese runtime junto con la app. [Distribución de WebView2](https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution) |
 | API y UI | El backend Go sirve React y la API en un mismo origen de loopback. Los assets están embebidos. La app resuelve su endpoint de una configuración de instalación de solo lectura para su usuario y solo arranca contra el servicio esperado. |
 | Servicios | PostgreSQL se registra en el gestor de servicios de Windows. WinSW administra Go y Python. Dependencias explícitas para PostgreSQL, API y workers, reinicio con espera progresiva y logs rotados. Cada servicio usa una identidad con permisos limitados a sus rutas. |
 | Base | PostgreSQL 16 x64 privado, pgvector compilado para el binario distribuido, `psql`, `pg_dump`, `pg_restore`, DLL de runtime y componentes ICU requeridos. La instalación valida `CREATE EXTENSION vector` y un índice y consulta vectoriales antes de habilitar la app. |
@@ -58,15 +58,15 @@ La implementación incluye el host Win32 y el empaquetado de WebView2 fijo en `w
 
 | ID | Requisito verificable |
 |---|---|
-| WIN-01 | Un EXE firmado inicia el asistente. En Windows limpio comprueba arquitectura, espacio para descarga/extracción/datos y permisos antes de modificar el sistema. Incluye registro de desinstalación y acceso a RSS2. |
+| WIN-01 | Un EXE firmado inicia el asistente. En Windows limpio comprueba arquitectura, espacio para descarga/extracción/datos y permisos antes de modificar el sistema. Incluye registro de desinstalación y acceso a More News. |
 | WIN-02 | Los binarios y modelos de solo lectura están versionados en `Program Files`. Base, configuración de máquina, voces de usuario, audio y copias residen en `ProgramData` privado. Preferencias y perfil WebView2 viven en el perfil de usuario. El directorio de la app no se añade al PATH global. |
-| WIN-03 | Se abre una ventana propia sin administración elevada. Puede arrancar, cerrarse y reabrirse sin detener la ingesta. Solo permite navegación interna en el origen de RSS2 y abre enlaces externos en el navegador. Descargas de audio se guardan con el selector de Windows. La SPA conserva sesión, rutas e historial. |
+| WIN-03 | Se abre una ventana propia sin administración elevada. Puede arrancar, cerrarse y reabrirse sin detener la ingesta. Solo permite navegación interna en el origen de More News y abre enlaces externos en el navegador. Descargas de audio se guardan con el selector de Windows. La SPA conserva sesión, rutas e historial. |
 | WIN-04 | PostgreSQL, la API, embeddings y TTS escuchan solo en loopback. La UI conserva autenticación. Validación de Host/Origin y sesión protege frente a orígenes web y procesos locales. Los servicios internos con capacidad de mutación o acceso a datos exigen credenciales locales, además de loopback. Secretos aleatorios, ACL ajustadas y logs sin contraseñas ni texto privado. La cuenta administradora inicial se aprovisiona localmente con un mecanismo de un solo uso. |
 | WIN-05 | Se instala el esquema en orden, con exclusión mutua, registro de versión y checksum, incluidos los cambios necesarios de la edición Windows. Registrar cada migración cuando termina. Deriva o fallo de una migración se informa antes de arrancar workers. Nunca inicializar encima de una base existente. Sembrar feeds idempotentemente y respetar feeds borrados por el usuario en upgrades. |
 | WIN-06 | Setup distingue arranque, migración y aprovisionamiento de modelos. Solo declara éxito cuando pasan la comprobación funcional de PostgreSQL, la API/SPA y los componentes instalados. La aplicación muestra estado y causa de fallo de los servicios. Diagnóstico y reparación usan el instalador o la propia app. Puertos ocupados se detectan sin detener procesos ajenos. |
 | WIN-07 | Actualización serializada. Validar paquete y espacio, detener solo servicios propios, respaldar y verificar datos antes de migrar. Cambiar al paquete nuevo tras comprobar salud. Si falla y el esquema cambió, restaurar copia y binarios compatibles como una unidad con servicios parados. Interrupciones se reanudan desde estado persistido. Desinstalar conserva datos por defecto y elimina servicios y binarios propios. |
-| WIN-08 | Instalación vacía soportada. Importación opcional de una copia lógica RSS2 y sus archivos asociados mediante un flujo en la aplicación, con validación de versión, integridad y espacio, restauración en destino aislado y activación tras verificarla. No copiar directamente `PGDATA` de Linux. Preservar datos derivados, audios y voces cuando estén en la copia, o enumerar los archivos ausentes al usuario. |
-| WIN-09 | Mantener semántica de RSS2 para recuentos filtrados, originales en español, deduplicación y permisos. Los modelos locales completan inferencia sin descargas implícitas. La configuración de CPU limita paralelismo y presupuesto de memoria. El primer corpus y hardware de aceptación se usan para medir arranque, RAM, disco, cola y duración de TTS antes de anunciar mínimos. |
+| WIN-08 | Instalación vacía soportada. Importación opcional de una copia lógica More News y sus archivos asociados mediante un flujo en la aplicación, con validación de versión, integridad y espacio, restauración en destino aislado y activación tras verificarla. No copiar directamente `PGDATA` de Linux. Preservar datos derivados, audios y voces cuando estén en la copia, o enumerar los archivos ausentes al usuario. |
+| WIN-09 | Mantener semántica de More News para recuentos filtrados, originales en español, deduplicación y permisos. Los modelos locales completan inferencia sin descargas implícitas. La configuración de CPU limita paralelismo y presupuesto de memoria. El primer corpus y hardware de aceptación se usan para medir arranque, RAM, disco, cola y duración de TTS antes de anunciar mínimos. |
 
 ## 5. Plan SDD y criterios de salida
 
@@ -83,7 +83,7 @@ Escribir la prueba indicada antes del cambio de cada fase. Los artefactos de eje
 
 ### Casos de aceptación transversales
 
-- **VM limpia:** cuenta estándar con elevación puntual, ruta con espacios, usuario con caracteres acentuados y Windows en español. Instalar con instalación previa de PostgreSQL ajena y con puertos reservados. Comprobar que RSS2 funciona y respeta esa instancia.
+- **VM limpia:** cuenta estándar con elevación puntual, ruta con espacios, usuario con caracteres acentuados y Windows en español. Instalar con instalación previa de PostgreSQL ajena y con puertos reservados. Comprobar que More News funciona y respeta esa instancia.
 - **Paridad de corpus:** desde feeds de prueba locales, comprobar fechas UTC, duplicados, filtros paginados, artículos traducidos y originales en español, alertas, enriquecimiento, favoritos y búsqueda. Crear un boletín, aprobarlo y comparar formato, duración y permisos del WAV.
 - **Fallo controlado:** desconectar la red durante el aprovisionamiento, corromper un paquete de prueba, agotar espacio, tumbar un worker, interrumpir una migración y simular reinicio. Comprobar estados, reintentos, mensajes y conservación de datos.
 - **Seguridad local:** comprobar puertos desde otro equipo y desde contextos locales sin sesión, validar el bloqueo de navegación y de contenido activo en titulares/artículos, revisar ACL de archivos y confirmar que diagnóstico/exportación no exponen secretos.

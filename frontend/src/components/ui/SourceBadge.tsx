@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -74,7 +74,7 @@ export function SourceBadge({ news, compact = false, className = '', onDeleted }
       await apiService.deleteFeed(feedId)
       // El borrado en cascada afecta a noticias, feeds, stats y listas.
       await queryClient.invalidateQueries()
-      window.dispatchEvent(new Event('rss2:source-deleted'))
+      window.dispatchEvent(new Event('morenews:source-deleted'))
       onDeleted?.()
     } catch {
       window.alert(t('No se pudo eliminar la fuente'))

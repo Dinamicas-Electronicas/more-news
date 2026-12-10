@@ -1,4 +1,4 @@
-# RSS2 — Problemas Conocidos
+# More News — Problemas Conocidos
 
 > Registro de problemas. **Separación estricta** entre:
 > - ✅ **CONFIRMADO** — reproducido o medido en esta auditoría (2026-10-26).
@@ -404,7 +404,7 @@ como funciona ahora"* (`DECISIONS.md` A-27, A-28).
 ### ISS-015 — Prometheus y Grafana no observan la aplicación · ✅ CONFIRMADO
 
 - `monitoring/prometheus.yml` sólo define el target `prometheus` (localhost:9090) y `cadvisor`.
-  El target de la aplicación (`rss2_web`) está **comentado** y apunta a un puerto inexistente.
+  El target de la aplicación (`more-news_web`) está **comentado** y apunta a un puerto inexistente.
 - **No existe ningún endpoint `/metrics`** en el backend Go ni en los workers Python.
 - `monitoring/grafana/dashboards/json/` está **vacío** → cero dashboards.
 - El perfil `monitoring` no está activo (los servicios `prometheus`/`grafana`/`cadvisor` no corren).

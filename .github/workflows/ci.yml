@@ -1,4 +1,4 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -85,24 +85,24 @@ jobs:
           sudo apt-get install -y postgresql-18 postgresql-client-18 postgresql-18-pgvector
           sudo systemctl start postgresql
           sudo -u postgres psql -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE USER rss WITH PASSWORD 'rss' SUPERUSER;
-          CREATE DATABASE rss OWNER rss;
+          CREATE USER morenews WITH PASSWORD 'morenews' SUPERUSER;
+          CREATE DATABASE morenews OWNER morenews;
           SQL
 
       # database/schema.sql es la unica fuente de verdad y se aplica sobre una
       # base vacia. No hay migraciones incrementales ni app.schema_migrations.
       - name: Aplicar database/schema.sql y semilla
         env:
-          PGPASSWORD: rss
+          PGPASSWORD: morenews
         run: |
-          psql -h 127.0.0.1 -U rss -d rss -v ON_ERROR_STOP=1 -f database/schema.sql
-          psql -h 127.0.0.1 -U rss -d rss -v ON_ERROR_STOP=1 -f database/seed/core.sql
+          psql -h 127.0.0.1 -U morenews -d morenews -v ON_ERROR_STOP=1 -f database/schema.sql
+          psql -h 127.0.0.1 -U morenews -d morenews -v ON_ERROR_STOP=1 -f database/seed/core.sql
 
       - name: Comprobar deriva de esquema
         env:
-          PGPASSWORD: rss
+          PGPASSWORD: morenews
           DB_HOST: 127.0.0.1
-          DB_NAME: rss
-          DB_USER: rss
-          DB_PASS: rss
+          DB_NAME: morenews
+          DB_USER: morenews
+          DB_PASS: morenews
         run: python3 scripts/check-schema-drift.py

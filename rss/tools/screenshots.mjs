@@ -34,10 +34,10 @@ if (!email || !password) {
 
 // Rutas capturadas (la primera es la principal de la ficha).
 const pages = [
-  { file: 'rss2-01-monitor.png', path: '/overview', wait: 'main' },
-  { file: 'rss2-02-mapa.png', path: '/map', wait: 'svg path' },
-  { file: 'rss2-03-busqueda.png', path: '/search?q=china', wait: 'article, a[href^="/news"]' },
-  { file: 'rss2-04-sistema.png', path: '/admin/workers', wait: 'table, .panel' },
+  { file: 'more-news-01-monitor.png', path: '/overview', wait: 'main' },
+  { file: 'more-news-02-mapa.png', path: '/map', wait: 'svg path' },
+  { file: 'more-news-03-busqueda.png', path: '/search?q=china', wait: 'article, a[href^="/news"]' },
+  { file: 'more-news-04-sistema.png', path: '/admin/workers', wait: 'table, .panel' },
 ]
 
 const browser = await puppeteer.launch({

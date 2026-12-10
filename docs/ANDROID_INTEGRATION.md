@@ -1,4 +1,4 @@
-# RSS2 Android App - Integración de Cliente API Multi-Servidor
+# More News Android App - Integración de Cliente API Multi-Servidor
 
 ## Archivos Creados
 
@@ -169,7 +169,7 @@ npm install @capacitor/core @capacitor/cli @capacitor/android
 npm install @capacitor/payments
 
 # Inicializar
-npx cap init RSS2App com.rss2.app --web-dir=dist
+npx cap init MoreNewsApp com.morenews.app --web-dir=dist
 
 # Añadir Android
 npx cap add android

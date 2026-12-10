@@ -1,10 +1,10 @@
-# RSS2 - Diagrama de Workers y Contenedores
+# More News - Diagrama de Workers y Contenedores
 
 ## Arquitectura General
 
 ```
                     ┌──────────────────────────────────────────────────────────────────┐
-│   INTERNET       │                    RSS2 SYSTEM                                   │
+│   INTERNET       │                    More News SYSTEM                                   │
 │   Fuentes RSS     │                                                              │
 └────────┬─────────┘                                                              │
          │                                                                        │
@@ -29,7 +29,7 @@
 
 ---
 
-## 1. INGESTOR (Go) - `rss2_ingestor`
+## 1. INGESTOR (Go) - `more-news_ingestor`
 **¿Qué hace?**
 - Descarga feeds RSS/Atom de internet
 - Extrae título, resumen, contenido, imagen, fecha de cada noticia
@@ -63,7 +63,7 @@
 
 ---
 
-## 2. TRANSLATION-SCHEDULER (Python) - `rss2_translation_scheduler`
+## 2. TRANSLATION-SCHEDULER (Python) - `more-news_translation_scheduler`
 **¿Qué hace?**
 - Detecta noticias nuevas que necesitan traducción
 - Crea trabajos de traducción en la cola
@@ -82,7 +82,7 @@ Cada 30 segundos:
 
 ---
 
-## 3. TRANSLATOR (Python/CTranslate2) - `rss2_translator` y `rss2_translator_2`
+## 3. TRANSLATOR (Python/CTranslate2) - `more-news_translator` y `more-news_translator_2`
 **¿Qué hace?**
 - Traduce noticias del idioma original → Español
 - Usa el modelo NLLB-200 (Facebook) para traducciones de alta calidad
@@ -113,7 +113,7 @@ Finished group en -> es
 
 ---
 
-## 4. NER (Named Entity Recognition) - `rss2_ner`
+## 4. NER (Named Entity Recognition) - `more-news_ner`
 **¿Qué hace?**
 - Detecta personas, organizaciones y lugares en las noticias traducidas
 - Clasifica tags y los asocia a cada noticia
@@ -143,7 +143,7 @@ Cada 30 segundos:
 
 ---
 
-## 5. EMBEDDINGS (Python/sentence-transformers) - `rss2_embeddings`
+## 5. EMBEDDINGS (Python/sentence-transformers) - `more-news_embeddings`
 **¿Qué hace?**
 - Genera vectores numéricos (384 dimensiones) para cada noticia traducida
 - Permite búsqueda semántica (buscar por significado, no solo palabras)
@@ -167,7 +167,7 @@ Cada 30 segundos:
 
 ---
 
-## 6. TOPICS (Go) - `rss2_topics`
+## 6. TOPICS (Go) - `more-news_topics`
 **¿Qué hace?**
 - Clasifica cada noticia en topics (temas): política, economía, deportes, etc.
 - Detecta el país de la noticia
@@ -193,7 +193,7 @@ Cada 10 segundos:
 
 ---
 
-## 7. RELATED (Go) - `rss2_related`
+## 7. RELATED (Go) - `more-news_related`
 **¿Qué hace?**
 - Encuentra noticias relacionadas entre sí usando similitud coseno
 - Usa los vectores de embeddings para calcular cercanía
@@ -221,7 +221,7 @@ Cada 30 segundos:
 
 ---
 
-## 8. WIKI (Go) - `rss2_wiki`
+## 8. WIKI (Go) - `more-news_wiki`
 **¿Qué hace?**
 - Enriquece los tags de personas y organizaciones con información de Wikipedia
 - Añade resumen y foto del personaje/organización
@@ -253,7 +253,7 @@ Cada 1 segundo (más agresivo después del cambio):
 
 ---
 
-## 9. LANGDETECT (Python) - `rss2_langdetect`
+## 9. LANGDETECT (Python) - `morenews_langdetect`
 **¿Qué hace?**
 - Detecta el idioma de las noticias nuevas
 
@@ -269,7 +269,7 @@ Cada 30 segundos:
 
 ---
 
-## 10. SCRAPER (Go) - `rss2_scraper`
+## 10. SCRAPER (Go) - `more-news_scraper`
 **¿Qué hace?**
 - Enriquece noticias con contenido HTML scrapeado
 - Completa resúmenes cortos (<200 chars)
@@ -289,7 +289,7 @@ Cada 60 segundos:
 
 ---
 
-## 11. DISCOVERY (Go) - `rss2_discovery`
+## 11. DISCOVERY (Go) - `more-news_discovery`
 **¿Qué hace?**
 - Descubre nuevos feeds RSS desde fuentes de noticias
 - Añade feeds automáticamente a la base de datos
@@ -309,7 +309,7 @@ Cada 15 minutos:
 
 ---
 
-## BASE DE DATOS - `rss2_db` (PostgreSQL + pgvector)
+## BASE DE DATOS - `more-news_db` (PostgreSQL + pgvector)
 
 ### Tablas principales:
 
@@ -334,7 +334,7 @@ Cada 15 minutos:
 
 ---
 
-## CACHE - `rss2_redis` (512MB max)
+## CACHE - `more-news_redis` (512MB max)
 
 ### Qué guarda:
 - Resultados de Wikipedia (48h TTL)

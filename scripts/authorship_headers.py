@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 """Añade o verifica la cabecera de autoría de Dinámicas Electrónicas.
@@ -20,7 +20,7 @@ from pathlib import Path
 
 OWNER = "Dinámicas Electrónicas"
 EMAIL = "dinamicas.electronicas@gmail.com"
-PROJECT = "RSS2 — Agregador multilingüe de noticias RSS"
+PROJECT = "More News — Agregador multilingüe de noticias RSS"
 MARKER = "Dinámicas Electrónicas"
 LICENSE = "MIT"
 

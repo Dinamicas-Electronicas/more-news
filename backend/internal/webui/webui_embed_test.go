@@ -21,7 +21,7 @@ func TestEmbeddedDistIsUsable(t *testing.T) {
 		t.Fatalf("falta index.html embebido: %v", err)
 	}
 	if !strings.Contains(string(index), `id="root"`) {
-		t.Fatal("index.html no parece la SPA de RSS2")
+		t.Fatal("index.html no parece la SPA de More News")
 	}
 
 	entries, err := fs.ReadDir(assets, "assets")

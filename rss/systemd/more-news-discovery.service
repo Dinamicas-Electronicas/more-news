@@ -1,0 +1,28 @@
+[Unit]
+Description=More News — Descubrimiento de feeds
+Documentation=file:/usr/share/doc/more-news/README.md
+After=network-online.target more-news-postgres.service
+Wants=network-online.target
+Requires=more-news-postgres.service
+
+[Service]
+Type=simple
+User=morenews
+Group=morenews
+EnvironmentFile=/etc/more-news/more-news.env
+Environment=WORKER_HEALTH_PORT=18082
+WorkingDirectory=/var/lib/more-news
+ExecStart=/usr/lib/more-news/bin/discovery
+Restart=always
+RestartSec=10
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/more-news
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

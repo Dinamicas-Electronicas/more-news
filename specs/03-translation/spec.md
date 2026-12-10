@@ -2,7 +2,7 @@
 
 ## Alcance
 
-1. `langdetect` (`workers/langdetect_worker.py`, imagen `rss2-pyworkers`):
+1. `langdetect` (`workers/langdetect_worker.py`, imagen `more-news-pyworkers`):
    `noticias.lang NULL → detect()` (solo `psycopg2+langdetect`).
    **Nota**: Solo corre cuando `lang IS NULL`. Si el contenido de una noticia
    cambia significativamente, se requiere re-detección manual con
@@ -55,7 +55,7 @@ DB_* reales en los tres servicios; `TARGET_LANGS=es`, `SCHEDULER_BATCH/SLEEP`,
 ## Plan
 
 1. Servicios `langdetect`, `translation-scheduler` (imagen compartida
-   `rss2-pyworkers` construida una vez) y `translator` (hecho).
+   `more-news-pyworkers` construida una vez) y `translator` (hecho).
 2. No construir dos servicios a la misma imagen en un solo comando (compose
    falla con `AlreadyExists`); construir `translation-scheduler` y arrancar
    el resto con `--no-build`.

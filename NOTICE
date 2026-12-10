@@ -1,8 +1,8 @@
-RSS2 — Agregador multilingüe de noticias RSS
+More News — Agregador multilingüe de noticias RSS
 
 Copyright (c) 2026 Dinámicas Electrónicas
 Contacto: dinamicas.electronicas@gmail.com
-Repositorio: https://github.com/Dinamicas-Electronicas/rss2
+Repositorio: https://github.com/Dinamicas-Electronicas/more-news
 Licencia del código: MIT (ver LICENSE)
 
 El código fuente de este repositorio (backend Go, workers Go y Python, frontend

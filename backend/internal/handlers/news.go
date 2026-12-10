@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -15,12 +15,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/cache"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/config"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/models"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5"
-	"github.com/rss2/backend/internal/cache"
-	"github.com/rss2/backend/internal/config"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/models"
 )
 
 // getTargetLang returns the target language for translations, defaulting to config DefaultLang
@@ -207,7 +207,7 @@ func GetSharePreview(c *gin.Context) {
 	<meta property="og:title" content="%s">
 	<meta property="og:description" content="%s">
 	<meta property="og:image" content="%s">
-	<meta property="og:site_name" content="RSS2 News">
+	<meta property="og:site_name" content="More News">
 	
 	<!-- Twitter -->
 	<meta property="twitter:card" content="summary_large_image">

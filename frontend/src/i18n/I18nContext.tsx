@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -31,7 +31,7 @@ import catalog from './messages'
 
 export type Language = 'es' | 'en'
 
-const STORAGE_KEY = 'rss2_lang'
+const STORAGE_KEY = 'morenews_lang'
 
 function detectInitialLanguage(): Language {
   if (typeof window === 'undefined') return 'es'
@@ -87,8 +87,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang
     document.title =
       lang === 'en'
-        ? 'RSS2 - World News · Dinámicas Electrónicas'
-        : 'RSS2 - Noticias del Mundo · Dinámicas Electrónicas'
+        ? 'More News - World News · Dinámicas Electrónicas'
+        : 'More News - Noticias del Mundo · Dinámicas Electrónicas'
     window.localStorage.setItem(STORAGE_KEY, lang)
   }, [lang])
 

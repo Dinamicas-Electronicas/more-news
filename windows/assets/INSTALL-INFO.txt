@@ -1,9 +1,9 @@
-RSS2 - Agregador multilingue de noticias RSS
+More News - Agregador multilingue de noticias RSS
 =============================================
 
 QUE HACE
 --------
-RSS2 recoge noticias de miles de fuentes RSS, las limpia y clasifica, detecta
+More News recoge noticias de miles de fuentes RSS, las limpia y clasifica, detecta
 el idioma y las entidades, las traduce al espanol y las hace buscables. Incluye
 un mapa global, estadisticas, alertas por entidad, un noticiario por voz
 opcional y una ventana de escritorio propia.
@@ -28,7 +28,7 @@ QUE INSTALA
 - PostgreSQL 16 portable con pgvector en el puerto 55432.
 - Python embebido y modelos de IA en local (deteccion de idioma, NER,
   embeddings y traduccion). No hace falta instalar Go, Node ni Python.
-- La ventana RSS2 con un runtime WebView2 privado.
+- La ventana More News con un runtime WebView2 privado.
 
 REQUISITOS
 ----------
@@ -46,7 +46,7 @@ PASOS
 4. El instalador descarga, verifica el SHA-256 y extrae los componentes.
 5. Se inicializa PostgreSQL, se aplican las migraciones, se cargan los feeds y
    se registran y arrancan los servicios. Al final comprueba /health.
-6. Abre RSS2 desde el menu Inicio. El primer usuario que se registre sera
+6. Abre More News desde el menu Inicio. El primer usuario que se registre sera
    administrador.
 
 PRIMER ARRANQUE
@@ -57,9 +57,9 @@ el estado, las traducciones pendientes, los servicios y la GPU.
 
 DATOS Y DESINSTALACION
 ----------------------
-Los datos y la configuracion estan en C:\ProgramData\RSS2. Al desinstalar se
+Los datos y la configuracion estan en C:\ProgramData\MoreNews. Al desinstalar se
 eliminan los binarios y los servicios, pero esa carpeta se conserva. Cada
-version se instala de cero: desinstala, borra C:\ProgramData\RSS2 e instala la
+version se instala de cero: desinstala, borra C:\ProgramData\MoreNews e instala la
 nueva version.
 
 NOTAS

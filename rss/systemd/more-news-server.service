@@ -1,0 +1,29 @@
+[Unit]
+Description=More News — API + SPA + planificador SQL
+Documentation=file:/usr/share/doc/more-news/README.md
+After=network-online.target more-news-postgres.service
+Wants=network-online.target
+Requires=more-news-postgres.service
+
+[Service]
+Type=simple
+User=morenews
+Group=morenews
+EnvironmentFile=/etc/more-news/more-news.env
+WorkingDirectory=/var/lib/more-news
+ExecStart=/usr/lib/more-news/bin/server
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/more-news
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+
+# La API y la SPA escuchan solo en 127.0.0.1 (SERVER_HOST en more-news.env).
+
+[Install]
+WantedBy=multi-user.target

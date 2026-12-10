@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/logger"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/workers"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/mmcdole/gofeed"
-	"github.com/rss2/backend/internal/logger"
-	"github.com/rss2/backend/internal/workers"
 )
 
 var (
@@ -346,7 +346,7 @@ func discoverFeeds(pageURL string) ([]string, error) {
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; RSS2Bot/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; more-news-bot/1.0)")
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html")
 
 	resp, err := client.Do(req)
@@ -399,7 +399,7 @@ func parseFeed(feedURL string) (*gofeed.Feed, error) {
 		return nil, err
 	}
 
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; RSS2Bot/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; more-news-bot/1.0)")
 	req.Header.Set("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
 
 	resp, err := client.Do(req)

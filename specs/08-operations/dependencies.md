@@ -1,4 +1,4 @@
-# Audit de Dependencias - RSS2
+# Audit de Dependencias - More News
 
 Fecha: 2026-10-03
 

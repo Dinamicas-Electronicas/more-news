@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -23,7 +23,7 @@ function Demo() {
 describe('I18nProvider', () => {
   beforeEach(() => {
     window.localStorage.clear()
-    window.localStorage.setItem('rss2_lang', 'es')
+    window.localStorage.setItem('morenews_lang', 'es')
   })
 
   it('muestra el español como idioma fuente por defecto', () => {

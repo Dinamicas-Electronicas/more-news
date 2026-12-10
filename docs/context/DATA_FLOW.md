@@ -1,4 +1,4 @@
-# RSS2 — Flujo de Datos
+# More News — Flujo de Datos
 
 > Recorrido de los datos desde el descubrimiento de una fuente hasta la presentación y el audio.
 > Verificado el **2026-10-26**. Fuentes: `[CÓDIGO]`, `[DB]`, `[DOC]`, `[HIPÓTESIS]`.
@@ -66,7 +66,7 @@ clusters vía el FK `noticias.feed_id`. `[CÓDIGO: handlers/feed.go:334-398]`
 
 1. `getActiveFeeds()` → todos los feeds con `activo = TRUE` y `fallos < 10` (**sin paginación**).
 2. 20 goroutines reparten los feeds desde un canal bufferizado.
-3. Por feed: GET con `If-None-Match`/`If-Modified-Since`, UA `RSS2-Ingestor-Go/1.0`,
+3. Por feed: GET con `If-None-Match`/`If-Modified-Since`, UA `more-news-ingestor-go/1.0`,
    `politeDelay(host)` de 500 ms.
 4. `gofeed` parsea RSS 2.0 / RSS 1.0 / RDF / Atom. Ítems sin `Link` se descartan.
 5. Fecha: `PublishedParsed` → `UpdatedParsed` → `now()`.

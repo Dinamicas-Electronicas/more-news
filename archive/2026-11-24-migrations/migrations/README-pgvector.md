@@ -19,14 +19,14 @@ docker-compose down
 ### 2. Respaldar base de datos
 ```bash
 docker-compose up -d db
-docker exec rss2_db pg_dump -U rss rss > backup_rss_$(date +%Y%m%d).sql
+docker exec more-news_db pg_dump -U morenews morenews > backup_rss_$(date +%Y%m%d).sql
 docker-compose stop db
 ```
 
 ### 3. Ejecutar la migración
 ```bash
 # Opción A: Aplicar migración manualmente
-docker exec -i rss2_db psql -U rss -d rss < migrations/47-pgvector-embeddings.sql
+docker exec -i more-news_db psql -U morenews -d morenews < migrations/47-pgvector-embeddings.sql
 
 # Opción B: Iniciar servicios normalmente (la migración se aplica automáticamente)
 docker-compose up -d
@@ -34,17 +34,17 @@ docker-compose up -d
 
 ### 4. Verificar instalación de pgvector
 ```bash
-docker exec rss2_db psql -U rss -d rss -c "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
+docker exec more-news_db psql -U morenews -d morenews -c "SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';"
 ```
 
 ### 5. Verificar índice HNSW
 ```bash
-docker exec rss2_db psql -U rss -d rss -c "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'traduccion_embeddings';"
+docker exec more-news_db psql -U morenews -d morenews -c "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'traduccion_embeddings';"
 ```
 
 ### 6. Verificar función
 ```bash
-docker exec rss2_db psql -U rss -d rss -c "SELECT proname FROM pg_proc WHERE proname = 'find_related_translations';"
+docker exec more-news_db psql -U morenews -d morenews -c "SELECT proname FROM pg_proc WHERE proname = 'find_related_translations';"
 ```
 
 ## Cambios en el Comportamiento
@@ -64,10 +64,10 @@ docker exec rss2_db psql -U rss -d rss -c "SELECT proname FROM pg_proc WHERE pro
 
 ```bash
 # Ver que hay embeddings en la nueva columna
-docker exec rss2_db psql -U rss -d rss -c "SELECT COUNT(*) FROM traduccion_embeddings WHERE embedding_vector IS NOT NULL;"
+docker exec more-news_db psql -U morenews -d morenews -c "SELECT COUNT(*) FROM traduccion_embeddings WHERE embedding_vector IS NOT NULL;"
 
 # Ver que related_worker usa pgvector
-docker logs rss2_related --tail=20
+docker logs more-news_related --tail=20
 ```
 
 ## Rollback (si es necesario)

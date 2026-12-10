@@ -1,9 +1,9 @@
 # Instalador nativo (F3)
 
-`rss2-setup.exe` es la ventana de instalación: logo centrado, fondo en capas
+`more-news-setup.exe` es la ventana de instalación: logo centrado, fondo en capas
 azul/verde pastel, bienvenida, lista de los 8 pasos y una tarjeta que explica
 qué está haciendo cada paso, con los mensajes del motor en vivo y la barra de
-progreso. No usa PowerShell: ejecuta `rss2ctl.exe install --progress-json` en un
+progreso. No usa PowerShell: ejecuta `more-newsctl.exe install --progress-json` en un
 proceso hijo.
 
 El icono, la versión y el manifiesto `requireAdministrator` se incrustan desde
@@ -13,26 +13,26 @@ El icono, la versión y el manifiesto `requireAdministrator` se incrustan desde
 
 ```powershell
 .\windows\setup\build.ps1 -OutDir .\dist\windows\setup `
-  -Rss2Ctl .\dist\windows\payload-desktop\bin\rss2ctl.exe
+  -MoreNewsCtl .\dist\windows\payload-desktop\bin\more-newsctl.exe
 ```
 
 Genera en `dist\windows\setup\`:
 
-- `rss2-setup.exe` (requiere administrador)
-- `rss2ctl.exe`
-- `rss2-logo.png`
-- `rss2.ico`
+- `more-news-setup.exe` (requiere administrador)
+- `more-newsctl.exe`
+- `more-news-logo.png`
+- `more-news.ico`
 
 ## Distribución
 
 El ejecutable busca el payload en `payload\` junto a él:
 
 ```
-rss2-setup.exe
-rss2ctl.exe
-rss2-logo.png
-rss2.ico
-payload\        (bin, pgsql, ai, database, webview2, RSS2.exe…)
+more-news-setup.exe
+more-newsctl.exe
+more-news-logo.png
+more-news.ico
+payload\        (bin, pgsql, ai, database, webview2, MoreNews.exe…)
 ```
 
 `payload` puede ser una carpeta real o un junction (`mklink /J`).
@@ -40,11 +40,11 @@ payload\        (bin, pgsql, ai, database, webview2, RSS2.exe…)
 ## Ejecutar
 
 ```powershell
-.\rss2-setup.exe              # un solo ejecutable: desinstala y reinstala solo
+.\more-news-setup.exe              # un solo ejecutable: desinstala y reinstala solo
 ```
 
 Al abrirlo pide UAC una vez y **arranca la instalación sin pulsar nada**:
-detiene y elimina los servicios, `C:\Program Files\RSS2`, `C:\ProgramData\RSS2`,
+detiene y elimina los servicios, `C:\Program Files\MoreNews`, `C:\ProgramData\MoreNews`,
 accesos y registro, y vuelve a instalar todo en `versions\<versión>` con el
 junction `current`. No hay scripts ni pasos manuales.
 
@@ -64,11 +64,11 @@ termina en `.json`). Los componentes se piden con `?v=<sha>` y el manifiesto con
 `?ts=<epoch>` para que Cloudflare no sirva una versión antigua de caché.
 
 Al terminar crea accesos directos (menú Inicio y escritorio) y la entrada de
-desinstalación `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`.
+desinstalación `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\MoreNews`.
 
 ## Desinstalar
 
-`rss2ctl.exe uninstall --app-dir "C:\Program Files\RSS2"` elimina servicios,
+`more-newsctl.exe uninstall --app-dir "C:\Program Files\MoreNews"` elimina servicios,
 aplicación, datos, accesos directos y registro. Si se ejecuta desde la propia
 instalación, se copia a `%TEMP%` para poder borrarse a sí mismo.
 
@@ -86,5 +86,5 @@ registro.
   administrador; una sesión estándar no puede elevarse sola.
 - `dist\windows\setup` es salida de build y no se versiona. En git están
   `main.cpp`, `build.ps1`, `setup.rc`, `setup.manifest` y este README.
-- El instalador online empaquetado (`RSS2-Setup-Online-*.exe`) es anterior a
+- El instalador online empaquetado (`MoreNews-Setup-Online-*.exe`) es anterior a
   F2/F3: hay que regenerarlo con `windows\build-online.ps1`.

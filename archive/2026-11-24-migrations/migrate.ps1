@@ -1,4 +1,4 @@
-# RSS2 — runner de migraciones para la instalacion Windows (SDD 12).
+# More News — runner de migraciones para la instalacion Windows (SDD 12).
 #
 # Equivalente a scripts/migrations.sh, pero usando el psql.exe empaquetado en
 # <app>\pgsql\bin. init-db/ solo se aplica entero en una base nueva; en una base
@@ -6,9 +6,9 @@
 # aplicadas cuyo checksum haya cambiado.
 #
 # Uso:
-#   migrate.ps1 -AppDir "C:\Program Files\RSS2" -Mode status
-#   migrate.ps1 -AppDir "C:\Program Files\RSS2"              # aplicar pendientes
-#   migrate.ps1 -AppDir "C:\Program Files\RSS2" -Mode baseline
+#   migrate.ps1 -AppDir "C:\Program Files\MoreNews" -Mode status
+#   migrate.ps1 -AppDir "C:\Program Files\MoreNews"              # aplicar pendientes
+#   migrate.ps1 -AppDir "C:\Program Files\MoreNews" -Mode baseline
 #
 # Lo llama install.ps1; tambien se puede ejecutar a mano tras una actualizacion.
 
@@ -17,8 +17,8 @@ param(
     [string]$PgBin = "",
     [string]$DbHost = "127.0.0.1",
     [int]$DbPort = 55432,
-    [string]$DbUser = "rss",
-    [string]$DbName = "rss",
+    [string]$DbUser = "morenews",
+    [string]$DbName = "morenews",
     [string]$DbPass = "",
     [ValidateSet("apply", "status", "baseline")][string]$Mode = "apply",
     [string]$InitDir = ""

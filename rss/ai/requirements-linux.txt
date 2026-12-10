@@ -3,7 +3,7 @@
 # Las versiones replican las del entorno de workers/tts. torch se instala
 # aparte desde https://download.pytorch.org/whl/cpu (ver scripts/ai-setup.sh).
 #
-#   sudo rss2ctl ai install
+#   sudo more-newsctl ai install
 #
 psycopg2-binary==2.9.10
 langdetect==1.0.9

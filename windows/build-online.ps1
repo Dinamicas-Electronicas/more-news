@@ -1,4 +1,4 @@
-# RSS2 - empaqueta componentes y genera el instalador online.
+# More News - empaqueta componentes y genera el instalador online.
 #
 #   .\windows\build-online.ps1 -Version 1.3.1 -BaseUrl https://.../releases/1.0.0
 #   .\windows\build-online.ps1 -Version 1.3.1 -BaseUrl http://127.0.0.1:8899  # prueba local
@@ -18,7 +18,7 @@ if (-not $Payload) { $Payload = Join-Path $Root "dist\windows\payload-desktop" }
 if (-not (Test-Path (Join-Path $Payload "bin\server.exe"))) { throw "Payload incompleto: $Payload" }
 if (-not $OutDir) { $OutDir = Join-Path $Root "dist\windows" }
 if (-not $BaseUrl -and -not $SkipInstaller) {
-    throw 'Indica -BaseUrl con la URL publica de los componentes (p. ej. https://mi-cdn/rss2/1.0.0).'
+    throw 'Indica -BaseUrl con la URL publica de los componentes (p. ej. https://mi-cdn/more-news/1.0.0).'
 }
 $ComponentsDir = Join-Path $OutDir "components"
 $StubDir       = Join-Path $OutDir "stub"
@@ -40,7 +40,7 @@ $script:FileRows.Add('componente,ruta,bytes,mb')
 
 function New-ComponentZip {
     param([string]$Id, [string[]]$Paths, [string[]]$Exclude = @())
-    $zip = Join-Path $ComponentsDir "rss2-$Version-$Id.zip"
+    $zip = Join-Path $ComponentsDir "more-news-$Version-$Id.zip"
     Remove-Item -LiteralPath $zip -Force -ErrorAction SilentlyContinue
     $existing = @($Paths | Where-Object { Test-Path -LiteralPath (Join-Path $Payload $_) })
     if (-not $existing) { return $null }
@@ -107,12 +107,12 @@ foreach ($f in @("install.ps1", "seed-feeds.ps1", "uninstall.ps1",
     $src = Join-Path $PSScriptRoot $f
     if (Test-Path -LiteralPath $src) { Copy-Item -LiteralPath $src -Destination $Payload -Force }
 }
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\rss2.ico') -Destination $Payload -Force
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'assets\more-news.ico') -Destination $Payload -Force
 $components = @()
 $components += Add-Component -Id "core" -Title "Nucleo: binarios, SPA, scripts y feeds" -Order 1 -Required $true `
-    -Paths @("RSS2.exe", "bin", "database", "install.ps1", "seed-feeds.ps1",
+    -Paths @("MoreNews.exe", "bin", "database", "install.ps1", "seed-feeds.ps1",
               "uninstall.ps1", "verify.ps1", "service-xml.ps1", "run-install.ps1",
-              "feeds.csv", "entity_config.json", "rss2.ico", "LICENSE", "NOTICE")
+              "feeds.csv", "entity_config.json", "more-news.ico", "LICENSE", "NOTICE")
 $components += Add-Component -Id "pgsql" -Title "PostgreSQL 16 portable + pgvector" -Order 2 -Required $true `
     -Paths @("pgsql")
 $components += Add-Component -Id "webview2" -Title "Runtime WebView2 privado (ventana de escritorio)" -Order 3 -Required $true `
@@ -134,7 +134,7 @@ $components = @($components | Where-Object { $_ })
 
 $manifest = [ordered]@{
     schema       = 1
-    app          = "rss2"
+    app          = "more-news"
     version      = $Version
     generated_at = (Get-Date).ToString("s")
     components   = $components
@@ -265,4 +265,4 @@ $isccArgs = @(
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup fallo" }
 
 Write-Host "`nInstalador online generado en $OutDir" -ForegroundColor Green
-Get-ChildItem (Join-Path $OutDir "RSS2-Setup-Online-*.exe") | Select-Object Name, Length
+Get-ChildItem (Join-Path $OutDir "MoreNews-Setup-Online-*.exe") | Select-Object Name, Length

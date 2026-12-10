@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/cache"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/logger"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/workers"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/rss2/backend/internal/cache"
-	"github.com/rss2/backend/internal/logger"
-	"github.com/rss2/backend/internal/workers"
 )
 
 var (
@@ -94,7 +94,7 @@ func downloadImage(imgURL, destPath string) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "RSS2-WikiWorker/1.0 (https://github.com/proyecto/rss2)")
+	req.Header.Set("User-Agent", "more-news-wiki-worker/1.0 (https://github.com/proyecto/more-news)")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -214,7 +214,7 @@ func fetchDirectPage(ctx context.Context, apiBase, title string) (*WikiSummary, 
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "RSS2-WikiWorker/1.0 (https://github.com/proyecto/rss2)")
+	req.Header.Set("User-Agent", "more-news-wiki-worker/1.0 (https://github.com/proyecto/more-news)")
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -251,7 +251,7 @@ func fetchViaSearch(ctx context.Context, searchBase, title string) (*WikiSummary
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "RSS2-WikiWorker/1.0 (https://github.com/proyecto/rss2)")
+	req.Header.Set("User-Agent", "more-news-wiki-worker/1.0 (https://github.com/proyecto/more-news)")
 
 	resp, err := client.Do(req)
 	if err != nil {

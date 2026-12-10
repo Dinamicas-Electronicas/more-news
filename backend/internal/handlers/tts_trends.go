@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/models"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/models"
 )
 
 // TTSNewsCandidate es una noticia susceptible de locutarse, con la

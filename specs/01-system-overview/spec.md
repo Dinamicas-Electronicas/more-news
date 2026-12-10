@@ -2,7 +2,7 @@
 
 ## Objetivo
 
-Describir la arquitectura real y verificada de RSS2: agregador de noticias RSS
+Describir la arquitectura real y verificada de More News: agregador de noticias RSS
 multilingüe con traducción automática (NLLB), NER, búsqueda y detección de
 picos de actividad. Todo lo afirmado aquí está comprobado contra código,
 compose y servicios en ejecución.

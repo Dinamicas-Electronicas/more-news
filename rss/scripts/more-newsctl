@@ -1,31 +1,31 @@
 #!/bin/bash
-# rss2ctl — control de la edición Linux nativa de RSS2.
+# more-newsctl — control de la edición Linux nativa de More News.
 #
-#   rss2ctl status                 estado de los servicios y del API
-#   rss2ctl start|stop|restart     controla los servicios de la aplicación
-#   rss2ctl logs [unidad] [-f]     logs del journal
-#   rss2ctl verify                 diagnóstico completo de la instalación
-#   rss2ctl db apply               crea/actualiza esquema y semillas (root)
-#   rss2ctl db reset --yes         recrea la base desde cero (root)
-#   rss2ctl db backup [fichero]    copia lógica con pg_dump (root)
-#   rss2ctl db restore <fichero>   restaura una copia lógica (root)
-#   rss2ctl ai install             instala el pack de IA (root, descarga GB)
-#   rss2ctl ai install-nvidia      activa el traductor en la GPU NVIDIA
-#   rss2ctl ai uninstall-nvidia    vuelve a CPU (conserva las librerías)
-#   rss2ctl ai status|disable      estado / desactivación del pack de IA
-#   rss2ctl workers [N|status]     instancias del traductor (2..N = rss2-translator@N)
-#   rss2ctl url                    URL local de la aplicación
-#   rss2ctl credentials            datos de acceso (sin secretos)
-#   rss2ctl purge                  borra datos, configuración y usuario (root)
+#   more-newsctl status                 estado de los servicios y del API
+#   more-newsctl start|stop|restart     controla los servicios de la aplicación
+#   more-newsctl logs [unidad] [-f]     logs del journal
+#   more-newsctl verify                 diagnóstico completo de la instalación
+#   more-newsctl db apply               crea/actualiza esquema y semillas (root)
+#   more-newsctl db reset --yes         recrea la base desde cero (root)
+#   more-newsctl db backup [fichero]    copia lógica con pg_dump (root)
+#   more-newsctl db restore <fichero>   restaura una copia lógica (root)
+#   more-newsctl ai install             instala el pack de IA (root, descarga GB)
+#   more-newsctl ai install-nvidia      activa el traductor en la GPU NVIDIA
+#   more-newsctl ai uninstall-nvidia    vuelve a CPU (conserva las librerías)
+#   more-newsctl ai status|disable      estado / desactivación del pack de IA
+#   more-newsctl workers [N|status]     instancias del traductor (2..N = more-news-translator@N)
+#   more-newsctl url                    URL local de la aplicación
+#   more-newsctl credentials            datos de acceso (sin secretos)
+#   more-newsctl purge                  borra datos, configuración y usuario (root)
 #
 # SPDX-License-Identifier: MIT
 set -uo pipefail
 
-. /usr/lib/rss2/scripts/common.sh
+. /usr/lib/more-news/scripts/common.sh
 
-VERSION="$(dpkg-query -W -f '${Version}' rss2 2>/dev/null || true)"
+VERSION="$(dpkg-query -W -f '${Version}' more-news 2>/dev/null || true)"
 if [ -z "$VERSION" ]; then
-    VERSION="$(sed -n 's/^version=//p' "$RSS2_LIB/database/schema.version" 2>/dev/null | head -n1)"
+    VERSION="$(sed -n 's/^version=//p' "$MORENEWS_LIB/database/schema.version" 2>/dev/null | head -n1)"
 fi
 : "${VERSION:=1.0.0}"
 
@@ -36,27 +36,27 @@ info() { printf '  %s\n' "$*"; }
 
 need_root() {
     if [ "$(id -u)" -ne 0 ]; then
-        printf 'Esta orden necesita root: sudo rss2ctl %s\n' "$*" >&2
+        printf 'Esta orden necesita root: sudo more-newsctl %s\n' "$*" >&2
         exit 1
     fi
 }
 
 need_env() {
     load_env || {
-        printf 'No se puede leer %s.\n' "$RSS2_ENV" >&2
-        printf 'Ejecuta la orden con sudo: sudo rss2ctl %s\n' "${*:-verify}" >&2
+        printf 'No se puede leer %s.\n' "$MORENEWS_ENV" >&2
+        printf 'Ejecuta la orden con sudo: sudo more-newsctl %s\n' "${*:-verify}" >&2
         exit 1
     }
 }
 
 server_url() {
-    if [ -r "$RSS2_ENV" ]; then
+    if [ -r "$MORENEWS_ENV" ]; then
         load_env
         printf 'http://127.0.0.1:%s\n' "${SERVER_PORT:-8080}"
         return 0
     fi
-    if [ -r "$RSS2_ETC/rss2.url" ]; then
-        head -n1 "$RSS2_ETC/rss2.url"
+    if [ -r "$MORENEWS_ETC/more-news.url" ]; then
+        head -n1 "$MORENEWS_ETC/more-news.url"
         return 0
     fi
     printf 'http://127.0.0.1:8080\n'
@@ -69,17 +69,17 @@ unit_state() {
 cmd_status() {
     local url
     url="$(server_url)"
-    printf 'RSS2 %s — %s\n' "$VERSION" "$(hostname)"
-    if ! rss2_have_systemd; then
+    printf 'More News %s — %s\n' "$VERSION" "$(hostname)"
+    if ! morenews_have_systemd; then
         warn "systemd no está disponible en este entorno"
     fi
-    for u in rss2-postgres $RSS2_APP_UNITS $RSS2_AI_UNITS; do
+    for u in more-news-postgres $MORENEWS_APP_UNITS $MORENEWS_AI_UNITS; do
         state="$(unit_state "$u.service")"
         [ -n "$state" ] || state="desconocido"
-        case " $RSS2_AI_UNITS " in
+        case " $MORENEWS_AI_UNITS " in
             *" $u "*)
-                if [ "$state" != "active" ] && [ ! -x "$RSS2_STATE/ai/venv/bin/python" ]; then
-                    info "$u: no instalado (pack de IA opcional: sudo rss2ctl ai install)"
+                if [ "$state" != "active" ] && [ ! -x "$MORENEWS_STATE/ai/venv/bin/python" ]; then
+                    info "$u: no instalado (pack de IA opcional: sudo more-newsctl ai install)"
                     continue
                 fi
                 ;;
@@ -90,17 +90,17 @@ cmd_status() {
             *) warn "$u: $state" ;;
         esac
     done
-    # Instancias del traductor (1 = rss2-translator, 2..N = rss2-translator@N).
+    # Instancias del traductor (1 = more-news-translator, 2..N = more-news-translator@N).
     _tw="$(translator_units_running | wc -l | tr -d '[:space:]')"
-    info "traductor: ${_tw:-0} worker(s) activos (ajusta con: rss2ctl workers N)"
+    info "traductor: ${_tw:-0} worker(s) activos (ajusta con: more-newsctl workers N)"
     echo
     if wait_for_http 3 "$url/health"; then
         ok "API: $url"
     else
         bad "el API no responde en $url"
     fi
-    if [ ! -r "$RSS2_ENV" ]; then
-        info "sin acceso a $RSS2_ENV: usa 'sudo rss2ctl verify' para el diagnóstico de la base"
+    if [ ! -r "$MORENEWS_ENV" ]; then
+        info "sin acceso a $MORENEWS_ENV: usa 'sudo more-newsctl verify' para el diagnóstico de la base"
     fi
 }
 
@@ -111,18 +111,18 @@ cmd_control() {
     local units
     if [ "$#" -gt 0 ]; then
         units="$*"
-    elif [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
+    elif [ -x "$MORENEWS_STATE/ai/venv/bin/python" ]; then
         # El pack de IA, si esta instalado, forma parte del arranque normal.
-        units="rss2-postgres $RSS2_APP_UNITS $RSS2_AI_UNITS"
+        units="more-news-postgres $MORENEWS_APP_UNITS $MORENEWS_AI_UNITS"
     else
-        units="rss2-postgres $RSS2_APP_UNITS"
+        units="more-news-postgres $MORENEWS_APP_UNITS"
     fi
     # shellcheck disable=SC2086
     systemctl "$action" $units
 }
 
 cmd_logs() {
-    local unit="${1:-rss2-server}"
+    local unit="${1:-more-news-server}"
     case "$unit" in
         *.*) ;;
         *) unit="$unit.service" ;;
@@ -134,17 +134,17 @@ cmd_logs() {
     journalctl -u "$unit" -n 200 --no-pager
 }
 
-# Escalado del traductor: workers 2..N son instancias de rss2-translator@.
+# Escalado del traductor: workers 2..N son instancias de more-news-translator@.
 translator_units_running() {
     systemctl list-units --type=service --state=active --no-legend --plain \
-        'rss2-translator*' 2>/dev/null | awk '{print $1}' | grep -v '^rss2-translator@\.service$' || true
+        'more-news-translator*' 2>/dev/null | awk '{print $1}' | grep -v '^more-news-translator@\.service$' || true
 }
 
 translator_unit_n() {
     if [ "$1" -le 1 ]; then
-        printf 'rss2-translator.service\n'
+        printf 'more-news-translator.service\n'
     else
-        printf 'rss2-translator@%s.service\n' "$1"
+        printf 'more-news-translator@%s.service\n' "$1"
     fi
 }
 
@@ -163,14 +163,14 @@ cmd_workers() {
     need_root "workers"
     need_env
     case "$want" in
-        ''|*[!0-9]*) printf 'Uso: rss2ctl workers [N|status]\n' >&2; exit 2 ;;
+        ''|*[!0-9]*) printf 'Uso: more-newsctl workers [N|status]\n' >&2; exit 2 ;;
     esac
     if [ "$want" -lt 1 ] || [ "$want" -gt 16 ]; then
         printf 'El número de workers debe estar entre 1 y 16.\n' >&2
         exit 2
     fi
-    if [ "$want" -gt 1 ] && [ ! -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ]; then
-        printf 'Falta el modelo NLLB: sudo rss2ctl ai install\n' >&2
+    if [ "$want" -gt 1 ] && [ ! -f "$MORENEWS_STATE/ai/models/nllb-ct2/model.bin" ]; then
+        printf 'Falta el modelo NLLB: sudo more-newsctl ai install\n' >&2
         exit 1
     fi
     local i
@@ -182,21 +182,21 @@ cmd_workers() {
         fi
     done
     psql_app -q -c "UPDATE config SET value='$want', updated_at=NOW() WHERE key='translator_workers'" >/dev/null 2>&1 || true
-    printf 'Traductor con %s worker(s). Estado: rss2ctl status\n' "$want"
+    printf 'Traductor con %s worker(s). Estado: more-newsctl status\n' "$want"
     printf 'Cada worker extra reserva ~1,8 GiB de pico (MAX_SEQ_PER_CALL=8).\n'
 }
 
 cmd_verify() {
     need_env
     local failures=0
-    printf 'RSS2 %s — verificación\n' "$VERSION"
+    printf 'More News %s — verificación\n' "$VERSION"
 
-    if [ "$(unit_state rss2-postgres.service)" = "active" ]; then
-        ok "servicio rss2-postgres activo"
+    if [ "$(unit_state more-news-postgres.service)" = "active" ]; then
+        ok "servicio more-news-postgres activo"
     else
-        bad "servicio rss2-postgres no activo"; failures=$((failures + 1))
+        bad "servicio more-news-postgres no activo"; failures=$((failures + 1))
     fi
-    for u in $RSS2_APP_UNITS; do
+    for u in $MORENEWS_APP_UNITS; do
         if [ "$(unit_state "$u.service")" = "active" ]; then
             ok "servicio $u activo"
         else
@@ -239,10 +239,10 @@ cmd_verify() {
         ok "traducciones: $(psql_app -tAc 'SELECT count(*) FROM traducciones' 2>/dev/null | tr -d '[:space:]')"
     fi
 
-    if [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
-        ok "pack de IA instalado ($RSS2_STATE/ai/venv)"
+    if [ -x "$MORENEWS_STATE/ai/venv/bin/python" ]; then
+        ok "pack de IA instalado ($MORENEWS_STATE/ai/venv)"
     else
-        info "pack de IA no instalado (opcional: sudo rss2ctl ai install)"
+        info "pack de IA no instalado (opcional: sudo more-newsctl ai install)"
     fi
 
     echo
@@ -261,47 +261,47 @@ cmd_db() {
     case "$sub" in
         apply)
             need_root "db apply"
-            "$RSS2_LIB/scripts/install-db.sh"
+            "$MORENEWS_LIB/scripts/install-db.sh"
             ;;
         reset)
             need_root "db reset"
             [ "${1:-}" = "--yes" ] || {
                 printf 'Esto BORRA la base de datos y todas las noticias.\n' >&2
-                printf 'Confirma con: sudo rss2ctl db reset --yes\n' >&2
+                printf 'Confirma con: sudo more-newsctl db reset --yes\n' >&2
                 exit 1
             }
-            rss2_log "recreando la base de datos"
-            rss2_have_systemd && systemctl stop $RSS2_APP_UNITS >/dev/null 2>&1 || true
+            morenews_log "recreando la base de datos"
+            morenews_have_systemd && systemctl stop $MORENEWS_APP_UNITS >/dev/null 2>&1 || true
             psql_admin -v ON_ERROR_STOP=1 \
-                -c "DROP DATABASE IF EXISTS \"${DB_NAME:-rss}\" WITH (FORCE)" >/dev/null
+                -c "DROP DATABASE IF EXISTS \"${DB_NAME:-morenews}\" WITH (FORCE)" >/dev/null
             psql_admin -v ON_ERROR_STOP=1 \
-                -c "CREATE DATABASE \"${DB_NAME:-rss}\" OWNER \"${DB_USER:-rss}\"" >/dev/null
-            "$RSS2_LIB/scripts/install-db.sh"
-            if rss2_have_systemd; then
-                systemctl start $RSS2_APP_UNITS
-                wait_for_http 60 || rss2_log "AVISO: el API aún no responde tras el reset"
+                -c "CREATE DATABASE \"${DB_NAME:-morenews}\" OWNER \"${DB_USER:-morenews}\"" >/dev/null
+            "$MORENEWS_LIB/scripts/install-db.sh"
+            if morenews_have_systemd; then
+                systemctl start $MORENEWS_APP_UNITS
+                wait_for_http 60 || morenews_log "AVISO: el API aún no responde tras el reset"
             fi
             ;;
         backup)
             need_root "db backup"
-            local out="${1:-$RSS2_STATE/backups/rss2-$(date +%Y%m%d-%H%M).dump}"
+            local out="${1:-$MORENEWS_STATE/backups/more-news-$(date +%Y%m%d-%H%M).dump}"
             mkdir -p "$(dirname "$out")"
-            chown rss2:rss2 "$(dirname "$out")"
+            chown morenews:morenews "$(dirname "$out")"
             PGPASSWORD="$PG_PASS" pg_dump -h 127.0.0.1 -p "${DB_PORT}" -U "${DB_USER}" \
                 -d "${DB_NAME}" -Fc -f "$out"
-            chown rss2:rss2 "$out"
+            chown morenews:morenews "$out"
             chmod 0640 "$out"
             printf 'Copia guardada en %s (%s)\n' "$out" "$(du -h "$out" | cut -f1)"
             ;;
         restore)
             need_root "db restore"
             local src="${1:-}"
-            [ -f "$src" ] || { printf 'Uso: sudo rss2ctl db restore <fichero.dump>\n' >&2; exit 1; }
-            rss2_have_systemd && systemctl stop $RSS2_APP_UNITS >/dev/null 2>&1 || true
+            [ -f "$src" ] || { printf 'Uso: sudo more-newsctl db restore <fichero.dump>\n' >&2; exit 1; }
+            morenews_have_systemd && systemctl stop $MORENEWS_APP_UNITS >/dev/null 2>&1 || true
             PGPASSWORD="$PG_PASS" pg_restore -h 127.0.0.1 -p "${DB_PORT}" -U "${DB_USER}" \
                 -d "${DB_NAME}" --clean --if-exists --no-owner --no-privileges "$src"
-            if rss2_have_systemd; then
-                systemctl start $RSS2_APP_UNITS
+            if morenews_have_systemd; then
+                systemctl start $MORENEWS_APP_UNITS
             fi
             ;;
         *)
@@ -318,16 +318,16 @@ cmd_db() {
 # el venv, con sus carpetas en LD_LIBRARY_PATH. Todo eso se aplica con un
 # drop-in de systemd, así que revertir es borrar dos ficheros.
 
-TRANSLATOR_DROPIN_DIR="/etc/systemd/system/rss2-translator.service.d"
-TRANSLATOR_TMPL_DROPIN_DIR="/etc/systemd/system/rss2-translator@.service.d"
+TRANSLATOR_DROPIN_DIR="/etc/systemd/system/more-news-translator.service.d"
+TRANSLATOR_TMPL_DROPIN_DIR="/etc/systemd/system/more-news-translator@.service.d"
 
 translator_try_restart() {
-    rss2_have_systemd || return 0
+    morenews_have_systemd || return 0
     systemctl daemon-reload >/dev/null 2>&1 || true
-    systemctl try-restart rss2-translator.service >/dev/null 2>&1 || true
+    systemctl try-restart more-news-translator.service >/dev/null 2>&1 || true
     local u
     for u in $(systemctl list-units --type=service --state=active --no-legend --plain \
-            'rss2-translator@*' 2>/dev/null | awk '{print $1}'); do
+            'more-news-translator@*' 2>/dev/null | awk '{print $1}'); do
         systemctl try-restart "$u" >/dev/null 2>&1 || true
     done
 }
@@ -335,14 +335,14 @@ translator_try_restart() {
 ai_install_nvidia() {
     need_root "ai install-nvidia"
     need_env
-    local venv="$RSS2_STATE/ai/venv" py="$RSS2_STATE/ai/venv/bin/python"
+    local venv="$MORENEWS_STATE/ai/venv" py="$MORENEWS_STATE/ai/venv/bin/python"
 
     if [ ! -x "$py" ]; then
-        printf 'Instala primero el pack de IA: sudo rss2ctl ai install\n' >&2
+        printf 'Instala primero el pack de IA: sudo more-newsctl ai install\n' >&2
         exit 1
     fi
-    [ -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ] || {
-        printf 'Falta el modelo NLLB: sudo rss2ctl ai install\n' >&2
+    [ -f "$MORENEWS_STATE/ai/models/nllb-ct2/model.bin" ] || {
+        printf 'Falta el modelo NLLB: sudo more-newsctl ai install\n' >&2
         exit 1
     }
 
@@ -377,7 +377,7 @@ EOF
 
     if [ -z "$(nvidia_lib_path)" ]; then
         printf 'Instalando cuBLAS y cuDNN en el venv (~2 GB, una sola vez)…\n'
-        if ! runuser -u rss2 -- "$venv/bin/pip" install --quiet --upgrade \
+        if ! runuser -u morenews -- "$venv/bin/pip" install --quiet --upgrade \
                 nvidia-cublas-cu12 nvidia-cudnn-cu12; then
             printf 'No se pudieron instalar nvidia-cublas-cu12 / nvidia-cudnn-cu12.\n' >&2
             exit 1
@@ -386,7 +386,7 @@ EOF
 
     printf 'Probando la GPU con el modelo real (carga y traduce una frase)…\n'
     local ct
-    if ! ct="$(runuser -u rss2 -- "$RSS2_LIB/scripts/ai-setup.sh" nvidia-check)"; then
+    if ! ct="$(runuser -u morenews -- "$MORENEWS_LIB/scripts/ai-setup.sh" nvidia-check)"; then
         printf '\nLa GPU no ha pasado la prueba: el traductor sigue en CPU.\n' >&2
         printf 'No se ha cambiado nada.\n' >&2
         exit 1
@@ -410,8 +410,8 @@ EOF
     local f
     for f in "$TRANSLATOR_DROPIN_DIR/nvidia.conf" "$TRANSLATOR_TMPL_DROPIN_DIR/nvidia.conf"; do
         cat >"$f" <<EOF
-# Generado por: sudo rss2ctl ai install-nvidia
-# Revierte con: sudo rss2ctl ai uninstall-nvidia
+# Generado por: sudo more-newsctl ai install-nvidia
+# Revierte con: sudo more-newsctl ai uninstall-nvidia
 [Service]
 Environment=CT2_DEVICE=cuda
 Environment=CT2_COMPUTE_TYPE=$ct
@@ -431,9 +431,9 @@ EOF
     workers="$(psql_app -tAc "SELECT value FROM config WHERE key='translator_workers'" 2>/dev/null | tr -d '[:space:]')"
     if [ -n "$workers" ] && [ "$workers" -gt 1 ] 2>/dev/null; then
         printf 'aviso: hay %s workers y cada uno carga su copia del modelo en la VRAM.\n' "$workers" >&2
-        printf 'Con GPU lo normal es uno: sudo rss2ctl workers 1\n' >&2
+        printf 'Con GPU lo normal es uno: sudo more-newsctl workers 1\n' >&2
     fi
-    printf 'Comprueba: rss2ctl status · journalctl -u rss2-translator -n 20\n'
+    printf 'Comprueba: more-newsctl status · journalctl -u more-news-translator -n 20\n'
 }
 
 ai_uninstall_nvidia() {
@@ -455,56 +455,56 @@ cmd_ai() {
         install)
             need_root "ai install"
             need_env
-            rss2_log "instalando el pack de IA (puede descargar varios GB)"
-            if ! runuser -u rss2 -- "$RSS2_LIB/scripts/ai-setup.sh" install; then
+            morenews_log "instalando el pack de IA (puede descargar varios GB)"
+            if ! runuser -u morenews -- "$MORENEWS_LIB/scripts/ai-setup.sh" install; then
                 printf 'ERROR: la instalación del pack de IA falló.\n' >&2
-                printf 'Revisa %s/install.log y vuelve a intentarlo: sudo rss2ctl ai install\n' "$RSS2_STATE/logs" >&2
+                printf 'Revisa %s/install.log y vuelve a intentarlo: sudo more-newsctl ai install\n' "$MORENEWS_STATE/logs" >&2
                 exit 1
             fi
-            if rss2_have_systemd; then
+            if morenews_have_systemd; then
                 systemctl daemon-reload
-                systemctl enable $RSS2_AI_UNITS >/dev/null 2>&1 || true
-                systemctl restart $RSS2_AI_UNITS >/dev/null 2>&1 || true
-                systemctl restart rss2-server >/dev/null 2>&1 || true
+                systemctl enable $MORENEWS_AI_UNITS >/dev/null 2>&1 || true
+                systemctl restart $MORENEWS_AI_UNITS >/dev/null 2>&1 || true
+                systemctl restart more-news-server >/dev/null 2>&1 || true
             fi
-            "$RSS2_LIB/scripts/install-db.sh"
-            printf 'Pack de IA instalado. Estado: rss2ctl status\n'
+            "$MORENEWS_LIB/scripts/install-db.sh"
+            printf 'Pack de IA instalado. Estado: more-newsctl status\n'
             ;;
         status)
             need_env
-            if [ -x "$RSS2_STATE/ai/venv/bin/python" ]; then
-                ok "venv: $RSS2_STATE/ai/venv"
+            if [ -x "$MORENEWS_STATE/ai/venv/bin/python" ]; then
+                ok "venv: $MORENEWS_STATE/ai/venv"
             else
                 warn "venv no instalado"
             fi
-            [ -d "$RSS2_STATE/ai/models/embeddings" ] && ok "modelo de embeddings" || warn "faltan embeddings"
-            [ -f "$RSS2_STATE/ai/models/nllb-ct2/model.bin" ] && ok "modelo NLLB" || warn "falta NLLB"
+            [ -d "$MORENEWS_STATE/ai/models/embeddings" ] && ok "modelo de embeddings" || warn "faltan embeddings"
+            [ -f "$MORENEWS_STATE/ai/models/nllb-ct2/model.bin" ] && ok "modelo NLLB" || warn "falta NLLB"
             if [ -f "$TRANSLATOR_DROPIN_DIR/nvidia.conf" ]; then
                 ok "worker NVIDIA configurado ($(sed -n 's/^Environment=CT2_COMPUTE_TYPE=//p' "$TRANSLATOR_DROPIN_DIR/nvidia.conf" | head -n1))"
             else
-                info "worker NVIDIA no configurado (sudo rss2ctl ai install-nvidia)"
+                info "worker NVIDIA no configurado (sudo more-newsctl ai install-nvidia)"
             fi
             if _gpu="$(gpu_info)"; then
                 info "GPU: $(printf '%s' "$_gpu" | awk -F'|' '{print $1" ("$2" MB)"}')"
             else
                 info "GPU: ninguna detectada"
             fi
-            for u in $RSS2_AI_UNITS; do
+            for u in $MORENEWS_AI_UNITS; do
                 info "$u: $(unit_state "$u.service")"
             done
             ;;
         disable)
             need_root "ai disable"
             need_env
-            if rss2_have_systemd; then
-                systemctl stop $RSS2_AI_UNITS >/dev/null 2>&1 || true
-                systemctl disable $RSS2_AI_UNITS >/dev/null 2>&1 || true
+            if morenews_have_systemd; then
+                systemctl stop $MORENEWS_AI_UNITS >/dev/null 2>&1 || true
+                systemctl disable $MORENEWS_AI_UNITS >/dev/null 2>&1 || true
             fi
             psql_app -q -c "UPDATE app.feature_flags SET enabled=false WHERE key='sql_translation_scheduler'" 2>/dev/null || true
             printf 'Pack de IA desactivado (los ficheros se conservan).\n'
             ;;
         *)
-            printf 'Uso: rss2ctl ai install|install-nvidia|uninstall-nvidia|status|disable\n' >&2
+            printf 'Uso: more-newsctl ai install|install-nvidia|uninstall-nvidia|status|disable\n' >&2
             exit 2
             ;;
     esac
@@ -518,8 +518,8 @@ cmd_credentials() {
     need_env
     printf 'URL:      http://127.0.0.1:%s\n' "${SERVER_PORT:-8080}"
     printf 'Base:     postgres://%s@127.0.0.1:%s/%s\n' "${DB_USER}" "${DB_PORT}" "${DB_NAME}"
-    printf 'Config:   %s\n' "$RSS2_ENV"
-    printf 'Datos:    %s\n' "$RSS2_STATE"
+    printf 'Config:   %s\n' "$MORENEWS_ENV"
+    printf 'Datos:    %s\n' "$MORENEWS_STATE"
     printf '\nEl primer usuario que se registre en la SPA será administrador.\n'
     if [ "${1:-}" = "--show-secrets" ]; then
         printf '\nSECRET_KEY=%s\nPG_PASS=%s\n' "$SECRET_KEY" "$PG_PASS"
@@ -530,13 +530,13 @@ cmd_purge() {
     need_root purge
     cat <<EOF
 Esto borrará DEFINITIVAMENTE:
-  - la base de datos y las noticias: $RSS2_STATE/pgdata
-  - usuarios, audios, imágenes, backups y modelos de IA: $RSS2_STATE
-  - la configuración y los secretos: $RSS2_ETC
-  - el usuario de sistema rss2
+  - la base de datos y las noticias: $MORENEWS_STATE/pgdata
+  - usuarios, audios, imágenes, backups y modelos de IA: $MORENEWS_STATE
+  - la configuración y los secretos: $MORENEWS_ETC
+  - el usuario de sistema more-news
 
 El paquete seguirá instalado; después puedes quitarlo con:
-  sudo apt remove rss2
+  sudo apt remove more-news
 EOF
     printf '\nEscribe BORRAR para continuar: '
     read -r answer || answer=""
@@ -544,13 +544,13 @@ EOF
         echo "Cancelado."
         exit 1
     fi
-    if rss2_have_systemd; then
-        systemctl stop $RSS2_APP_UNITS $RSS2_AI_UNITS 2>/dev/null || true
-        systemctl stop rss2-postgres.service 2>/dev/null || true
-        systemctl disable $RSS2_APP_UNITS $RSS2_AI_UNITS rss2-postgres.service 2>/dev/null || true
+    if morenews_have_systemd; then
+        systemctl stop $MORENEWS_APP_UNITS $MORENEWS_AI_UNITS 2>/dev/null || true
+        systemctl stop more-news-postgres.service 2>/dev/null || true
+        systemctl disable $MORENEWS_APP_UNITS $MORENEWS_AI_UNITS more-news-postgres.service 2>/dev/null || true
     fi
-    rm -rf "$RSS2_STATE" "$RSS2_ETC"
-    userdel --system rss2 2>/dev/null || true
+    rm -rf "$MORENEWS_STATE" "$MORENEWS_ETC"
+    userdel --system more-news 2>/dev/null || true
     echo "Datos, configuración y usuario eliminados."
 }
 
@@ -565,7 +565,7 @@ case "${1:-}" in
     url) cmd_url ;;
     credentials|creds) shift; cmd_credentials "$@" ;;
     purge) cmd_purge ;;
-    version|--version|-V) printf 'rss2ctl %s\n' "$VERSION" ;;
+    version|--version|-V) printf 'more-newsctl %s\n' "$VERSION" ;;
     ""|-h|--help|help)
         sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
         ;;

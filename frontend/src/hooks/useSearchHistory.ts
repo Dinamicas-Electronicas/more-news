@@ -1,10 +1,10 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
 import { useState, useEffect } from 'react'
 
-const STORAGE_KEY = 'rss2_search_history'
+const STORAGE_KEY = 'more-news_search_history'
 const MAX_HISTORY = 10
 
 export function useSearchHistory() {

@@ -1,8 +1,8 @@
-# RSS2 - Agregador Multilingüe de Noticias RSS
+# More News - Agregador Multilingüe de Noticias RSS
 
 ## Resumen Ejecutivo
 
-**RSS2** es un agregador de noticias RSS que ingiere feeds de todo el mundo, detecta el idioma automáticamente, traduce al español usando NLLB (No Language Left Behind), extrae entidades nombradas (NER), calcula embeddings locales, detecta tópicos, busca noticias relacionadas, enriquece con Wikipedia y genera alertas cuando hay picos de actividad.
+**More News** es un agregador de noticias RSS que ingiere feeds de todo el mundo, detecta el idioma automáticamente, traduce al español usando NLLB (No Language Left Behind), extrae entidades nombradas (NER), calcula embeddings locales, detecta tópicos, busca noticias relacionadas, enriquece con Wikipedia y genera alertas cuando hay picos de actividad.
 
 **Puertos expuestos**: Solo loopback (`127.0.0.1:8080` para API + SPA).
 
@@ -32,7 +32,7 @@
 - **Axios** - Cliente HTTP
 
 ### Infrastructure
-- **Linux nativo** - systemd + `rss2ctl` (paquete `.deb`)
+- **Linux nativo** - systemd + `more-newsctl` (paquete `.deb`)
 - **Windows nativo** - servicios WinSW + PostgreSQL portable
 - **Prometheus/Grafana** - monitorización opcional externa
 
@@ -41,7 +41,7 @@
 ## Estructura de Directorios
 
 ```
-/home/x/rss2/
+/home/x/more-news/
 ├── backend/                    # API Go y workers compilados
 │   ├── cmd/
 │   │   ├── server/           # API principal (:8080)
@@ -99,25 +99,25 @@
 
 | Servicio | Binario | Función | Puerto |
 |---|---|---|---|
-| `rss2-server` | `server` | API Go + SPA embebida | `127.0.0.1:8080` |
-| `rss2-ingestor` | `rss-ingestor` | Ingesta RSS | — |
-| `rss2-postgres` | PostgreSQL | Base de datos | `127.0.0.1:55432` |
+| `more-news-server` | `server` | API Go + SPA embebida | `127.0.0.1:8080` |
+| `more-news-ingestor` | `rss-ingestor` | Ingesta RSS | — |
+| `more-news-postgres` | PostgreSQL | Base de datos | `127.0.0.1:55432` |
 
 ### Workers
 
 | Servicio | Función |
 |---|---|
-| `rss2-translator`, `rss2-translator@N` | Traducción NLLB |
-| `rss2-langdetect` | Detección de idioma |
-| `rss2-ner` | Entidades (spaCy) |
-| `rss2-embeddings` | Embeddings |
-| `rss2-topics` | Clasificación por tópicos |
-| `rss2-wiki` | Enriquecimiento con Wikipedia |
-| `rss2-scraper` | Scraping de resúmenes |
-| `rss2-discovery` | Descubrimiento de feeds |
-| `rss2-event-clustering` | Agrupación de eventos |
+| `more-news-translator`, `more-news-translator@N` | Traducción NLLB |
+| `more-news-langdetect` | Detección de idioma |
+| `more-news-ner` | Entidades (spaCy) |
+| `more-news-embeddings` | Embeddings |
+| `more-news-topics` | Clasificación por tópicos |
+| `more-news-wiki` | Enriquecimiento con Wikipedia |
+| `more-news-scraper` | Scraping de resúmenes |
+| `more-news-discovery` | Descubrimiento de feeds |
+| `more-news-event-clustering` | Agrupación de eventos |
 
-`related` y `cooccurrences` son trabajos SQL que ejecuta `rss2-server` con sus
+`related` y `cooccurrences` son trabajos SQL que ejecuta `more-news-server` con sus
 feature flags.
 
 ### Monitorización
@@ -358,8 +358,8 @@ user_saved_searches ──▶ búsquedas guardadas
 
 ### Base de Datos
 ```env
-POSTGRES_DB=rss
-POSTGRES_USER=rss
+POSTGRES_DB=morenews
+POSTGRES_USER=morenews
 POSTGRES_PASSWORD=<password>
 ```
 
@@ -477,16 +477,16 @@ EMB_LANGS=es
 
 ```bash
 # Iniciar todo (Linux)
-sudo rss2ctl start
+sudo more-newsctl start
 
 # Ver logs de un servicio
-journalctl -u rss2-server -f
+journalctl -u more-news-server -f
 
 # Reiniciar el traductor
-sudo systemctl restart rss2-translator
+sudo systemctl restart more-news-translator
 
 # Ver estado
-rss2ctl status
+more-newsctl status
 
 # Ver métricas
 curl http://127.0.0.1:8080/api/stats
@@ -495,10 +495,10 @@ curl http://127.0.0.1:8080/api/stats
 curl -H "Authorization: Bearer <token>" http://127.0.0.1:8080/api/admin/workers/stats
 
 # Backup manual
-sudo rss2ctl db backup
+sudo more-newsctl db backup
 
 # Restaurar backup
-sudo rss2ctl db restore /var/lib/rss2/backups/rss2-<fecha>.dump
+sudo more-newsctl db restore /var/lib/more-news/backups/more-news-<fecha>.dump
 ```
 
 ---

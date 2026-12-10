@@ -1,4 +1,4 @@
-# RSS2 — Plan de Corrección
+# More News — Plan de Corrección
 
 > Plan **secuenciado** para corregir los problemas de `KNOWN_ISSUES.md`.
 > Redactado el **2026-10-26** a partir de la auditoría verificada.
@@ -26,12 +26,12 @@
 
 ```bash
 # 1. Copia verificada ANTES de cualquier migración
-nativo compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/backup.dump
-nativo compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/backup.dump   # verifica
-nativo compose exec -T db pg_restore -U rss -d rss -l /tmp/restore.list /tmp/backup.dump  # lista
+nativo compose exec -T db pg_dump -U morenews -d morenews -Fc -Z 6 -f /tmp/backup.dump
+nativo compose exec -T db pg_restore --schema-only -U morenews -d morenews /tmp/backup.dump   # verifica
+nativo compose exec -T db pg_restore -U morenews -d morenews -l /tmp/restore.list /tmp/backup.dump  # lista
 
 # 2. Tras tocar la imagen del backend, recrear las réplicas NO gestionadas por compose
-ps -ef --filter name=rss2-backend-run-   # 5 servicios: NO los toca nativo compose
+ps -ef --filter name=more-news-backend-run-   # 5 servicios: NO los toca nativo compose
 
 # 3. API usa resolver dinámico: tras recrear `backend` hay que reiniciar API
 systemctl restart API
@@ -154,7 +154,7 @@ make test-frontend: Test Files 2 passed (2) · Tests 18 passed (18)
 |---|---|---|
 | ISS-015a | Exponer `/metrics` en el backend Go con `promhttp` (el módulo ya está en `go.mod` vía transitive; hay que añadirlo como dependencia directa) | `backend/cmd/server/main.go` |
 | ISS-015b | Instrumentar los workers Python: un `GET /metrics` en texto plano (formato Prometheus) con contadores básicos (lotes, elementos, errores, duración) | `workers/*.py`, `translator/workers/ctranslator_worker.py` |
-| ISS-015c | Corregir `monitoring/prometheus.yml`: añadir el target del backend y de los workers; quitar el target comentado `rss2_web` | `monitoring/prometheus.yml` |
+| ISS-015c | Corregir `monitoring/prometheus.yml`: añadir el target del backend y de los workers; quitar el target comentado `more-news_web` | `monitoring/prometheus.yml` |
 | ISS-015d | Crear 3 dashboards mínimos: **ingesta**, **traducción** (lotes/min, backlog, items/segundo) y **TTS** (trabajos, duración, factor de tiempo real) | `monitoring/grafana/dashboards/json/` |
 | ISS-015e | Un panel en `/admin/workers` con el backlog de traducción y el ritmo de drenaje | `frontend/src/pages/AdminWorkers.tsx`, `backend/internal/handlers/admin.go` |
 
@@ -243,7 +243,7 @@ horario de ingesta** o con `CREATE INDEX CONCURRENTLY` (no bloquea escrituras, p
 **Verificación.**
 ```bash
 # ISS-010a: cambiar una variable en .env y comprobar que surte efecto
-rss2ctl status | grep RSS_MAX_WORKERS
+more-newsctl status | grep RSS_MAX_WORKERS
 # ISS-010b: buscar residuos
 grep -rn "GetAdminStats\|services.Translate\|apiClient" --include=*.go --include=*.ts --include=*.tsx .
 ```
@@ -365,7 +365,7 @@ sistema). El propietario pidió explícitamente *"primero las más recientes"*, 
 #   1) MAX_SRC_TOKENS=1024 MAX_NEW_TOKENS=1024 MAX_SEQ_PER_CALL=8  → medir items/min y RSS
 #   2) MAX_SRC_TOKENS=1024 MAX_NEW_TOKENS=1024 MAX_SEQ_PER_CALL=16 → medir items/min y RSS
 #   3) MAX_SRC_TOKENS=2048 MAX_NEW_TOKENS=2048 MAX_SEQ_PER_CALL=8  → referencia (config actual)
-# RSS del servicio: ps -o rss rss2_translator --no-stream
+# RSS del servicio: ps -o rss more-news_translator --no-stream
 # Regla: el pico de RSS debe quedar < 2,5 GB (margen bajo el límite de 3 GB)
 ```
 ⚠️ **El cgroup cuenta las páginas swapeadas**: subir el lote sin medir puede provocar un OOM
@@ -601,7 +601,7 @@ salida **no lleva marca de agua antiabuso**. Al sacarlo de producción desaparec
 | Un `CREATE INDEX` bloquea la ingesta | `CREATE INDEX CONCURRENTLY` o fuera de la ventana de ingesta |
 | Subir la carga de la CPU del host | El host está sobrecargado (load ≈15 con 4 cores). Antes de añadir servicios, medir |
 | Un despliegue recrea el backend y API conserva la IP vieja | `systemctl restart API` tras cualquier recreación de `backend` |
-| Se pierde el trabajo de los `rss2-backend-run-*` | Recrearlos a mano tras cambiar la imagen del backend |
+| Se pierde el trabajo de los `more-news-backend-run-*` | Recrearlos a mano tras cambiar la imagen del backend |
 
 ---
 
@@ -623,19 +623,19 @@ salida **no lleva marca de agua antiabuso**. Al sacarlo de producción desaparec
 
 ```bash
 # 1. Copia verificada
-nativo compose exec -T db pg_dump -U rss -d rss -Fc -Z 6 -f /tmp/pre-wave.dump
-nativo compose exec -T db pg_restore --schema-only -U rss -d rss /tmp/pre-wave.dump
+nativo compose exec -T db pg_dump -U morenews -d morenews -Fc -Z 6 -f /tmp/pre-wave.dump
+nativo compose exec -T db pg_restore --schema-only -U morenews -d morenews /tmp/pre-wave.dump
 
 # 2. Construir (de uno en uno: misma etiqueta de imagen para varios servicios)
 make build backend
 make build ingestion-scheduler && make build embeddings
 
 # 3. Recrear sólo lo necesario
-rss2ctl start --no-deps --force-recreate backend
+more-newsctl start --no-deps --force-recreate backend
 systemctl restart API                      # resolver dinámico
 
 # 4. Recrear las réplicas NO gestionadas por compose
-ps -ef --filter name=rss2-backend-run-        # recrear a mano si cambió la imagen
+ps -ef --filter name=more-news-backend-run-        # recrear a mano si cambió la imagen
 
 # 5. Verificar
 curl -s localhost:8888/health

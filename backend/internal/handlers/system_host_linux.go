@@ -41,7 +41,7 @@ func fillHostHardware(h *systemHardware) {
 		h.RAMFreeMB = avail / 1024
 	}
 
-	path := "/var/lib/rss2"
+	path := "/var/lib/more-news"
 	if _, err := os.Stat(path); err != nil {
 		path = "/"
 	}

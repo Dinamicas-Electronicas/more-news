@@ -66,7 +66,7 @@
         `periodo` migrado a `timestamp`; `GET /api/alerts` devuelve
         `periodo:"2026-09-26 00:00"` y el tipo `Alerta` del frontend
         encaja sin cambios.
-- [x] `wiki` activo como servicio (imagen `rss2-backend`,
+- [x] `wiki` activo como servicio (imagen `more-news-backend`,
   `entrypoint: /wiki-worker`, `DB_*`, volumen `wiki_images`):
   `tags.wiki_summary/url` + thumbs servidos en `/api/wiki-images/*`.
   Verificado: `Putin` con summary real.
@@ -127,7 +127,7 @@ cualquier fuente de cualquier idioma entra por el mismo sitio.
 make entities-scan           # informe: qué FP hay ahora mismo
 make entities-scan-apply     # los añade a entity_blocklist y todo vuelve a verde
 # un valor legítimo bloqueado por error:
-rss2ctl run --rm --entrypoint /entityscan backend -unblock "X" -tipo persona
+more-newsctl run --rm --entrypoint /entityscan backend -unblock "X" -tipo persona
 ```
 
 `init-db/46-entity-blocklist.sql` (instalaciones nuevas) y

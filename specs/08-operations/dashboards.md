@@ -1,6 +1,6 @@
 # Dashboards Recomendados - Grafana
 
-## Dashboard: RSS2 Overview
+## Dashboard: More News Overview
 
 ### Panel 1: Métricas Generales
 - Total noticias

@@ -1,4 +1,4 @@
-# RSS2 — Inventario de Componentes
+# More News — Inventario de Componentes
 
 > Catálogo de módulos, servicios, workers, tareas y responsabilidades.
 > Verificado el **2026-10-26**. `L` = líneas del fichero.
@@ -13,39 +13,39 @@
 | 1 | `db` | infra | `pgvector/pgvector:pg16` | interno | 4 CPU / 4 G | ✅ |
 | 2 | `redis` | infra | `redis:7-alpine` | interno | 512 MB | ✅ |
 | 3 | `ingestor` | worker | `rss-ingestor-go` | — | 2 / 512 M | ✅ |
-| 4 | `translation-scheduler` | worker | `rss2-pyworkers` | — | 1 / 256 M | ✅ |
-| 5 | `langdetect` | worker | `rss2-pyworkers` | — | 1 / 256 M | ✅ |
-| 6 | `translator` | worker | `rss2-translator` | — | 2 / 3 G | ✅ |
-| 7 | `translator-2` | worker | `rss2-translator` | — | 2 / 3 G | ✅ |
-| 8 | `translator-gpu` | worker (perfil `gpu`) | `rss2-translator` | — | GPU | ⏸ inactivo |
-| 9 | `ner` | worker | `rss2-ner` | — | 2 / 2 G | ✅ |
-| 10 | `embeddings` | worker + API | `rss2-embeddings` | **6000 (host)** | 2 / 2 G | ✅ |
-| 11 | `tts` | servicio | `rss2-tts` | interno :7000 | 3 / 8 G | ✅ |
-| 12 | `backend` | API | `rss2-backend` | **8080 (host)** | 4 / 512 M | ✅ |
-| 13 | `frontend` | SPA | `rss2-frontend` | interno :80 | — | ✅ |
+| 4 | `translation-scheduler` | worker | `more-news-pyworkers` | — | 1 / 256 M | ✅ |
+| 5 | `langdetect` | worker | `more-news-pyworkers` | — | 1 / 256 M | ✅ |
+| 6 | `translator` | worker | `more-news-translator` | — | 2 / 3 G | ✅ |
+| 7 | `translator-2` | worker | `more-news-translator` | — | 2 / 3 G | ✅ |
+| 8 | `translator-gpu` | worker (perfil `gpu`) | `more-news-translator` | — | GPU | ⏸ inactivo |
+| 9 | `ner` | worker | `more-news-ner` | — | 2 / 2 G | ✅ |
+| 10 | `embeddings` | worker + API | `more-news-embeddings` | **6000 (host)** | 2 / 2 G | ✅ |
+| 11 | `tts` | servicio | `more-news-tts` | interno :7000 | 3 / 8 G | ✅ |
+| 12 | `backend` | API | `more-news-backend` | **8080 (host)** | 4 / 512 M | ✅ |
+| 13 | `frontend` | SPA | `more-news-frontend` | interno :80 | — | ✅ |
 | 14 | `API` | gateway | `API:alpine` | **8888 (host)** | — | ✅ |
-| 15 | `wiki` | worker | `rss2-backend` | — | 1 / 512 M | ✅ |
-| 16 | `topics` | worker | `rss2-backend` | — | 2 / 512 M | ✅ |
-| 17 | `related` | worker | `rss2-backend` | — | 2 / 1 G | ✅ |
-| 18 | `event-clustering` | worker | `rss2-backend` | — | 2 / 1 G | ✅ |
-| 19 | `scraper` | worker | `rss2-backend` | — | 2 / 512 M | ✅ |
-| 20 | `discovery` | worker | `rss2-backend` | — | 2 / 512 M | ✅ |
-| 21 | `cooccurrences` | worker | `rss2-backend` | — | 0,5 / 256 M | ✅ |
+| 15 | `wiki` | worker | `more-news-backend` | — | 1 / 512 M | ✅ |
+| 16 | `topics` | worker | `more-news-backend` | — | 2 / 512 M | ✅ |
+| 17 | `related` | worker | `more-news-backend` | — | 2 / 1 G | ✅ |
+| 18 | `event-clustering` | worker | `more-news-backend` | — | 2 / 1 G | ✅ |
+| 19 | `scraper` | worker | `more-news-backend` | — | 2 / 512 M | ✅ |
+| 20 | `discovery` | worker | `more-news-backend` | — | 2 / 512 M | ✅ |
+| 21 | `cooccurrences` | worker | `more-news-backend` | — | 0,5 / 256 M | ✅ |
 | 22 | `prometheus` | infra (perfil `monitoring`) | upstream | — | — | ⏸ inactivo |
 | 23 | `grafana` | infra (perfil `monitoring`) | upstream | — | — | ⏸ inactivo, sin dashboards |
 | 24 | `cadvisor` | infra (perfil `monitoring`) | upstream | — | — | ⏸ inactivo |
-| — | `sanitize` | herramienta | `/sanitize` en `rss2-backend` | — | — | one-shot, bajo demanda |
-| — | `entityscan` | herramienta | `/entityscan` en `rss2-backend` | — | — | one-shot, bajo demanda |
+| — | `sanitize` | herramienta | `/sanitize` en `more-news-backend` | — | — | one-shot, bajo demanda |
+| — | `entityscan` | herramienta | `/entityscan` en `more-news-backend` | — | — | one-shot, bajo demanda |
 | — | `remote-worker` | kit de despliegue | `remote-worker/` | — | — | ⏸ **fuera de este host** |
 
-**Fuera de compose:** 5 servicios `rss2-backend-run-*` (creados con `nativo run` para escalar el
+**Fuera de compose:** 5 servicios `more-news-backend-run-*` (creados con `nativo run` para escalar el
 clustering worker). `nativo compose up/down` no los toca. `[DB]`
 
 ---
 
 ## 2. Backend Go (`backend/`, 59 ficheros, ~20.500 L)
 
-Módulo `github.com/rss2/backend`, Go 1.23.
+Módulo `github.com/Dinamicas-Electronicas/more-news/backend`, Go 1.23.
 
 ### 2.1 `cmd/` — binarios
 
@@ -93,7 +93,7 @@ SIGINT/SIGTERM con cancelación de contexto + 2 s de gracia.
 | `SECRET_KEY` | — | **obligatoria**; `config.Load()` hace `panic` si falta |
 | `ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | sí (CORS) |
 | `SERVER_PORT` | `8080` | sí |
-| `DATABASE_URL` | `postgres://rss:rss@localhost:5432/rss` | sí |
+| `DATABASE_URL` | `postgres://morenews:morenews@localhost:5432/morenews` | sí |
 | `REDIS_URL` | `redis://localhost:6379` | sí |
 | `JWT_EXPIRATION` | `24h` | ❌ **leída pero nunca usada** |
 | `RATE_LIMIT_PER_MINUTE` | `300` | sí |
@@ -291,7 +291,7 @@ sirve Flask en `:7000` con `threaded=True`.
 | Fichero | L | Contenido |
 |---|---|---|
 | `services/api.ts` | 776 | Cliente axios principal. `API_BASE = import.meta.env.VITE_API_URL \|\| '/api'`. Interceptor de `Authorization` y de 401. ~60 métodos tipados. Todos los tipos TS viven aquí (no hay `types/`) |
-| `services/apiClient.ts` | 440 | ❌ Cliente **paralelo e inactivo** (modo cloud/local, `DEFAULT_CLOUD_URL = https://api.rss2app.com`). Sin métodos TTS. Sólo lo usa `contexts/AppContext.tsx`, que **nunca se monta** |
+| `services/apiClient.ts` | 440 | ❌ Cliente **paralelo e inactivo** (modo cloud/local, `DEFAULT_CLOUD_URL = https://api.more-newsapp.com`). Sin métodos TTS. Sólo lo usa `contexts/AppContext.tsx`, que **nunca se monta** |
 
 ### 5.3 Hooks
 
@@ -300,7 +300,7 @@ sirve Flask en `:7000` con `threaded=True`.
 | `useApiFavorites.ts` | 290 | Favoritos, listas, sugerencias, búsquedas guardadas (API real) |
 | `useSavedLists.ts` | 129 | ⚠️ lists en `localStorage` (legado) |
 | `useSavedSearches.ts` | 78 | ⚠️ búsquedas guardadas en `localStorage` (legado) |
-| `useSearchHistory.ts` | 46 | `localStorage['rss2_search_history']` (máx 10) |
+| `useSearchHistory.ts` | 46 | `localStorage['more-news_search_history']` (máx 10) |
 
 ### 5.4 Componentes
 
@@ -328,8 +328,8 @@ sirve Flask en `:7000` con `threaded=True`.
 | `Makefile` | 164 | 25+ targets: `all`, `deps`, `build`, `test`, `parity`, `sanitize-*`, `entities-scan-*`, `alerts-prune-*`, `dedupe-noticias`, `check-schema`, `tts-test`, `tts-test-db` |
 | `scripts/check-schema-drift.py` | ~180 | Compara `init-db/` con la BD viva (tablas, columnas, índices, triggers, funciones). Lo que habría detectado las migraciones 51/52 ausentes |
 | `scripts/prepare_tts_models.sh` | 242 | Descarga pesos de OpenVoice V2 y Chatterbox; escribe los manifiestos de voces; `--verify` sólo comprueba |
-| `scripts/setup_tts_test_db.sh` | 84 | Crea `rss_tts_test` y aplica `migrations/add_tts.sql` |
-| `rss2ctl db apply` | — | Entrypoint de Postgres |
+| `scripts/setup_tts_test_db.sh` | 84 | Crea `morenews_tts_test` y aplica `migrations/add_tts.sql` |
+| `more-newsctl db apply` | — | Entrypoint de Postgres |
 | `backup.sh`, `pre-deploy.sh`, `verify_security.sh`, `migrate_to_secure.sh`, `generate_secure_credentials.sh` | — | Utilidades de despliegue y seguridad |
 | `alias.sh` | — | Alias de comandos |
 | `init-db/` | 66 ficheros | Esquema + migraciones 00→99 |

@@ -1,0 +1,33 @@
+[Unit]
+Description=More News — detección de idioma (pack IA)
+Documentation=file:/usr/share/doc/more-news/README.md
+After=network-online.target more-news-postgres.service
+Wants=network-online.target
+Requires=more-news-postgres.service
+# El pack de IA es opcional: si no está instalado (more-newsctl ai install) la
+# unidad se salta sin marcar error.
+ConditionPathExists=/var/lib/more-news/ai/venv/bin/python
+
+[Service]
+Type=simple
+User=morenews
+Group=morenews
+EnvironmentFile=/etc/more-news/more-news.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/usr/lib/more-news/ai
+Environment=HF_HUB_OFFLINE=1
+Environment=TOKENIZERS_PARALLELISM=false
+WorkingDirectory=/usr/lib/more-news/ai
+ExecStart=/var/lib/more-news/ai/venv/bin/python -m workers.langdetect_worker
+Restart=always
+RestartSec=15
+TimeoutStopSec=20
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/more-news
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

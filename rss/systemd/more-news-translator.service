@@ -1,0 +1,48 @@
+[Unit]
+Description=More News — traductor NLLB (pack IA)
+Documentation=file:/usr/share/doc/more-news/README.md
+After=network-online.target more-news-postgres.service
+Wants=network-online.target
+Requires=more-news-postgres.service
+# El pack de IA es opcional: si no está instalado (more-newsctl ai install) la
+# unidad se salta sin marcar error.
+ConditionPathExists=/var/lib/more-news/ai/models/nllb-ct2/model.bin
+
+# Worker 1 del traductor. Los workers 2..N son instancias de
+# more-news-translator@.service que arranca more-news-server según
+# config.translator_workers (panel System o `more-newsctl workers N`).
+
+[Service]
+Type=simple
+User=morenews
+Group=morenews
+EnvironmentFile=/etc/more-news/more-news.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/usr/lib/more-news/ai/translator
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/var/lib/more-news/ai/hf-cache
+Environment=TOKENIZERS_PARALLELISM=false
+Environment=CT2_MODEL_PATH=/var/lib/more-news/ai/models/nllb-ct2
+Environment=CT2_TOKENIZER_PATH=/var/lib/more-news/ai/models/nllb-tokenizer
+Environment=CT2_DEVICE=cpu
+Environment=CT2_COMPUTE_TYPE=int8
+Environment=CT2_INTRA_THREADS=2
+Environment=CT2_INTER_THREADS=1
+# 8 secuencias por llamada ≈ 1,8 GiB de pico (KV cache de CTranslate2).
+Environment=MAX_SEQ_PER_CALL=8
+Environment=TRANSLATOR_TOTAL=1
+Environment=TRANSLATOR_ID=1
+WorkingDirectory=/usr/lib/more-news/ai/translator
+ExecStart=/var/lib/more-news/ai/venv/bin/python -m workers.ctranslator_worker
+Restart=always
+RestartSec=30
+TimeoutStopSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/more-news
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

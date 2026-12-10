@@ -1,5 +1,5 @@
 --
--- RSS2 - esquema monolítico (SDD 13, F1)
+-- More News - esquema monolítico (SDD 13, F1)
 --
 -- Generado a partir de la base con las 74 migraciones aplicadas (2026-11-24)
 -- y sustituye a init-db/*.sql + app.schema_migrations.

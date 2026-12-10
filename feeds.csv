@@ -13,7 +13,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 82,Handelsblatt – Economía,El mayor diario económico de Alemania.,https://www.handelsblatt.com/contentexport/feed/schlagzeilen,4,Economía,3,Alemania,de,true,0
 85,Bild – Noticias,Actualidad alemana al instante.,https://www.bild.de/rssfeeds/vw-home/vw-home-16725562,7,Internacional,3,Alemania,de,true,0
 86,Deutsche Welle – Internacional (EN),Noticias globales en inglés desde Alemania.,https://rss.dw.com/rdf/rss-en-top,7,Internacional,3,Alemania,en,true,0
-88,Tagesschau – Top News,Noticias principales de la televisión pública alemana.,https://www.tagesschau.de/xml/rss2,7,Internacional,3,Alemania,de,true,0
+88,Tagesschau – Top News,Noticias principales de la televisión pública alemana.,https://www.tagesschau.de/xml/more-news,7,Internacional,3,Alemania,de,true,0
 90,Der Spiegel – Politik,Noticias políticas de uno de los principales medios alemanes.,https://www.spiegel.de/politik/index.rss,11,Política,3,Alemania,de,true,0
 92,FAZ – Política,Frankfurter Allgemeine Zeitung: política alemana y europea.,https://www.faz.net/rss/aktuell/politik,11,Política,3,Alemania,de,true,0
 94,Welt – Política,Noticias políticas alemanas y globales.,https://www.welt.de/feeds/latest.rss,11,Política,3,Alemania,de,true,0
@@ -170,8 +170,8 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 1167,Amnesty International – Myanmar,Situación social y DDHH.,https://www.amnesty.org/en/location/asia-and-the-pacific/south-east-asia-and-the-pacific/myanmar/feed/,13,Sociedad,22,Birmania,en,false,10
 1168,BBC Burmese – News,BBC en birmano.,http://www.bbc.co.uk/burmese/index.xml,13,Sociedad,22,Birmania,my,true,0
 1176,Myanmar Now – News,Uno de los medios independientes más importantes.,https://myanmar-now.org/en/feed,13,Sociedad,22,Birmania,en,true,0
-1178,RFA Burmese – News,Radio Free Asia en birmano.,https://www.rfa.org/burmese/rss2.xml,13,Sociedad,22,Birmania,my,true,0
-1179,RFA English – Myanmar,Cobertura internacional sobre Myanmar.,https://www.rfa.org/english/news/myanmar/rss2.xml,13,Sociedad,22,Birmania,en,true,0
+1178,RFA Burmese – News,Radio Free Asia en birmano.,https://www.rfa.org/burmese/more-news.xml,13,Sociedad,22,Birmania,my,true,0
+1179,RFA English – Myanmar,Cobertura internacional sobre Myanmar.,https://www.rfa.org/english/news/myanmar/more-news.xml,13,Sociedad,22,Birmania,en,true,0
 1180,The Irrawaddy – News,Medio independiente desde el exilio.,https://www.irrawaddy.com/feed,13,Sociedad,22,Birmania,en,true,0
 1188,Cabildeo Digital – Internacional,Análisis internacional y relaciones diplomáticas,https://www.cabildeodigital.com/feeds/posts/default?alt=rss,7,Internacional,23,Bolivia,es,true,0
 1193,La Estrella del Oriente – Internacional,Noticias internacionales con vínculo a Bolivia y la región,https://www.leo.bo/feed/,7,Internacional,23,Bolivia,es,true,0
@@ -485,7 +485,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 2829,Smithsonian Science and Nature,Science and nature articles from Smithsonian Magazine.,https://www.smithsonianmag.com/rss/science-nature/,1,Ciencia,59,Estados Unidos,en,true,0
 2830,Space.com Science,Space science astronomy and research news from the US.,https://www.space.com/feeds/all,1,Ciencia,59,Estados Unidos,en,true,0
 2835,Hollywood Reporter Culture,Cobertura cultural de cine television y la industria creativa.,https://www.hollywoodreporter.com/culture/feed/,2,Cultura,59,Estados Unidos,en,true,0
-2836,Los Angeles Times Arts and Culture,Cobertura cultural cine arte musica y vida cultural estadounidense.,https://www.latimes.com/entertainment-arts/rss2.0.xml,2,Cultura,59,Estados Unidos,en,true,0
+2836,Los Angeles Times Arts and Culture,Cobertura cultural cine arte musica y vida cultural estadounidense.,https://www.latimes.com/entertainment-arts/more-news.0.xml,2,Cultura,59,Estados Unidos,en,true,0
 2837,NPR Arts and Culture,Noticias culturales arte musica libros y sociedad desde NPR.,https://feeds.npr.org/1008/rss.xml,2,Cultura,59,Estados Unidos,en,true,0
 2839,New York Times Arts,Noticias y reportajes sobre arte cultura libros teatro y exposiciones en Estados Unidos.,https://rss.nytimes.com/services/xml/rss/nyt/Arts.xml,2,Cultura,59,Estados Unidos,en,true,0
 2840,New York Times Books,Cobertura cultural centrada en libros autores y mundo editorial.,https://rss.nytimes.com/services/xml/rss/nyt/Books.xml,2,Cultura,59,Estados Unidos,en,true,0
@@ -810,7 +810,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 6320,Hurriyet Daily News - Economy,Principal diario en ingles. Noticias economicas y de negocios.,https://www.hurriyetdailynews.com/rss.aspx?cat=Economy,4,Economía,182,Turquía,en,true,0
 6324,The Economist - Finance & Economics,Analisis economico y financiero global.,https://www.economist.com/finance-and-economics/rss.xml,4,Economía,182,Turquía,en,true,0
 6328,Euro News Turkiye,Avrupa merkezli haber kanalinin Turkce servisi.,https://tr.euronews.com/rss,7,Internacional,182,Turquía,tr,true,0
-6329,Sputnik Turkiye,Rusya merkezli haber ajansinin Turkce servisi.,https://tr.sputniknews.com/export/rss2/archive/index.xml,7,Internacional,182,Turquía,tr,true,0
+6329,Sputnik Turkiye,Rusya merkezli haber ajansinin Turkce servisi.,https://tr.sputniknews.com/export/more-news/archive/index.xml,7,Internacional,182,Turquía,tr,true,0
 6331,Anadolu Ajansi (AA),Devletin resmi haber ajansi. Tum haber kategorileri.,https://www.aa.com.tr/tr/rss/default?cat=gundem,11,Política,182,Turquía,tr,true,0
 6333,Bianet (Bagimsiz Iletisim Agi),Agencia de noticias independiente con enfoque en derechos humanos y sociedad civil.,https://bianet.org/english/rss,11,Política,182,Turquía,en,true,0
 6335,CNN Turk,Ulusal televizyon haber kanali.,https://www.cnnturk.com/feed/rss/all/news,11,Política,182,Turquía,tr,true,0
@@ -878,7 +878,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 6838,Bangla Tribune – National,Noticias nacionales de Bangla Tribune.,https://banglatribune.com/feed/national,11,Política,15,Bangladés,bn,true,0
 6840,BelTA – Noticias oficiales,Agencia de noticias estatal de Bielorrusia (feed principal).,https://belta.by/rss/,13,Sociedad,21,Bielorrusia,ru,false,10
 6841,Zerkalo.io – Noticias del día,Medio independiente (exilio). Noticias diarias.,https://news.zerkalo.io/rss/daynews.rss,13,Sociedad,21,Bielorrusia,ru,true,0
-6843,Sputnik Belarus,Noticias de Sputnik en Bielorrusia.,https://sputnik.by/export/rss2/archive/index.xml,13,Sociedad,21,Bielorrusia,ru,true,0
+6843,Sputnik Belarus,Noticias de Sputnik en Bielorrusia.,https://sputnik.by/export/more-news/archive/index.xml,13,Sociedad,21,Bielorrusia,ru,true,0
 6844,Zerkalo.io – Economía,Sección económica de Zerkalo.io.,https://news.zerkalo.io/rss/a~40.rss,4,Economía,21,Bielorrusia,ru,true,0
 6845,Zerkalo.io – Sociedad / Vida,Sección de vida y sociedad de Zerkalo.io.,https://news.zerkalo.io/rss/a~25.rss,13,Sociedad,21,Bielorrusia,ru,true,0
 6846,Myanmar Now – News,Uno de los medios independientes más importantes.,https://myanmar-now.org/en/feed/,13,Sociedad,22,Birmania,en,true,0
@@ -1014,7 +1014,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 7108,Jerusalem Post Inside Israeli Innovation,Innovación tecnología y ecosistema empresarial israelí.,https://www.jpost.com/rss/rssinsideisraeliinnovation,14,Tecnología,89,Israel,en,true,0
 7109,ANSA Noticias,Noticias generales de Italia y actualidad nacional,https://www.ansa.it/sito/ansait_rss.xml,13,Sociedad,90,Italia,it,true,0
 7110,AGI Noticias,Agenzia Giornalistica Italia noticias nacionales e internacionales,https://www.agi.it/rss.xml,7,Internacional,90,Italia,it,true,0
-7111,Repubblica Noticias,Noticias generales de Italia y actualidad nacional,https://www.repubblica.it/rss/homepage/rss2.0.xml,13,Sociedad,90,Italia,it,true,0
+7111,Repubblica Noticias,Noticias generales de Italia y actualidad nacional,https://www.repubblica.it/rss/homepage/more-news.0.xml,13,Sociedad,90,Italia,it,true,0
 7112,Corriere della Sera Noticias,Noticias generales de Italia y actualidad nacional,https://xml2.corriereobjects.it/rss/homepage.xml,13,Sociedad,90,Italia,it,true,0
 7114,Adnkronos Noticias,Noticias generales de la agencia italiana Adnkronos,https://www.adnkronos.com/RSS_PrimaPagina.xml,13,Sociedad,90,Italia,it,true,0
 7118,Il Fatto Quotidiano,Noticias política sociedad economía e investigación,https://www.ilfattoquotidiano.it/feed/,11,Política,90,Italia,it,true,0
@@ -1602,7 +1602,7 @@ id,nombre,descripcion,url,categoria_id,categoria,pais_id,pais,idioma,activo,fall
 7984,VG Utenriks,Feed de noticias internacionales del diario VG.,https://www.vg.no/rss/feed/?categories=1070,7,Internacional,131,Noruega,no,true,0
 7985,Aftenposten,Periódico nacional de referencia en Noruega. Feed de noticias.,https://www.aftenposten.no/rss,13,Sociedad,131,Noruega,no,true,0
 7986,Dagbladet,Diario tabloide noruego de información general.,https://www.dagbladet.no/?lab_viewport=rss,13,Sociedad,131,Noruega,no,true,0
-7989,E24 Aksjetips,Sección de consejos bursátiles de E24.,http://e24.no/rss2/?seksjon=aksjetips,4,Economía,131,Noruega,no,true,0
+7989,E24 Aksjetips,Sección de consejos bursátiles de E24.,http://e24.no/more-news/?seksjon=aksjetips,4,Economía,131,Noruega,no,true,0
 7991,TV2 Nyheter,Feed de noticias del canal privado TV2.,https://www.tv2.no/rss/nyheter,7,Internacional,131,Noruega,no,true,0
 7992,TV2 Innenriks,Feed de noticias nacionales de TV2.,https://www.tv2.no/rss/nyheter/innenriks,13,Sociedad,131,Noruega,no,true,0
 7993,TV2 Utenriks,Feed de noticias internacionales de TV2.,https://www.tv2.no/rss/nyheter/utenriks,7,Internacional,131,Noruega,no,true,0

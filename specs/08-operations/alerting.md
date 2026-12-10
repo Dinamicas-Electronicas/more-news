@@ -1,4 +1,4 @@
-# Alerting Proactivo - RSS2
+# Alerting Proactivo - More News
 
 ## Reglas de Alertamiento
 
@@ -103,13 +103,13 @@ AND n.fecha < NOW() - INTERVAL '7 days';
 
 ### Worker caído
 1. Verificar logs: `journalctl <worker>`
-2. Restart: `rss2ctl restart <worker>`
+2. Restart: `more-newsctl restart <worker>`
 3. Si persiste, verificar recursos del host
 
 ### Cola de traducciones detenida
-1. Verificar translator workers: `rss2ctl status translator`
+1. Verificar translator workers: `more-newsctl status translator`
 2. Verificar memoria: `nativo stats`
-3. Restart translators si necesario: `rss2ctl restart translator translator-2`
+3. Restart translators si necesario: `more-newsctl restart translator translator-2`
 
 ---
 

@@ -1,4 +1,4 @@
-; RSS2 - instalador online (Inno Setup 7).
+; More News - instalador online (Inno Setup 7).
 ; El .exe solo lleva los scripts y el manifiesto; los componentes se descargan
 ; con la pagina nativa de Inno (nombre, tamano, velocidad y SHA-256).
 ; Generado por windows\build-online.ps1. Ver docs/INSTALACION-COMPLETA.md.
@@ -13,9 +13,9 @@
   #define ExtraDiskSpace "0"
 #endif
 
-#define AppName "RSS2"
+#define AppName "More News"
 #define AppPublisher "Dinamicas Electronicas"
-#define AppURL "https://github.com/Dinamicas-Electronicas/rss2"
+#define AppURL "https://github.com/Dinamicas-Electronicas/more-news"
 
 [Setup]
 AppId={{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}
@@ -26,13 +26,13 @@ AppPublisher={#AppPublisher}
 AppComments=Agregador multilingue de noticias RSS con traduccion local
 AppPublisherURL={#AppURL}
 AppSupportURL={#AppURL}
-DefaultDirName={autopf}\RSS2
+DefaultDirName={autopf}\MoreNews
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 DisableWelcomePage=no
 OutputDir={#OutDir}
-OutputBaseFilename=RSS2-Setup-Online-{#AppVersion}
-SetupIconFile=assets\rss2.ico
+OutputBaseFilename=MoreNews-Setup-Online-{#AppVersion}
+SetupIconFile=assets\more-news.ico
 WizardImageFile=assets\wizard-large.bmp
 WizardSmallImageFile=assets\wizard-small.bmp
 WizardImageStretch=yes
@@ -45,7 +45,7 @@ PrivilegesRequired=admin
 MinVersion=10.0.22000
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
-UninstallDisplayIcon={app}\rss2.ico
+UninstallDisplayIcon={app}\more-news.ico
 SetupLogging=yes
 ArchiveExtraction=auto
 ExtraDiskSpaceRequired={#ExtraDiskSpace}
@@ -67,24 +67,24 @@ Source: "{#StubFolder}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubd
 #include "components-files.iss"
 
 [Icons]
-Name: "{group}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"
+Name: "{group}\{#AppName}"; Filename: "{app}\MoreNews.exe"; WorkingDir: "{app}"; IconFilename: "{app}\more-news.ico"
 Name: "{group}\Desinstalar {#AppName}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\{#AppName}"; Filename: "{app}\RSS2.exe"; WorkingDir: "{app}"; IconFilename: "{app}\rss2.ico"; Tasks: desktopicon
+Name: "{autodesktop}\{#AppName}"; Filename: "{app}\MoreNews.exe"; WorkingDir: "{app}"; IconFilename: "{app}\more-news.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\RSS2.exe"; Description: "Abrir RSS2"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: InstallSucceeded
+Filename: "{app}\MoreNews.exe"; Description: "Abrir More News"; Flags: postinstall nowait skipifsilent runasoriginaluser; Check: InstallSucceeded
 
 [UninstallRun]
-; La ventana RSS2.exe no esta registrada por Inno (la extraen los componentes):
+; La ventana MoreNews.exe no esta registrada por Inno (la extraen los componentes):
 ; hay que cerrarla para poder borrar webview2 y el propio exe.
 Filename: "powershell.exe"; \
-  Parameters: "-NoProfile -Command ""Get-Process -Name RSS2 -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0"""; \
+  Parameters: "-NoProfile -Command ""Get-Process -Name More News -ErrorAction SilentlyContinue | Stop-Process -Force; exit 0"""; \
   Flags: runhidden waituntilterminated; \
-  RunOnceId: "RSS2CloseApp"
+  RunOnceId: "MoreNewsCloseApp"
 Filename: "powershell.exe"; \
   Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -AppDir ""{app}"""; \
   Flags: runhidden waituntilterminated; \
-  RunOnceId: "RSS2StopServices"
+  RunOnceId: "MoreNewsStopServices"
 
 [UninstallDelete]
 ; Componentes extraidos por el instalador (Inno no los conoce).
@@ -92,9 +92,9 @@ Type: filesandordirs; Name: "{app}\bin"
 Type: filesandordirs; Name: "{app}\pgsql"
 Type: filesandordirs; Name: "{app}\ai"
 Type: filesandordirs; Name: "{app}\database"
-Type: files;          Name: "{app}\rss2.ico"
+Type: files;          Name: "{app}\more-news.ico"
 Type: filesandordirs; Name: "{app}\webview2"
-Type: files;          Name: "{app}\RSS2.exe"
+Type: files;          Name: "{app}\MoreNews.exe"
 Type: files;          Name: "{app}\feeds.csv"
 Type: files;          Name: "{app}\entity_config.json"
 
@@ -178,7 +178,7 @@ begin
   if not WizardSilent then
   begin
     DownloadPage := CreateDownloadPage(
-      'Descargando RSS2',
+      'Descargando More News',
       'Se descargan los componentes seleccionados. Cada archivo se verifica con SHA-256.',
       nil);
     DownloadPage.ShowBaseNameInsteadOfUrl := True;
@@ -214,9 +214,9 @@ var
 begin
   Result := '';
   if not Exec('powershell.exe',
-    '-NoProfile -Command "Get-Process -Name RSS2 -ErrorAction SilentlyContinue | Stop-Process -Force; $names = ''RSS2TTS'', ''RSS2Translator'', ''RSS2Embeddings'', ''RSS2NER'', ''RSS2Langdetect'', ''RSS2EventClustering'', ''RSS2Wiki'', ''RSS2Topics'', ''RSS2Discovery'', ''RSS2Scraper'', ''RSS2Ingestor'', ''RSS2Server'', ''RSS2Postgres''; foreach ($name in $names) { $service = Get-Service -Name $name -ErrorAction SilentlyContinue; if ($service -and $service.Status -ne ''Stopped'') { try { Stop-Service -InputObject $service -ErrorAction Stop } catch { exit 1 } } }; exit 0"',
+    '-NoProfile -Command "Get-Process -Name More News -ErrorAction SilentlyContinue | Stop-Process -Force; $names = ''MoreNewsTTS'', ''MoreNewsTranslator'', ''MoreNewsEmbeddings'', ''MoreNewsNER'', ''MoreNewsLangdetect'', ''MoreNewsEventClustering'', ''MoreNewsWiki'', ''MoreNewsTopics'', ''MoreNewsDiscovery'', ''MoreNewsScraper'', ''MoreNewsIngestor'', ''MoreNewsServer'', ''MoreNewsPostgres''; foreach ($name in $names) { $service = Get-Service -Name $name -ErrorAction SilentlyContinue; if ($service -and $service.Status -ne ''Stopped'') { try { Stop-Service -InputObject $service -ErrorAction Stop } catch { exit 1 } } }; exit 0"',
     '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
-    Result := 'No se pudieron detener los servicios de RSS2. Revisa el Visor de eventos y vuelve a intentar.';
+    Result := 'No se pudieron detener los servicios de More News. Revisa el Visor de eventos y vuelve a intentar.';
 end;
 
 function DownloadSelectedComponents: String;
@@ -247,7 +247,7 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   if not WizardSilent then
-    WizardForm.StatusLabel.Caption := 'Deteniendo servicios de RSS2...';
+    WizardForm.StatusLabel.Caption := 'Deteniendo servicios de More News...';
   Result := StopPreviousServices;
   if Result <> '' then exit;
   if not WizardSilent then
@@ -289,7 +289,7 @@ var
   Page: TOutputProgressWizardPage;
   S, Msg, ProgressFile, DoneFile, ArgLine: String;
 begin
-  ProgressFile := ExpandConstant('{tmp}\rss2-install.progress');
+  ProgressFile := ExpandConstant('{tmp}\more-news-install.progress');
   DoneFile := ProgressFile + '.done';
   if FileExists(ProgressFile) then DeleteFile(ProgressFile);
   if FileExists(DoneFile) then DeleteFile(DoneFile);
@@ -305,9 +305,9 @@ begin
   Page := nil;
   if not WizardSilent then
   begin
-    Page := CreateOutputProgressPage('Configurando RSS2',
+    Page := CreateOutputProgressPage('Configurando More News',
       'Inicializando PostgreSQL, aplicando migraciones y registrando los servicios.');
-    Page.SetText('Configurando RSS2', 'Iniciando...');
+    Page.SetText('Configurando More News', 'Iniciando...');
     Page.SetProgress(0, 100);
     Page.Show;
   end;
@@ -322,7 +322,7 @@ begin
         Msg := Copy(S, Pos('|', S) + 1, Length(S));
         if Page <> nil then
         begin
-          Page.SetText('Configurando RSS2', Msg);
+          Page.SetText('Configurando More News', Msg);
           Page.SetProgress(Pct, 100);
         end;
       end;
@@ -358,7 +358,7 @@ begin
         ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0) then
       begin
         InstallOK := False;
-        SuppressibleMsgBox('No se pudieron descargar los componentes de RSS2 (codigo ' + IntToStr(ResultCode) + ').' + #13#10 +
+        SuppressibleMsgBox('No se pudieron descargar los componentes de More News (codigo ' + IntToStr(ResultCode) + ').' + #13#10 +
                'Comprueba la conexion y vuelve a ejecutar el instalador.', mbError, MB_OK, IDOK);
         exit;
       end;
@@ -374,9 +374,9 @@ begin
     else
     begin
       InstallOK := False;
-      SuppressibleMsgBox('La configuracion de RSS2 fallo (codigo ' + IntToStr(InstallCode) + ').' + #13#10#13#10 +
+      SuppressibleMsgBox('La configuracion de More News fallo (codigo ' + IntToStr(InstallCode) + ').' + #13#10#13#10 +
              'Revisa:' + #13#10 +
-             ExpandConstant('{commonappdata}') + '\RSS2\logs\install.log' + #13#10#13#10 +
+             ExpandConstant('{commonappdata}') + '\MoreNews\logs\install.log' + #13#10#13#10 +
              'Despues puedes reintentar como administrador:' + #13#10 +
              'powershell -ExecutionPolicy Bypass -File "' + ExpandConstant('{app}\install.ps1') + '" -AppDir "' + ExpandConstant('{app}') + '"',
              mbError, MB_OK, IDOK);
@@ -388,6 +388,6 @@ procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
     MsgBox('Los binarios y servicios se han eliminado.' + #13#10 +
-           'Los datos siguen en C:\ProgramData\RSS2. Borrala para empezar de cero.',
+           'Los datos siguen en C:\ProgramData\MoreNews. Borrala para empezar de cero.',
            mbInformation, MB_OK);
 end;

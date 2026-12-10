@@ -1,20 +1,20 @@
 //go:build windows
 
-// RSS2 — motor de instalación y control para Windows.
+// More News — motor de instalación y control para Windows.
 //
 // Sustituye a install.ps1/migrate.ps1/verify.ps1 en el flujo F2 del SDD 13.
 // No invoca PowerShell: usa SCM, la API de procesos de Windows y psql.exe.
 //
 // Uso:
 //
-//	rss2ctl preflight [--app-dir DIR]
-//	rss2ctl services list
-//	rss2ctl services start|stop|restart NOMBRE
-//	rss2ctl cleanup [--app-dir DIR] [--dry-run]
-//	rss2ctl db reset --yes [--env-file F] [--schema F] [--seed F]
-//	rss2ctl db apply [--env-file F] [--schema F] [--seed F]
-//	rss2ctl verify [--app-dir DIR]
-//	rss2ctl stage --payload DIR --version V [--app-dir DIR]
+//	more-newsctl preflight [--app-dir DIR]
+//	more-newsctl services list
+//	more-newsctl services start|stop|restart NOMBRE
+//	more-newsctl cleanup [--app-dir DIR] [--dry-run]
+//	more-newsctl db reset --yes [--env-file F] [--schema F] [--seed F]
+//	more-newsctl db apply [--env-file F] [--schema F] [--seed F]
+//	more-newsctl verify [--app-dir DIR]
+//	more-newsctl stage --payload DIR --version V [--app-dir DIR]
 package main
 
 import (
@@ -37,7 +37,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const defaultAppDir = `C:\Program Files\RSS2`
+const defaultAppDir = `C:\Program Files\MoreNews`
 
 // hiddenCmd evita que los procesos de consola (cmd, reg, sc, psql, WinSW)
 // abran una ventana que parpadee sobre la UI.
@@ -48,9 +48,9 @@ func hiddenCmd(name string, args ...string) *exec.Cmd {
 }
 
 var serviceNames = []string{
-	"RSS2Postgres", "RSS2Server", "RSS2Ingestor", "RSS2Scraper", "RSS2Discovery",
-	"RSS2Topics", "RSS2Wiki", "RSS2EventClustering", "RSS2Langdetect", "RSS2NER",
-	"RSS2Embeddings", "RSS2Translator", "RSS2TTS",
+	"MoreNewsPostgres", "MoreNewsServer", "MoreNewsIngestor", "MoreNewsScraper", "MoreNewsDiscovery",
+	"MoreNewsTopics", "MoreNewsWiki", "MoreNewsEventClustering", "MoreNewsLangdetect", "MoreNewsNER",
+	"MoreNewsEmbeddings", "MoreNewsTranslator", "MoreNewsTTS",
 }
 
 func main() {
@@ -77,7 +77,7 @@ func main() {
 	case "uninstall":
 		err = cmdUninstall(os.Args[2:])
 	case "version":
-		fmt.Println("rss2ctl 0.1.0 (F2)")
+		fmt.Println("more-newsctl 0.1.0 (F2)")
 	default:
 		usage()
 		err = fmt.Errorf("comando desconocido: %s", os.Args[1])
@@ -89,7 +89,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, `rss2ctl — motor de instalación/control de RSS2
+	fmt.Fprintln(os.Stderr, `more-newsctl — motor de instalación/control de More News
 
   preflight [--app-dir DIR]
   services list
@@ -277,7 +277,7 @@ func actService(name, action string) (string, error) {
 
 func cmdServices(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("uso: rss2ctl services list|start|stop|restart NOMBRE")
+		return fmt.Errorf("uso: more-newsctl services list|start|stop|restart NOMBRE")
 	}
 	switch args[0] {
 	case "list":
@@ -370,7 +370,7 @@ func cmdCleanup(args []string) error {
 	}
 	prefix := strings.ToLower(filepath.Clean(*appDir)) + `\`
 	// El servicio de arranque vive bajo appDir\bootstrap y es el proceso padre
-	// de rss2ctl; si se matara, el SCM daría la instalación por fallida.
+	// de more-newsctl; si se matara, el SCM daría la instalación por fallida.
 	bootstrap := strings.ToLower(filepath.Join(filepath.Clean(*appDir), "bootstrap")) + `\`
 	procs, err := listProcesses()
 	if err != nil {
@@ -447,12 +447,12 @@ func currentDir(appDir string) string {
 
 func cmdDB(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("uso: rss2ctl db reset|apply")
+		return fmt.Errorf("uso: more-newsctl db reset|apply")
 	}
 	mode := args[0]
 	fs := flag.NewFlagSet("db", flag.ContinueOnError)
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
-	envFile := fs.String("env-file", `C:\ProgramData\RSS2\rss2.env`, "rss2.env")
+	envFile := fs.String("env-file", `C:\ProgramData\MoreNews\more-news.env`, "more-news.env")
 	schema := fs.String("schema", "", "schema.sql")
 	seed := fs.String("seed", "", "seed/core.sql")
 	pgBin := fs.String("pg-bin", "", "carpeta de psql.exe")
@@ -506,7 +506,7 @@ func cmdDB(args []string) error {
 func cmdVerify(args []string) error {
 	fs := flag.NewFlagSet("verify", flag.ContinueOnError)
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
-	envFile := fs.String("env-file", `C:\ProgramData\RSS2\rss2.env`, "rss2.env")
+	envFile := fs.String("env-file", `C:\ProgramData\MoreNews\more-news.env`, "more-news.env")
 	jsonOut := fs.Bool("json", false, "salida JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -672,7 +672,7 @@ func deleteService(name string) {
 func cmdUninstall(args []string) error {
 	fs := flag.NewFlagSet("uninstall", flag.ContinueOnError)
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
-	keepData := fs.Bool("keep-data", false, "conservar C:\\ProgramData\\RSS2")
+	keepData := fs.Bool("keep-data", false, "conservar C:\\ProgramData\\MoreNews")
 	keepApp := fs.Bool("keep-app", false, "no borrar el directorio de la aplicación (lo hace el MSI)")
 	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON")
 	if err := fs.Parse(args); err != nil {
@@ -699,7 +699,7 @@ func cmdUninstall(args []string) error {
 	self, _ := os.Executable()
 	appAbs, _ := filepath.Abs(*appDir)
 	if !*keepApp && strings.HasPrefix(strings.ToLower(filepath.Clean(self)), strings.ToLower(appAbs)+`\`) {
-		temp := filepath.Join(os.TempDir(), "rss2ctl-uninstall.exe")
+		temp := filepath.Join(os.TempDir(), "more-newsctl-uninstall.exe")
 		if err := copyFile(self, temp); err != nil {
 			return fmt.Errorf("no se pudo preparar el desinstalador temporal: %w", err)
 		}
@@ -721,9 +721,9 @@ func cmdUninstall(args []string) error {
 
 	// 12 servicios + 4 partes, en el mismo orden que la ventana.
 	uninstallServices := []string{
-		"RSS2Server", "RSS2Ingestor", "RSS2Postgres", "RSS2Scraper",
-		"RSS2Discovery", "RSS2Topics", "RSS2Wiki", "RSS2EventClustering",
-		"RSS2Langdetect", "RSS2NER", "RSS2Embeddings", "RSS2Translator",
+		"MoreNewsServer", "MoreNewsIngestor", "MoreNewsPostgres", "MoreNewsScraper",
+		"MoreNewsDiscovery", "MoreNewsTopics", "MoreNewsWiki", "MoreNewsEventClustering",
+		"MoreNewsLangdetect", "MoreNewsNER", "MoreNewsEmbeddings", "MoreNewsTranslator",
 	}
 	// Pausa breve para que se vea la lista completa antes de empezar.
 	time.Sleep(800 * time.Millisecond)
@@ -746,8 +746,8 @@ func cmdUninstall(args []string) error {
 	// El servicio de arranque solo se usa en la primera instalación; si se
 	// desinstala a mano, hay que quitarlo también para no dejar un servicio
 	// apuntando a un binario inexistente.
-	if serviceState("RSS2Bootstrap") != "not_installed" {
-		deleteService("RSS2Bootstrap")
+	if serviceState("MoreNewsBootstrap") != "not_installed" {
+		deleteService("MoreNewsBootstrap")
 	}
 	_ = cmdCleanup([]string{"--app-dir", *appDir})
 	current := filepath.Join(*appDir, "current")
@@ -762,7 +762,7 @@ func cmdUninstall(args []string) error {
 		report(13, "done", "Aplicación eliminada")
 	}
 
-	data := filepath.Join(os.Getenv("ProgramData"), "RSS2")
+	data := filepath.Join(os.Getenv("ProgramData"), "MoreNews")
 	if !*keepData {
 		report(14, "running", "Eliminando los datos y la base de datos")
 		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()

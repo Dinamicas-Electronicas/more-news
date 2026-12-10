@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -477,7 +477,7 @@ export function AdminWorkers() {
       {!packListo && (
         <div className="rounded-lg border border-amber-500/40 bg-amber-900/15 px-4 py-3 text-sm text-amber-200">
           {t('El pack de IA no está instalado: la detección de idioma, el NER, los embeddings y el traductor están parados. Instálalo con')}{' '}
-          <span className="font-mono">sudo rss2ctl ai install</span>.
+          <span className="font-mono">sudo more-newsctl ai install</span>.
         </div>
       )}
 
@@ -996,7 +996,7 @@ export function AdminWorkers() {
                     ? (sys.gpu.pack_installed ? t('El traductor usa la GPU') : t('El traductor sigue en CPU'))
                     : sys.gpu.pack_status === 'downloading' ? t('Descargando… {{progress}}%', { progress: sys.gpu.pack_progress })
                     : sys.gpu.pack_status === 'installing' ? t('Instalando…')
-                    : sys.gpu.pack_configured ? t('Listo para descargar') : t('Falta configurar RSS2_GPU_PACK_URL')}
+                    : sys.gpu.pack_configured ? t('Listo para descargar') : t('Falta configurar MORENEWS_GPU_PACK_URL')}
                 </div>
               </div>
               {sys.gpu.pack_installed ? (

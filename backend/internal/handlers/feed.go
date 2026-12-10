@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -15,10 +15,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/cache"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/models"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/cache"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/models"
 )
 
 // GetFeeds returns paginated feeds with optional filters

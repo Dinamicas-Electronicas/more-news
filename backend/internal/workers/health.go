@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -7,7 +7,7 @@ package workers
 import (
 	"net/http"
 
-	"github.com/rss2/backend/internal/logger"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/logger"
 )
 
 // StartHealthServer arranca el servidor /health de un worker en segundo plano.

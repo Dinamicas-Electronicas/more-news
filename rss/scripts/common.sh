@@ -1,44 +1,44 @@
-# RSS2 — utilidades comunes de la edición Linux nativa.
-# Se carga con `. /usr/lib/rss2/scripts/common.sh` desde postinst y rss2ctl.
+# More News — utilidades comunes de la edición Linux nativa.
+# Se carga con `. /usr/lib/more-news/scripts/common.sh` desde postinst y more-newsctl.
 # SPDX-License-Identifier: MIT
 # shellcheck shell=sh
 
-RSS2_ETC="${RSS2_ETC:-/etc/rss2}"
-RSS2_LIB="${RSS2_LIB:-/usr/lib/rss2}"
-RSS2_STATE="${RSS2_STATE:-/var/lib/rss2}"
-RSS2_ENV="$RSS2_ETC/rss2.env"
-RSS2_LOG="$RSS2_STATE/logs"
-RSS2_PGDATA="${RSS2_PGDATA:-$RSS2_STATE/pgdata}"
+MORENEWS_ETC="${MORENEWS_ETC:-/etc/more-news}"
+MORENEWS_LIB="${MORENEWS_LIB:-/usr/lib/more-news}"
+MORENEWS_STATE="${MORENEWS_STATE:-/var/lib/more-news}"
+MORENEWS_ENV="$MORENEWS_ETC/more-news.env"
+MORENEWS_LOG="$MORENEWS_STATE/logs"
+MORENEWS_PGDATA="${MORENEWS_PGDATA:-$MORENEWS_STATE/pgdata}"
 
 # Unidades systemd de la aplicación (el orden importa poco: systemd resuelve
 # las dependencias declaradas en cada unidad).
-RSS2_APP_UNITS="rss2-server rss2-ingestor rss2-scraper rss2-discovery rss2-topics rss2-wiki rss2-event-clustering"
-RSS2_AI_UNITS="rss2-langdetect rss2-ner rss2-embeddings rss2-translator"
+MORENEWS_APP_UNITS="more-news-server more-news-ingestor more-news-scraper more-news-discovery more-news-topics more-news-wiki more-news-event-clustering"
+MORENEWS_AI_UNITS="more-news-langdetect more-news-ner more-news-embeddings more-news-translator"
 
-rss2_have_systemd() {
+morenews_have_systemd() {
     [ -d /run/systemd/system ]
 }
 
-rss2_log() {
-    mkdir -p "$RSS2_LOG" 2>/dev/null || true
-    printf '%s %s\n' "$(date -Is 2>/dev/null || date)" "$*" >>"$RSS2_LOG/install.log" 2>/dev/null || true
+morenews_log() {
+    mkdir -p "$MORENEWS_LOG" 2>/dev/null || true
+    printf '%s %s\n' "$(date -Is 2>/dev/null || date)" "$*" >>"$MORENEWS_LOG/install.log" 2>/dev/null || true
     # A stderr: así las funciones que devuelven una ruta por stdout mediante
     # $(...) no se contaminan con los mensajes de progreso.
     printf '  %s\n' "$*" >&2
 }
 
-rss2_die() {
-    rss2_log "ERROR: $*" >&2 || printf 'ERROR: %s\n' "$*" >&2
+morenews_die() {
+    morenews_log "ERROR: $*" >&2 || printf 'ERROR: %s\n' "$*" >&2
     exit 1
 }
 
 load_env() {
-    [ -f "$RSS2_ENV" ] || return 1
+    [ -f "$MORENEWS_ENV" ] || return 1
     # shellcheck disable=SC1090
     set -a
-    . "$RSS2_ENV"
+    . "$MORENEWS_ENV"
     set +a
-    RSS2_PGDATA="${RSS2_PGDATA:-$RSS2_STATE/pgdata}"
+    MORENEWS_PGDATA="${MORENEWS_PGDATA:-$MORENEWS_STATE/pgdata}"
 }
 
 # pg_bin_dir imprime la carpeta bin de la versión más reciente de PostgreSQL
@@ -58,13 +58,13 @@ pg_bin_dir() {
 psql_app() {
     PGPASSWORD="${PG_PASS:-}" psql -X -q \
         -h 127.0.0.1 -p "${DB_PORT:-55432}" \
-        -U "${DB_USER:-rss}" -d "${DB_NAME:-rss}" "$@"
+        -U "${DB_USER:-morenews}" -d "${DB_NAME:-morenews}" "$@"
 }
 
 psql_admin() {
     PGPASSWORD="${PG_PASS:-}" psql -X -q \
         -h 127.0.0.1 -p "${DB_PORT:-55432}" \
-        -U "${DB_USER:-rss}" -d postgres "$@"
+        -U "${DB_USER:-morenews}" -d postgres "$@"
 }
 
 wait_for_postgres() {
@@ -108,7 +108,7 @@ strip_pg_restrict() {
 # (separada por ":") o nada si no están instaladas.
 
 nvidia_lib_path() {
-    _site="${RSS2_STATE:-/var/lib/rss2}/ai/venv/lib/python3.12/site-packages/nvidia"
+    _site="${MORENEWS_STATE:-/var/lib/more-news}/ai/venv/lib/python3.12/site-packages/nvidia"
     [ -d "$_site" ] || return 0
     _paths=""
     for _d in "$_site"/*/lib; do

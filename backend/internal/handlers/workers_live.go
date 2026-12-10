@@ -1,4 +1,4 @@
-// RSS2 — Monitorización en tiempo real de los traductores.
+// More News — Monitorización en tiempo real de los traductores.
 //
 // El panel System Status enseña cuántos workers hay de verdad (no los que dice
 // la configuración), a qué velocidad va cada uno y permite añadir o quitar
@@ -19,8 +19,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/db"
 )
 
 // translatorInstance es una instancia real del traductor (unidad systemd o

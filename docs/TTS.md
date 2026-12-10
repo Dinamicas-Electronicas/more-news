@@ -1,6 +1,6 @@
 # Narración de noticias con TTS — guía de operación
 
-Guía práctica del subsistema de síntesis de voz de RSS2. La arquitectura y las
+Guía práctica del subsistema de síntesis de voz de More News. La arquitectura y las
 decisiones están en [`specs/10-tts/spec.md`](../specs/10-tts/spec.md).
 
 ---
@@ -15,7 +15,7 @@ aprueba: no se publica ni se distribuye automáticamente.
 
 ## 2. Requisitos
 
-- Python 3.11 y las dependencias del pack de IA (`rss2ctl ai install`).
+- Python 3.11 y las dependencias del pack de IA (`more-newsctl ai install`).
 - ~6 GB libres para la imagen (torch CPU + Chatterbox) y ~3,5 GB para los
   pesos (Chatterbox ~3,2 GB + OpenVoice ~130 MB).
 - 3 CPU y 8 GB de RAM asignados al servicio (configurable en
@@ -35,7 +35,7 @@ aplica al inicializar la base.
 Bases ya existentes:
 
 ```bash
-sudo rss2ctl db apply
+sudo more-newsctl db apply
 ```
 
 El servicio también asegura el esquema al arrancar, pero conviene aplicarlo
@@ -44,7 +44,7 @@ para que el backend tenga las tablas desde el principio.
 ### 3.2 Servicio
 
 ```bash
-sudo rss2ctl ai install
+sudo more-newsctl ai install
 ```
 
 ### 3.3 Pesos del modelo (no se descargan al arrancar)
@@ -86,22 +86,22 @@ Comprobación:
 ### 3.4 Arranque
 
 ```bash
-sudo systemctl restart rss2-tts
-journalctl -u rss2-tts -f
+sudo systemctl restart more-news-tts
+journalctl -u more-news-tts -f
 ```
 
 El servicio **no publica puertos**: solo es alcanzable desde la red interna
-`rss2_backend`. El backend Go es quien expone la API.
+`more-news_backend`. El backend Go es quien expone la API.
 
 ---
 
 ## 4. Configuración
 
-### 4.1 Servicio TTS (`rss2-tts`)
+### 4.1 Servicio TTS (`more-news-tts`)
 
 | Variable | Default | Descripción |
 |---|---|---|
-| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | `db`, `5432`, `rss`, `rss`, — | Conexión a Postgres. |
+| `DB_HOST` / `DB_PORT` / `DB_NAME` / `DB_USER` / `DB_PASS` | `db`, `5432`, `morenews`, `morenews`, — | Conexión a Postgres. |
 | `REDIS_URL` | `redis://redis:6379` | Cola de despacho (opcional: hay respaldo en Postgres). |
 | `TTS_API_KEY` | vacío | Clave que exige la API interna (`X-API-Key`). **Defínela en producción.** |
 | `TTS_PORT` | `7000` | Puerto de la API interna. |
@@ -131,7 +131,7 @@ El servicio **no publica puertos**: solo es alcanzable desde la red interna
 | `TTS_BUILTIN_VOICES_MANIFEST` | `/app/models/openvoice/voices/manifest.json` | Manifiesto de voces preinstaladas. |
 | `TTS_NORMALIZE_SCRIPT` | `1` | Normalizar cifras/fechas antes de locutar. |
 
-### 4.2 Backend Go (`rss2-server`)
+### 4.2 Backend Go (`more-news-server`)
 
 | Variable | Default | Descripción |
 |---|---|---|
@@ -146,7 +146,7 @@ El servicio **no publica puertos**: solo es alcanzable desde la red interna
 
 ## 4 bis. Motores de voz
 
-RSS2 no habla con un motor concreto: habla con la interfaz `VoiceEngine`
+More News no habla con un motor concreto: habla con la interfaz `VoiceEngine`
 (`workers/tts/engine.py`). Cada voz de la base de datos declara qué motor
 usa; el trabajo hereda el motor por defecto salvo que se pida otro.
 
@@ -273,7 +273,7 @@ El noticiario es la pieza que convierte noticias sueltas en un informativo.
 ### 5 bis.1 Buscar y elegir
 
 ```bash
-# Buscar (endpoint ya existente en RSS2)
+# Buscar (endpoint ya existente en More News)
 curl -s "http://localhost:8888/api/search?q=econom%C3%ADa&per_page=10" \
   -H "Authorization: Bearer $TOKEN"
 
@@ -322,7 +322,7 @@ el número de medios y la importancia: `breaking`, `major`, `normal`, `minor`)
 y los temas en tendencia.
 
 > Requiere el worker `event-clustering` activo para tener historias:
-> `sudo systemctl start rss2-event-clustering`.
+> `sudo systemctl start more-news-event-clustering`.
 
 ### 5 bis.3 Crear el noticiario
 
@@ -463,7 +463,7 @@ explica por qué.
 ```bash
 # En .env
 TTS_ALLOW_VOICE_UPLOAD=1
-sudo systemctl start rss2-tts
+sudo systemctl start more-news-tts
 ```
 
 ### 6.3 Registrar la muestra (administrador)
@@ -550,7 +550,7 @@ make tts-test
 
 # Pruebas de integracion (requieren Postgres de pruebas)
 make tts-test-db
-export TEST_DATABASE_URL="postgres://rss:<password>@<host>:5432/rss_tts_test"
+export TEST_DATABASE_URL="postgres://morenews:<password>@<host>:5432/morenews_tts_test"
 make tts-test
 ```
 
@@ -573,17 +573,17 @@ manifiesto de offsets).
 
 | Síntoma | Causa probable | Solución |
 |---|---|---|
-| `/api/tts/status` devuelve 503 | El servicio TTS no está levantado o no responde. | `journalctl -u rss2-tts -f` |
+| `/api/tts/status` devuelve 503 | El servicio TTS no está levantado o no responde. | `journalctl -u more-news-tts -f` |
 | La tarea falla con `engine_not_prepared` | Faltan los pesos de Chatterbox o los checkpoints de OpenVoice. | `make tts-models` |
-| La tarea falla con `engine_missing` | El pack de IA no tiene Chatterbox/MeloTTS/OpenVoice. | `sudo rss2ctl ai install` |
+| La tarea falla con `engine_missing` | El pack de IA no tiene Chatterbox/MeloTTS/OpenVoice. | `sudo more-newsctl ai install` |
 | La tarea falla con `voice_embedding_unsupported` | La voz es un embedding `.pth` de OpenVoice y se pidió el motor Chatterbox. | Elegir otra voz o `"engine": "openvoice"`. |
 | La tarea falla con `language_unsupported` | La voz declara un idioma que Chatterbox no soporta (23 códigos). | Revisar `language` de la voz o usar MeloTTS/OpenVoice. |
 | La tarea falla con `script_not_approved` | El guion no está aprobado. | `POST /api/tts/scripts/:id/status?status=approved` |
 | La tarea falla con `engine_config_invalid` | `TTS_CHATTERBOX_T3_MODEL` no es `v2`, `v3` ni un `.safetensors` válido. | Corregir la variable y reiniciar. |
 | El servicio avisa "Redis no disponible" | Redis no responde; **no es un error**: la cola sigue con Postgres. | Revisar `REDIS_URL` si quieres notificaciones inmediatas. |
 | El audio tarda minutos | En CPU el modelo va mucho más lento que tiempo real. | Normal y esperado; usar la cola, peticiones síncronas no. |
-| El servicio se reinicia solo al arrancar | Se supera el límite de RAM (Chatterbox ~2 GB cargado). | Revisar `MemoryMax` de `rss2-tts.service`. |
-| `no such table tts_jobs` | Falta el esquema. | `psql "$DATABASE_URL" -f workers/tts/schema.py  # o rss2ctl db apply` |
+| El servicio se reinicia solo al arrancar | Se supera el límite de RAM (Chatterbox ~2 GB cargado). | Revisar `MemoryMax` de `more-news-tts.service`. |
+| `no such table tts_jobs` | Falta el esquema. | `psql "$DATABASE_URL" -f workers/tts/schema.py  # o more-newsctl db apply` |
 
 ---
 

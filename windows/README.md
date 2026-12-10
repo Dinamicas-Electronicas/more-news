@@ -1,11 +1,11 @@
 # Instalador Windows (todo-en-uno)
 
-Este directorio construye `RSS2-Core-x.y.z-x64.msi` /
-`RSS2-Desktop-x.y.z-x64.msi` para Windows 11 x64 (WiX 5/6). El programa
-`RSS2.exe` abre una ventana Win32 con WebView2 privado. El backend sirve la SPA
+Este directorio construye `MoreNews-Core-x.y.z-x64.msi` /
+`MoreNews-Desktop-x.y.z-x64.msi` para Windows 11 x64 (WiX 5/6). El programa
+`MoreNews.exe` abre una ventana Win32 con WebView2 privado. El backend sirve la SPA
 en `http://127.0.0.1:8080`. El MSI es 100 % declarativo (sin custom actions):
-copia el payload y registra el servicio `RSS2Bootstrap`, que en el primer
-arranque ejecuta `bin\rss2ctl.exe` (motor Go, sin PowerShell) para instalar
+copia el payload y registra el servicio `MoreNewsBootstrap`, que en el primer
+arranque ejecuta `bin\more-newsctl.exe` (motor Go, sin PowerShell) para instalar
 los servicios, PostgreSQL y el esquema. `-CoreOnly` genera una variante interna
 que abre la SPA en el navegador. El `.exe` de Inno Setup se conserva como
 alternativa legacy.
@@ -20,8 +20,8 @@ alternativa legacy.
 ## Que instala
 
 ```
-C:\Program Files\RSS2\
-  RSS2.exe                    ventana de escritorio
+C:\Program Files\MoreNews\
+  MoreNews.exe                    ventana de escritorio
   webview2\                   runtime privado de WebView2 x64
   bin\server.exe              API + SPA embebida + scheduler SQL
   bin\rss-ingestor.exe        ingestor RSS
@@ -37,12 +37,12 @@ C:\Program Files\RSS2\
   install.ps1 seed-feeds.ps1 uninstall.ps1 verify.ps1
   service-xml.ps1             XML de WinSW de cada servicio (install.ps1 lo carga)
 
-C:\ProgramData\RSS2\
+C:\ProgramData\MoreNews\
   pgdata\                    base de datos (NO borrar)
   services\                  XML de WinSW de cada servicio
   logs\                      install.log + <Servicio>.{out,err}.log
   wiki_images\ tts_audio\ tts_voices\ tts_tmp\ models\
-  rss2.env                   configuracion (contrasena y SECRET_KEY)
+  more-news.env                   configuracion (contrasena y SECRET_KEY)
   install-ok.txt
 ```
 
@@ -50,12 +50,12 @@ Servicios (todos `Automatic`, reinicio automatico y logs rotados a 10 MB):
 
 | Servicio | Que es |
 |---|---|
-| `RSS2Postgres` | base de datos (servicio nativo de PostgreSQL) |
-| `RSS2Server` | API + SPA + scheduler SQL |
-| `RSS2Ingestor` | ingesta RSS |
-| `RSS2Scraper`, `RSS2Discovery`, `RSS2Topics`, `RSS2Wiki`, `RSS2EventClustering` | workers Go |
-| `RSS2Langdetect`, `RSS2NER`, `RSS2Embeddings`, `RSS2Translator` | workers de IA (si hay AI pack) |
-| `RSS2TTS` | voz (solo con `-WithTTS`) |
+| `MoreNewsPostgres` | base de datos (servicio nativo de PostgreSQL) |
+| `MoreNewsServer` | API + SPA + scheduler SQL |
+| `MoreNewsIngestor` | ingesta RSS |
+| `MoreNewsScraper`, `MoreNewsDiscovery`, `MoreNewsTopics`, `MoreNewsWiki`, `MoreNewsEventClustering` | workers Go |
+| `MoreNewsLangdetect`, `MoreNewsNER`, `MoreNewsEmbeddings`, `MoreNewsTranslator` | workers de IA (si hay AI pack) |
+| `MoreNewsTTS` | voz (solo con `-WithTTS`) |
 
 El scheduler de traducciones, `related` y `cooccurrences` **no** son servicios:
 son funciones SQL ejecutadas por el backend (`internal/sqljobs`) y el instalador
@@ -72,8 +72,8 @@ con el acceso a Hugging Face desactivado.
 
 Los servicios se registran como `NT AUTHORITY\NetworkService` (PostgreSQL se
 queda con la cuenta de `pg_ctl register`, LocalSystem) y reciben en su entorno solo lo que necesitan: `SECRET_KEY` y
-`TTS_API_KEY` llegan únicamente a `RSS2Server` y `RSS2TTS`, y la ruta al
-fichero de configuración (`RSS2_ENV_FILE`) solo al API. El XML de cada servicio
+`TTS_API_KEY` llegan únicamente a `MoreNewsServer` y `MoreNewsTTS`, y la ruta al
+fichero de configuración (`MORENEWS_ENV_FILE`) solo al API. El XML de cada servicio
 lo genera `service-xml.ps1`, que se prueba con
 `powershell -File windows\tests\service-xml.tests.ps1` sin tocar la máquina.
 
@@ -109,7 +109,7 @@ Sin `-Msi` se genera el `.exe` de Inno Setup (`build.ps1 -CoreOnly -WithAI:$fals
 El pack de IA (langdetect, NER, embeddings y traductor NLLB) entra por defecto;
 `-WithAI:$false` lo omite. TTS es opcional y experimental. La variante
 escritorio + IA se instaló y verificó el 2026-11-24 (12 servicios,
-`verify.ps1` correcto y `RSS2.exe --smoke-test` = 0).
+`verify.ps1` correcto y `MoreNews.exe --smoke-test` = 0).
 
 ## Instalador online
 
@@ -118,12 +118,12 @@ escritorio + IA se instaló y verificó el 2026-11-24 (12 servicios,
 verifica y extrae en tiempo de instalación:
 
 ```powershell
-.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
+.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/more-news/1.0.0
 ```
 
-Genera `dist\windows\components\rss2-<v>-<id>.zip` + `payload-manifest.json` +
+Genera `dist\windows\components\more-news-<v>-<id>.zip` + `payload-manifest.json` +
 `payload-files.csv` (inventario con el tamaño de cada uno de los ~31.500
-ficheros), `dist\windows\stub\` y `dist\windows\RSS2-Setup-Online-<v>.exe`.
+ficheros), `dist\windows\stub\` y `dist\windows\MoreNews-Setup-Online-<v>.exe`.
 
 El Setup usa la página de descarga nativa de Inno (archivo, tamaño, velocidad,
 porcentaje y SHA-256) y una página de progreso para PostgreSQL, migraciones y
@@ -143,16 +143,16 @@ git push origin v1.2.3
 ```
 
 Un tag usa la edición de escritorio si existen las variables
-`RSS2_WEBVIEW2_CAB`/`RSS2_WEBVIEW2_SHA256`; si no, el núcleo.
+`MORENEWS_WEBVIEW2_CAB`/`MORENEWS_WEBVIEW2_SHA256`; si no, el núcleo.
 `workflow_dispatch` permite publicar a mano (`version` + `publish_release`) y
 elegir `with_desktop`, `with_ai` y `with_tts`.
 
-El MSI se firma si existen los secretos `RSS2_SIGN_PFX_BASE64` y
-`RSS2_SIGN_PFX_PASSWORD`; sin firma, Windows puede mostrar el aviso de
+El MSI se firma si existen los secretos `MORENEWS_SIGN_PFX_BASE64` y
+`MORENEWS_SIGN_PFX_PASSWORD`; sin firma, Windows puede mostrar el aviso de
 SmartScreen al descargarlo (el formato `.msi` no lo evita por sí solo).
 
 El MSI no contiene custom actions: instala ficheros y el servicio
-`RSS2Bootstrap`, que inicializa PostgreSQL y el resto de servicios al
+`MoreNewsBootstrap`, que inicializa PostgreSQL y el resto de servicios al
 arrancar. Con `windows\build-msi.ps1 -NoStart` no se pide al SCM que lo
 arranque durante la instalación; la inicialización ocurre al reiniciar.
 
@@ -187,13 +187,13 @@ de modelos locales que contiene `nllb-ct2` y `nllb-tokenizer`.
 
 `$cab` apunta a una CAB x64 de WebView2 Fixed Version obtenida de Microsoft.
 `$sha256` contiene su SHA-256 verificado. En GitHub Actions se puede usar una
-URL HTTPS y configurar `RSS2_WEBVIEW2_CAB` y `RSS2_WEBVIEW2_SHA256` como
+URL HTTPS y configurar `MORENEWS_WEBVIEW2_CAB` y `MORENEWS_WEBVIEW2_SHA256` como
 variables del repositorio. El equipo de build prepara estas entradas. El
 usuario recibe el runtime dentro del instalador.
 [Descarga de WebView2 Fixed Version](https://developer.microsoft.com/microsoft-edge/webview2/#download-section)
 
-Salidas: `dist\windows\RSS2-Setup-<version>.exe` y, para el núcleo interno,
-`dist\windows\RSS2-Setup-Core-<version>.exe`.
+Salidas: `dist\windows\MoreNews-Setup-<version>.exe` y, para el núcleo interno,
+`dist\windows\MoreNews-Setup-Core-<version>.exe`.
 
 Tamanos orientativos: nucleo ~400-600 MB; AI pack base ~1,5-2 GB; traductor
 NLLB ~2,4 GB; TTS ~2-4 GB. El build completo necesita ~15 GB libres.
@@ -221,15 +221,15 @@ eso solo lo produce `build.ps1` con `nmake`.
 Inno copia los ficheros, para los servicios de una instalacion anterior
 (`PrepareToInstall`) y ejecuta `install.ps1`, que:
 
-1. crea `%ProgramData%\RSS2` y genera contrasena de base (hex) y `SECRET_KEY`;
+1. crea `%ProgramData%\MoreNews` y genera contrasena de base (hex) y `SECRET_KEY`;
 2. `initdb` con `scram-sha-256`, codificacion UTF8, locale ICU `es` (fallback a
    `C`), puerto **55432** y `listen_addresses=127.0.0.1`;
-3. registra y arranca `RSS2Postgres`;
-4. crea la base `rss` y aplica `database\schema.sql` + `database\seed\core.sql`
+3. registra y arranca `MoreNewsPostgres`;
+4. crea la base `morenews` y aplica `database\schema.sql` + `database\seed\core.sql`
    (registro con checksum en `app.schema`);
 5. siembra `feeds.csv` si la tabla `feeds` esta vacia;
 6. activa las feature flags SQL disponibles;
-7. escribe `rss2.env` (incluye `SERVER_HOST=127.0.0.1`, `PG_BIN_DIR`,
+7. escribe `more-news.env` (incluye `SERVER_HOST=127.0.0.1`, `PG_BIN_DIR`,
    `REDIS_URL=` vacio);
 8. registra cada servicio con **WinSW** (no con `New-Service`: un `.exe` normal
    no implementa el protocolo del SCM y falla con el error 1053);
@@ -244,29 +244,29 @@ usuario que se registre sera administrador.
 Ejecutar el instalador nuevo sobre el anterior o, sin instalador:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" `
-  -AppDir "C:\Program Files\RSS2"
+powershell -ExecutionPolicy Bypass -File "C:\Program Files\MoreNews\install.ps1" `
+  -AppDir "C:\Program Files\MoreNews"
 ```
 
-Conserva `pgdata`, `rss2.env`, la contrasena y `SECRET_KEY`; reinstala los
+Conserva `pgdata`, `more-news.env`, la contrasena y `SECRET_KEY`; reinstala los
 servicios y aplica `database\schema.sql` solo si la base está vacía.
 
 ### Comprobar la instalacion
 
 ```powershell
-powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RSS2"
+powershell -File "C:\Program Files\MoreNews\verify.ps1" -AppDir "C:\Program Files\MoreNews"
 ```
 
 Muestra la cuenta y el estado de cada servicio, `/health`, la SPA, `pg_dump`,
 el esquema, feeds y noticias. Desde una cuenta estandar omite las
-comprobaciones de base de datos (no puede leer `rss2.env`) con un aviso: para
+comprobaciones de base de datos (no puede leer `more-news.env`) con un aviso: para
 el diagnostico completo hace falta elevacion.
 
 ### Utilidades de mantenimiento
 
 ```cmd
-call "C:\Program Files\RSS2\bin\rss2-env.cmd"
-cd /d "C:\Program Files\RSS2"
+call "C:\Program Files\MoreNews\bin\more-news-env.cmd"
+cd /d "C:\Program Files\MoreNews"
 bin\sanitize.exe                 :: simulacro de limpieza de texto
 bin\sanitize.exe -apply -requeue
 bin\entityscan.exe               :: simulacro de entidades dudosas
@@ -287,7 +287,7 @@ corren como servicios; no hace falta Python en el sistema.
 - **PDF/informes** (`weasyprint`) quedan fuera: necesita GTK/Pango.
 - Los modelos se descargan/convierten en el **build**, no en el equipo del
   usuario (el instalador es offline).
-- Sin el modelo NLLB el instalador omite `RSS2Translator` y no activa el
+- Sin el modelo NLLB el instalador omite `MoreNewsTranslator` y no activa el
   scheduler de traducciones; el resto de la app funciona.
 
 ---
@@ -316,9 +316,9 @@ No se abre ningun puerto en la LAN ni se crean reglas de firewall.
 
 ## Desinstalar
 
-El desinstalador para y elimina todos los servicios `RSS2*`, desregistra
+El desinstalador para y elimina todos los servicios `More News*`, desregistra
 PostgreSQL y borra los ficheros del programa. **Conserva**
-`%ProgramData%\RSS2` (base de datos y configuracion). Borrarla a mano si se
+`%ProgramData%\MoreNews` (base de datos y configuracion). Borrarla a mano si se
 quiere empezar de cero.
 
 ---
@@ -326,7 +326,7 @@ quiere empezar de cero.
 ## Notas y problemas conocidos
 
 - **Servicios**: si algo no arranca, revisa
-  `%ProgramData%\RSS2\logs\<Servicio>.err.log` y `install.log`. Los servicios se
+  `%ProgramData%\MoreNews\logs\<Servicio>.err.log` y `install.log`. Los servicios se
   gestionan con `services.msc` o `sc.exe`.
 - **Puerto 8080 ocupado**: el instalador se detiene con un mensaje claro antes
   de tocar la base.

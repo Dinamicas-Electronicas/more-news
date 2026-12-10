@@ -1,6 +1,6 @@
 # Architecture Documentation
 
-Documentación arquitectónica de RSS2. Esta sección describe la estructura
+Documentación arquitectónica de More News. Esta sección describe la estructura
 y diseño del sistema de forma as-built (verificado contra código en ejecución).
 
 ## Índice

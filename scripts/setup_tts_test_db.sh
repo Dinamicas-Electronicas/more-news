@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -8,13 +8,13 @@
 #
 #   make tts-test-db
 #
-# La base es independiente de la de produccion: `rss_tts_test`. Contiene las
+# La base es independiente de la de produccion: `morenews_tts_test`. Contiene las
 # tablas minimas (noticias, traducciones, users) para que las claves foraneas
 # del subsistema TTS se puedan probar, y el esquema TTS completo.
 #
 # Las pruebas de integracion necesitan la URL de conexion:
 #
-#   export TEST_DATABASE_URL="postgres://rss:<password>@127.0.0.1:5432/rss_tts_test"
+#   export TEST_DATABASE_URL="postgres://morenews:<password>@127.0.0.1:5432/morenews_tts_test"
 #   make tts-test
 # =============================================================================
 
@@ -23,13 +23,13 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
 
-DB_NAME="${TTS_TEST_DB:-rss_tts_test}"
+DB_NAME="${TTS_TEST_DB:-morenews_tts_test}"
 
 log()  { printf '\033[1;34m[TTS]\033[0m %s\n' "$*"; }
 die()  { printf '\033[1;31m[TTS]\033[0m %s\n' "$*" >&2; exit 1; }
 
 # Credenciales: entorno del proceso, .env del repo o instalacion nativa Linux.
-for f in "$ROOT_DIR/.env" /etc/rss2/rss2.env; do
+for f in "$ROOT_DIR/.env" /etc/more-news/more-news.env; do
     if [[ -r "$f" ]]; then
         set -a
         # shellcheck disable=SC1090
@@ -46,8 +46,8 @@ if [[ -n "${DATABASE_URL:-}" ]]; then
 else
     export PGHOST="${DB_HOST:-127.0.0.1}"
     export PGPORT="${DB_PORT:-5432}"
-    export PGUSER="${DB_USER:-rss}"
-    export PGPASSWORD="${DB_PASS:-${PG_PASS:-rss}}"
+    export PGUSER="${DB_USER:-morenews}"
+    export PGPASSWORD="${DB_PASS:-${PG_PASS:-morenews}}"
     PSQL=(psql -d "$DB_NAME" -v ON_ERROR_STOP=1)
     ADMIN_PSQL=(psql -d postgres -v ON_ERROR_STOP=1)
 fi
@@ -100,5 +100,5 @@ PY
 
 log "Listo. Para ejecutar las pruebas de integracion:"
 printf '  export TEST_DATABASE_URL="postgres://%s:<password>@%s:%s/%s"\n' \
-    "${PGUSER:-${DB_USER:-rss}}" "${PGHOST:-127.0.0.1}" "${PGPORT:-5432}" "${DB_NAME}"
+    "${PGUSER:-${DB_USER:-morenews}}" "${PGHOST:-127.0.0.1}" "${PGPORT:-5432}" "${DB_NAME}"
 printf '  make tts-test-local\n'

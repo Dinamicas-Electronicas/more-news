@@ -3,8 +3,8 @@
 # traducción NLLB) en un entorno virtual propio.
 #
 # No se ejecuta al instalar el paquete: descarga varios GB de modelos desde
-# Internet. Se lanza con `sudo rss2ctl ai install` (que lo ejecuta como el
-# usuario rss2).
+# Internet. Se lanza con `sudo more-newsctl ai install` (que lo ejecuta como el
+# usuario morenews).
 #
 # Si el sistema no tiene Python 3.11/3.12 (Ubuntu 26.04 trae 3.14, para el que
 # spaCy/CTranslate2 aún no publican ruedas), se descarga un Python 3.12
@@ -16,19 +16,19 @@
 # SPDX-License-Identifier: MIT
 set -euo pipefail
 
-RSS2_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+MORENEWS_SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck disable=SC1091
-. "$RSS2_SCRIPT_DIR/common.sh"
-load_env || rss2_die "falta $RSS2_ENV (¿está instalado el paquete rss2?)"
+. "$MORENEWS_SCRIPT_DIR/common.sh"
+load_env || morenews_die "falta $MORENEWS_ENV (¿está instalado el paquete more-news?)"
 
-AI="$RSS2_STATE/ai"
+AI="$MORENEWS_STATE/ai"
 VENV="$AI/venv"
 PY="$VENV/bin/python"
 PYROOT="$AI/python"
 HF="$AI/hf-cache"
 MODELS="$AI/models"
 
-mkdir -p "$MODELS" "$HF" "$RSS2_LOG"
+mkdir -p "$MODELS" "$HF" "$MORENEWS_LOG"
 
 compatible_python() {
     case "$1" in
@@ -55,7 +55,7 @@ system_python() {
 # Descarga python-build-standalone 3.12 (x86_64) en $PYROOT.
 install_portable_python() {
     local sys_py="$1" api meta url name sha
-    rss2_log "descargando Python 3.12 portátil (python-build-standalone)"
+    morenews_log "descargando Python 3.12 portátil (python-build-standalone)"
     api="https://api.github.com/repos/astral-sh/python-build-standalone/releases/latest"
 
     meta="$("$sys_py" - "$api" <<'PYCODE'
@@ -63,7 +63,7 @@ import json
 import sys
 import urllib.request
 
-header = {"User-Agent": "rss2-installer"}
+header = {"User-Agent": "more-news-installer"}
 req = urllib.request.Request(sys.argv[1], headers=header)
 with urllib.request.urlopen(req, timeout=60) as resp:
     data = json.load(resp)
@@ -102,21 +102,21 @@ PYCODE
     url="$(printf '%s\n' "$meta" | sed -n 1p)"
     name="$(printf '%s\n' "$meta" | sed -n 2p)"
     sha="$(printf '%s\n' "$meta" | sed -n 3p)"
-    [ -n "$url" ] && [ -n "$name" ] || rss2_die "no se pudo resolver la descarga de Python portátil"
+    [ -n "$url" ] && [ -n "$name" ] || morenews_die "no se pudo resolver la descarga de Python portátil"
 
     curl -fL --retry 3 --retry-delay 2 -o "$AI/$name" "$url"
     if [ -n "$sha" ]; then
         printf '%s  %s\n' "$sha" "$AI/$name" | sha256sum -c --status - \
-            || rss2_die "el SHA-256 del Python portátil no coincide"
+            || morenews_die "el SHA-256 del Python portátil no coincide"
     else
-        rss2_log "aviso: sin SHA-256 publicado para $name"
+        morenews_log "aviso: sin SHA-256 publicado para $name"
     fi
     rm -rf "$PYROOT"
     tar -C "$AI" -xzf "$AI/$name"
     rm -f "$AI/$name"
-    [ -x "$PYROOT/bin/python3" ] || rss2_die "el Python portátil no se extrajo en $PYROOT"
+    [ -x "$PYROOT/bin/python3" ] || morenews_die "el Python portátil no se extrajo en $PYROOT"
     compatible_python "$(pyver "$PYROOT/bin/python3")" \
-        || rss2_die "el Python descargado no es 3.11/3.12 ($("$PYROOT/bin/python3" -V 2>&1))"
+        || morenews_die "el Python descargado no es 3.11/3.12 ($("$PYROOT/bin/python3" -V 2>&1))"
 }
 
 # Devuelve un intérprete 3.11/3.12 utilizable, descargando uno portátil si el
@@ -127,13 +127,13 @@ ensure_base_python() {
         printf '%s\n' "$PYROOT/bin/python3"
         return 0
     fi
-    c="$(system_python)" || rss2_die "falta python3"
+    c="$(system_python)" || morenews_die "falta python3"
     ver="$(pyver "$c")"
     if compatible_python "$ver"; then
         printf '%s\n' "$c"
         return 0
     fi
-    rss2_log "el Python del sistema es $ver; spaCy/CTranslate2 necesitan 3.11-3.12"
+    morenews_log "el Python del sistema es $ver; spaCy/CTranslate2 necesitan 3.11-3.12"
     install_portable_python "$c"
     printf '%s\n' "$PYROOT/bin/python3"
 }
@@ -142,39 +142,39 @@ install_pack() {
     local base
     base="$(ensure_base_python)"
     "$base" -c 'import venv' >/dev/null 2>&1 \
-        || rss2_die "el intérprete $base no incluye el módulo venv"
+        || morenews_die "el intérprete $base no incluye el módulo venv"
 
     if [ -x "$PY" ] && ! compatible_python "$(pyver "$PY")"; then
-        rss2_log "recreando el entorno virtual: $(pyver "$PY") no sirve para estas ruedas"
+        morenews_log "recreando el entorno virtual: $(pyver "$PY") no sirve para estas ruedas"
         rm -rf "$VENV"
     fi
     if [ ! -x "$PY" ]; then
-        rss2_log "creando el entorno virtual con $("$base" -V 2>&1)"
+        morenews_log "creando el entorno virtual con $("$base" -V 2>&1)"
         "$base" -m venv "$VENV"
     fi
     # Los scripts de consola (ct2-transformers-converter, spacy) viven en el
     # venv: sin esto prepare_model no los encuentra.
     export PATH="$VENV/bin:$PATH"
 
-    rss2_log "actualizando pip"
+    morenews_log "actualizando pip"
     "$PY" -m pip install --quiet --upgrade pip wheel setuptools
 
     # torch desde el índice de CPU: el wheel de PyPI arrastra ~2-3 GB de
     # librerías CUDA que estos workers no usan.
     if ! "$PY" -c 'import torch' >/dev/null 2>&1; then
-        rss2_log "instalando torch (CPU)"
+        morenews_log "instalando torch (CPU)"
         "$PY" -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.15.0"
     fi
 
-    rss2_log "instalando dependencias de los workers"
-    HF_HOME="$HF" "$PY" -m pip install -r "$RSS2_LIB/ai/requirements-linux.txt"
+    morenews_log "instalando dependencias de los workers"
+    HF_HOME="$HF" "$PY" -m pip install -r "$MORENEWS_LIB/ai/requirements-linux.txt"
 
-    rss2_log "descargando modelos de spaCy (es/en)"
+    morenews_log "descargando modelos de spaCy (es/en)"
     HF_HOME="$HF" "$PY" -m spacy download es_core_news_lg
     HF_HOME="$HF" "$PY" -m spacy download en_core_web_lg
 
     if [ ! -f "$MODELS/embeddings/config.json" ]; then
-        rss2_log "descargando el modelo de embeddings"
+        morenews_log "descargando el modelo de embeddings"
         HF_HOME="$HF" EMB_MODELS="$MODELS" "$PY" - <<'PYCODE'
 import os
 from sentence_transformers import SentenceTransformer
@@ -191,12 +191,12 @@ PYCODE
     export UNIVERSAL_MODEL=facebook/nllb-200-distilled-600M
     export HF_HOME="$HF"
     if [ ! -f "$CT2_MODEL_PATH/model.bin" ]; then
-        rss2_log "convirtiendo NLLB a CTranslate2 (puede tardar varios minutos y ~2,4 GB)"
-        (cd "$RSS2_LIB/ai/translator" && PYTHONPATH="$RSS2_LIB/ai/translator" "$PY" -m workers.prepare_model)
+        morenews_log "convirtiendo NLLB a CTranslate2 (puede tardar varios minutos y ~2,4 GB)"
+        (cd "$MORENEWS_LIB/ai/translator" && PYTHONPATH="$MORENEWS_LIB/ai/translator" "$PY" -m workers.prepare_model)
     fi
 
     if [ ! -f "$MODELS/nllb-tokenizer/tokenizer_config.json" ]; then
-        rss2_log "guardando el tokenizer de NLLB"
+        morenews_log "guardando el tokenizer de NLLB"
         HF_HOME="$HF" TOKENIZER_DIR="$MODELS/nllb-tokenizer" "$PY" - <<'PYCODE'
 import os
 from transformers import AutoTokenizer
@@ -207,8 +207,8 @@ print("tokenizer ->", os.environ["TOKENIZER_DIR"])
 PYCODE
     fi
 
-    install -m 0644 "$RSS2_LIB/entity_config.json" "$AI/entity_config.json" 2>/dev/null || true
-    rss2_log "pack de IA listo"
+    install -m 0644 "$MORENEWS_LIB/entity_config.json" "$AI/entity_config.json" 2>/dev/null || true
+    morenews_log "pack de IA listo"
     status_pack
 }
 
@@ -216,11 +216,11 @@ PYCODE
 # mejor compute_type soportado (stdout). Todo lo demás va a stderr para que el
 # llamador pueda capturar solo el tipo.
 nvidia_check() {
-    [ -x "$PY" ] || rss2_die "el pack de IA no está instalado (sudo rss2ctl ai install)"
-    [ -f "$MODELS/nllb-ct2/model.bin" ] || rss2_die "falta el modelo NLLB (sudo rss2ctl ai install)"
+    [ -x "$PY" ] || morenews_die "el pack de IA no está instalado (sudo more-newsctl ai install)"
+    [ -f "$MODELS/nllb-ct2/model.bin" ] || morenews_die "falta el modelo NLLB (sudo more-newsctl ai install)"
     local libs
     libs="$(nvidia_lib_path)"
-    [ -n "$libs" ] || rss2_die "faltan las librerías CUDA en el venv (nvidia-cublas-cu12, nvidia-cudnn-cu12)"
+    [ -n "$libs" ] || morenews_die "faltan las librerías CUDA en el venv (nvidia-cublas-cu12, nvidia-cudnn-cu12)"
     LD_LIBRARY_PATH="$libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" \
     CT2_MODEL_PATH="$MODELS/nllb-ct2" \
     CT2_TOKENIZER_PATH="$MODELS/nllb-tokenizer" \

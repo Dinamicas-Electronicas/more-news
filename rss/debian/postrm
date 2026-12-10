@@ -1,25 +1,25 @@
 #!/bin/sh
-# postrm de RSS2 — edición Linux nativa.
+# postrm de More News — edición Linux nativa.
 #
 # No carga scripts del paquete: dpkg ejecuta este script DESPUÉS de borrar
-# /usr/lib/rss2, así que debe ser autocontenido (un postrm que hacía `. common.sh`
+# /usr/lib/more-news, así que debe ser autocontenido (un postrm que hacía `. common.sh`
 # fallaba justo en la desinstalación).
 #
 # Igual que la edición Windows: la base de datos, la configuración y los audios
 # se conservan aunque se desinstale el paquete. Para empezar de cero:
 #
-#   sudo rm -rf /var/lib/rss2 /etc/rss2
-#   sudo deluser --system rss2
+#   sudo rm -rf /var/lib/more-news /etc/more-news
+#   sudo deluser --system morenews
 #
 # SPDX-License-Identifier: MIT
 set -e
 
-RSS2_ETC="${RSS2_ETC:-/etc/rss2}"
-RSS2_STATE="${RSS2_STATE:-/var/lib/rss2}"
+MORENEWS_ETC="${MORENEWS_ETC:-/etc/more-news}"
+MORENEWS_STATE="${MORENEWS_STATE:-/var/lib/more-news}"
 
 case "$1" in
     remove|purge)
-        rm -rf /run/rss2 2>/dev/null || true
+        rm -rf /run/more-news 2>/dev/null || true
         if command -v systemctl >/dev/null 2>&1; then
             systemctl daemon-reload >/dev/null 2>&1 || true
         fi
@@ -27,10 +27,10 @@ case "$1" in
 esac
 
 if [ "$1" = "purge" ]; then
-    rm -rf "$RSS2_ETC"
-    if [ -d "$RSS2_STATE" ]; then
-        echo "RSS2: se conservan los datos en $RSS2_STATE (noticias, usuarios y audios)." >&2
-        echo "RSS2: para borrarlos definitivamente: sudo rm -rf $RSS2_STATE && sudo deluser --system rss2" >&2
+    rm -rf "$MORENEWS_ETC"
+    if [ -d "$MORENEWS_STATE" ]; then
+        echo "More News: se conservan los datos en $MORENEWS_STATE (noticias, usuarios y audios)." >&2
+        echo "More News: para borrarlos definitivamente: sudo rm -rf $MORENEWS_STATE && sudo deluser --system morenews" >&2
     fi
 fi
 

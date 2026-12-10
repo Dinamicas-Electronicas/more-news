@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Construye el paquete .deb de la edición Linux nativa de RSS2.
+# Construye el paquete .deb de la edición Linux nativa de More News.
 #
 # No modifica el árbol original: copia las fuentes a rss/build/, compila allí
 # el frontend y los binarios Go (con la SPA embebida) y ensambla el paquete en
@@ -11,7 +11,7 @@
 #   ./rss/build-deb.sh --no-frontend   # reutiliza rss/build/frontend/dist
 #   ./rss/build-deb.sh --version 1.2.3
 #
-# Salida: rss/dist/rss2_<versión>_amd64.deb + SHA256SUMS
+# Salida: rss/dist/more-news_<versión>_amd64.deb + SHA256SUMS
 #
 # SPDX-License-Identifier: MIT
 set -euo pipefail
@@ -181,16 +181,16 @@ build_go() {
 
 # --- Ficha de la aplicación (App Center / GNOME Software) -------------------
 make_metainfo() {
-    local src="$EDITION_DIR/debian/rss2.metainfo.xml.in"
-    local dst="$STAGE/usr/share/metainfo/rss2.metainfo.xml"
+    local src="$EDITION_DIR/debian/more-news.metainfo.xml.in"
+    local dst="$STAGE/usr/share/metainfo/more-news.metainfo.xml"
     [ -f "$src" ] || die "falta $src"
-    install -d "$STAGE/usr/share/metainfo" "$STAGE/usr/share/doc/rss2/screenshots"
+    install -d "$STAGE/usr/share/metainfo" "$STAGE/usr/share/doc/more-news/screenshots"
     # @VERSION@/@DATE@ los rellena el build: la ficha enseña la versión real del
     # paquete en la tienda.
     sed -e "s|@VERSION@|$VERSION|g" \
         -e "s|@DATE@|$(date -u +%Y-%m-%d)|g" "$src" >"$dst"
     chmod 0644 "$dst"
-    cp "$EDITION_DIR"/screenshots/*.png "$STAGE/usr/share/doc/rss2/screenshots/" 2>/dev/null || true
+    cp "$EDITION_DIR"/screenshots/*.png "$STAGE/usr/share/doc/more-news/screenshots/" 2>/dev/null || true
     # Validación de la ficha si el equipo de build tiene appstreamcli
     # (paquete appstream). No aborta: versiones antiguas del validador son más
     # estrictas con etiquetas nuevas (developer, releases…).
@@ -206,7 +206,7 @@ make_metainfo() {
 
 # --- Iconos ----------------------------------------------------------------
 make_icons() {
-    local logo="$SOURCE_DIR/windows/assets/rss2-logo.png"
+    local logo="$SOURCE_DIR/windows/assets/more-news-logo.png"
     local dest="$STAGE/usr/share/icons/hicolor"
     [ -f "$logo" ] || { log "aviso: no hay logo en windows/assets; se omite el icono"; return; }
     local tool=""
@@ -225,23 +225,23 @@ img = Image.open(logo)
 for size in (16, 32, 48, 64, 128, 256, 512):
     out = os.path.join(dest, "%dx%d" % (size, size), "apps")
     os.makedirs(out, exist_ok=True)
-    img.resize((size, size), Image.LANCZOS).save(os.path.join(out, "rss2.png"))
+    img.resize((size, size), Image.LANCZOS).save(os.path.join(out, "more-news.png"))
 PY
     fi
     local size
     for size in 16 32 48 64 128 256 512; do
         install -d "$dest/${size}x${size}/apps"
         if [ -n "$tool" ]; then
-            "$tool" "$logo" -resize "${size}x${size}" "$dest/${size}x${size}/apps/rss2.png"
+            "$tool" "$logo" -resize "${size}x${size}" "$dest/${size}x${size}/apps/more-news.png"
         elif [ "$pil" = "0" ]; then
-            cp "$logo" "$dest/${size}x${size}/apps/rss2.png"
+            cp "$logo" "$dest/${size}x${size}/apps/more-news.png"
         fi
     done
     if [ -z "$tool" ] && [ "$pil" = "0" ]; then
         log "aviso: sin ImageMagick ni Pillow; los iconos son el logo a tamaño original"
     fi
     install -d "$STAGE/usr/share/pixmaps"
-    cp "$dest/256x256/apps/rss2.png" "$STAGE/usr/share/pixmaps/rss2.png"
+    cp "$dest/256x256/apps/more-news.png" "$STAGE/usr/share/pixmaps/more-news.png"
 }
 
 # --- Ensamblado ------------------------------------------------------------
@@ -250,62 +250,62 @@ assemble() {
     rm -rf "$STAGE"
     install -d "$STAGE/DEBIAN" \
         "$STAGE/usr/bin" \
-        "$STAGE/usr/lib/rss2/bin" \
-        "$STAGE/usr/lib/rss2/scripts" \
-        "$STAGE/usr/lib/rss2/database/seed" \
-        "$STAGE/usr/lib/rss2/ai" \
+        "$STAGE/usr/lib/more-news/bin" \
+        "$STAGE/usr/lib/more-news/scripts" \
+        "$STAGE/usr/lib/more-news/database/seed" \
+        "$STAGE/usr/lib/more-news/ai" \
         "$STAGE/usr/share/applications" \
-        "$STAGE/usr/share/doc/rss2" \
+        "$STAGE/usr/share/doc/more-news" \
         "$STAGE/usr/lib/systemd/system" \
         "$STAGE/etc/polkit-1/rules.d"
 
     # Binarios (el nombre instalado coincide con el de la unidad systemd).
-    install -m 0755 "$BUILD_DIR/bin/server"            "$STAGE/usr/lib/rss2/bin/server"
-    install -m 0755 "$BUILD_DIR/bin/rss-ingestor"      "$STAGE/usr/lib/rss2/bin/rss-ingestor"
-    install -m 0755 "$BUILD_DIR/bin/scraper"           "$STAGE/usr/lib/rss2/bin/scraper"
-    install -m 0755 "$BUILD_DIR/bin/discovery"         "$STAGE/usr/lib/rss2/bin/discovery"
-    install -m 0755 "$BUILD_DIR/bin/topics"            "$STAGE/usr/lib/rss2/bin/topics"
-    install -m 0755 "$BUILD_DIR/bin/wiki_worker"       "$STAGE/usr/lib/rss2/bin/wiki"
-    install -m 0755 "$BUILD_DIR/bin/event_clustering"  "$STAGE/usr/lib/rss2/bin/event-clustering"
-    install -m 0755 "$BUILD_DIR/bin/sanitize"          "$STAGE/usr/lib/rss2/bin/sanitize"
-    install -m 0755 "$BUILD_DIR/bin/entityscan"        "$STAGE/usr/lib/rss2/bin/entityscan"
+    install -m 0755 "$BUILD_DIR/bin/server"            "$STAGE/usr/lib/more-news/bin/server"
+    install -m 0755 "$BUILD_DIR/bin/rss-ingestor"      "$STAGE/usr/lib/more-news/bin/rss-ingestor"
+    install -m 0755 "$BUILD_DIR/bin/scraper"           "$STAGE/usr/lib/more-news/bin/scraper"
+    install -m 0755 "$BUILD_DIR/bin/discovery"         "$STAGE/usr/lib/more-news/bin/discovery"
+    install -m 0755 "$BUILD_DIR/bin/topics"            "$STAGE/usr/lib/more-news/bin/topics"
+    install -m 0755 "$BUILD_DIR/bin/wiki_worker"       "$STAGE/usr/lib/more-news/bin/wiki"
+    install -m 0755 "$BUILD_DIR/bin/event_clustering"  "$STAGE/usr/lib/more-news/bin/event-clustering"
+    install -m 0755 "$BUILD_DIR/bin/sanitize"          "$STAGE/usr/lib/more-news/bin/sanitize"
+    install -m 0755 "$BUILD_DIR/bin/entityscan"        "$STAGE/usr/lib/more-news/bin/entityscan"
 
     # Base de datos y semillas.
-    install -m 0644 "$SOURCE_DIR/database/schema.sql"            "$STAGE/usr/lib/rss2/database/schema.sql"
-    install -m 0644 "$SOURCE_DIR/database/seed/core.sql"         "$STAGE/usr/lib/rss2/database/seed/core.sql"
-    install -m 0644 "$SOURCE_DIR/database/schema.version"        "$STAGE/usr/lib/rss2/database/schema.version"
-    install -m 0644 "$SOURCE_DIR/feeds.csv"                      "$STAGE/usr/lib/rss2/feeds.csv"
-    install -m 0644 "$SOURCE_DIR/entity_config.json"             "$STAGE/usr/lib/rss2/entity_config.json"
+    install -m 0644 "$SOURCE_DIR/database/schema.sql"            "$STAGE/usr/lib/more-news/database/schema.sql"
+    install -m 0644 "$SOURCE_DIR/database/seed/core.sql"         "$STAGE/usr/lib/more-news/database/seed/core.sql"
+    install -m 0644 "$SOURCE_DIR/database/schema.version"        "$STAGE/usr/lib/more-news/database/schema.version"
+    install -m 0644 "$SOURCE_DIR/feeds.csv"                      "$STAGE/usr/lib/more-news/feeds.csv"
+    install -m 0644 "$SOURCE_DIR/entity_config.json"             "$STAGE/usr/lib/more-news/entity_config.json"
 
     # Pack de IA (código y requirements; los modelos se bajan aparte).
-    cp -a "$SOURCE_DIR/workers" "$STAGE/usr/lib/rss2/ai/workers"
-    rm -rf "$STAGE/usr/lib/rss2/ai/workers/tests" "$STAGE/usr/lib/rss2/ai/workers/tts"
-    find "$STAGE/usr/lib/rss2/ai" -name '__pycache__' -type d -prune -exec rm -rf {} +
-    mkdir -p "$STAGE/usr/lib/rss2/ai/translator"
-    cp -a "$SOURCE_DIR/translator/workers" "$STAGE/usr/lib/rss2/ai/translator/workers"
-    find "$STAGE/usr/lib/rss2/ai/translator" -name '__pycache__' -type d -prune -exec rm -rf {} +
-    install -m 0644 "$EDITION_DIR/ai/requirements-linux.txt" "$STAGE/usr/lib/rss2/ai/requirements-linux.txt"
+    cp -a "$SOURCE_DIR/workers" "$STAGE/usr/lib/more-news/ai/workers"
+    rm -rf "$STAGE/usr/lib/more-news/ai/workers/tests" "$STAGE/usr/lib/more-news/ai/workers/tts"
+    find "$STAGE/usr/lib/more-news/ai" -name '__pycache__' -type d -prune -exec rm -rf {} +
+    mkdir -p "$STAGE/usr/lib/more-news/ai/translator"
+    cp -a "$SOURCE_DIR/translator/workers" "$STAGE/usr/lib/more-news/ai/translator/workers"
+    find "$STAGE/usr/lib/more-news/ai/translator" -name '__pycache__' -type d -prune -exec rm -rf {} +
+    install -m 0644 "$EDITION_DIR/ai/requirements-linux.txt" "$STAGE/usr/lib/more-news/ai/requirements-linux.txt"
 
     # Scripts de instalación y control.
     for s in common.sh apply-schema.sh seed-feeds.sh install-db.sh ai-setup.sh postgres-start; do
-        install -m 0755 "$EDITION_DIR/scripts/$s" "$STAGE/usr/lib/rss2/scripts/$s"
+        install -m 0755 "$EDITION_DIR/scripts/$s" "$STAGE/usr/lib/more-news/scripts/$s"
     done
-    install -m 0755 "$EDITION_DIR/scripts/rss2ctl" "$STAGE/usr/bin/rss2ctl"
+    install -m 0755 "$EDITION_DIR/scripts/more-newsctl" "$STAGE/usr/bin/more-newsctl"
 
     # Escritorio.
-    install -m 0755 "$EDITION_DIR/desktop/rss2-desktop" "$STAGE/usr/bin/rss2-desktop"
-    install -m 0644 "$EDITION_DIR/desktop/rss2.desktop" "$STAGE/usr/share/applications/com.dinamicas.rss2.desktop"
+    install -m 0755 "$EDITION_DIR/desktop/more-news-desktop" "$STAGE/usr/bin/more-news-desktop"
+    install -m 0644 "$EDITION_DIR/desktop/more-news.desktop" "$STAGE/usr/share/applications/com.dinamicas.more-news.desktop"
 
     # systemd + polkit.
     install -m 0644 "$EDITION_DIR"/systemd/*.service "$STAGE/usr/lib/systemd/system/"
-    install -m 0644 "$EDITION_DIR/polkit/49-rss2.rules" "$STAGE/etc/polkit-1/rules.d/49-rss2.rules"
+    install -m 0644 "$EDITION_DIR/polkit/49-more-news.rules" "$STAGE/etc/polkit-1/rules.d/49-more-news.rules"
 
     # Documentación y licencia.
-    install -m 0644 "$SOURCE_DIR/README.md" "$STAGE/usr/share/doc/rss2/README.md"
-    install -m 0644 "$SOURCE_DIR/docs/LINUX.md" "$STAGE/usr/share/doc/rss2/LINUX.md"
-    install -m 0644 "$SOURCE_DIR/docs/QUE-ES-RSS2.md" "$STAGE/usr/share/doc/rss2/QUE-ES-RSS2.md"
-    install -m 0644 "$EDITION_DIR/README.md" "$STAGE/usr/share/doc/rss2/BUILD-LINUX.md"
-    install -m 0644 "$SOURCE_DIR/LICENSE" "$STAGE/usr/share/doc/rss2/copyright"
+    install -m 0644 "$SOURCE_DIR/README.md" "$STAGE/usr/share/doc/more-news/README.md"
+    install -m 0644 "$SOURCE_DIR/docs/LINUX.md" "$STAGE/usr/share/doc/more-news/LINUX.md"
+    install -m 0644 "$SOURCE_DIR/docs/QUE-ES-MORE-NEWS.md" "$STAGE/usr/share/doc/more-news/QUE-ES-MORE-NEWS.md"
+    install -m 0644 "$EDITION_DIR/README.md" "$STAGE/usr/share/doc/more-news/BUILD-LINUX.md"
+    install -m 0644 "$SOURCE_DIR/LICENSE" "$STAGE/usr/share/doc/more-news/copyright"
 
     make_icons
     make_metainfo
@@ -316,10 +316,10 @@ assemble() {
 
     # Mantenedor: los scripts del paquete deben ser válidos antes de empaquetar.
     local f
-    for f in "$EDITION_DIR"/scripts/*.sh "$EDITION_DIR/scripts/postgres-start" "$EDITION_DIR/scripts/rss2ctl"; do
+    for f in "$EDITION_DIR"/scripts/*.sh "$EDITION_DIR/scripts/postgres-start" "$EDITION_DIR/scripts/more-newsctl"; do
         sh -n "$f" || die "error de sintaxis sh en $f"
     done
-    bash -n "$EDITION_DIR/scripts/rss2ctl"
+    bash -n "$EDITION_DIR/scripts/more-newsctl"
     bash -n "$EDITION_DIR/scripts/ai-setup.sh"
     bash -n "$EDITION_DIR/build-deb.sh"
     for f in "$EDITION_DIR/debian/postinst" "$EDITION_DIR/debian/prerm" "$EDITION_DIR/debian/postrm"; do
@@ -343,7 +343,7 @@ assemble() {
 
 # --- Paquete ---------------------------------------------------------------
 build_deb() {
-    local deb="$OUT_DIR/rss2_${VERSION}_${ARCH}.deb"
+    local deb="$OUT_DIR/more-news_${VERSION}_${ARCH}.deb"
     log "generando $deb"
     dpkg-deb --root-owner-group --build "$STAGE" "$deb" >/dev/null
     ( cd "$OUT_DIR" && sha256sum "$(basename "$deb")" > SHA256SUMS )

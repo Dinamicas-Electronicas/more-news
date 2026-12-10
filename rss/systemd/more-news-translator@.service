@@ -1,0 +1,50 @@
+[Unit]
+Description=More News — traductor NLLB, worker %i (pack IA)
+Documentation=file:/usr/share/doc/more-news/README.md
+After=network-online.target more-news-postgres.service
+Wants=network-online.target
+Requires=more-news-postgres.service
+# Igual que more-news-translator.service: si falta el modelo, la instancia se salta.
+ConditionPathExists=/var/lib/more-news/ai/models/nllb-ct2/model.bin
+
+# Plantilla para los workers 2..N del traductor. La instancia 1 es
+# more-news-translator.service (nombre histórico, el que usan el panel y more-newsctl);
+# a partir de ahí se arrancan instancias por nombre desde el panel System o
+# con `more-newsctl workers N`, sin `systemctl enable` por instancia.
+#
+# Cada instancia carga su propia copia de NLLB en memoria: con la
+# configuración por defecto (MAX_SEQ_PER_CALL=8) el pico ronda 1,8 GiB.
+
+[Service]
+Type=simple
+User=morenews
+Group=morenews
+EnvironmentFile=/etc/more-news/more-news.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=/usr/lib/more-news/ai/translator
+Environment=HF_HUB_OFFLINE=1
+Environment=HF_HOME=/var/lib/more-news/ai/hf-cache
+Environment=TOKENIZERS_PARALLELISM=false
+Environment=CT2_MODEL_PATH=/var/lib/more-news/ai/models/nllb-ct2
+Environment=CT2_TOKENIZER_PATH=/var/lib/more-news/ai/models/nllb-tokenizer
+Environment=CT2_DEVICE=cpu
+Environment=CT2_COMPUTE_TYPE=int8
+Environment=CT2_INTRA_THREADS=2
+Environment=CT2_INTER_THREADS=1
+Environment=MAX_SEQ_PER_CALL=8
+Environment=TRANSLATOR_TOTAL=1
+Environment=TRANSLATOR_ID=%i
+WorkingDirectory=/usr/lib/more-news/ai/translator
+ExecStart=/var/lib/more-news/ai/venv/bin/python -m workers.ctranslator_worker
+Restart=always
+RestartSec=30
+TimeoutStopSec=60
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/more-news
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+# Sin [Install]: las instancias extra las arranca more-news-server según
+# config.translator_workers y se reconcilian cada 30 s.

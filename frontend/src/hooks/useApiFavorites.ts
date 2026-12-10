@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -59,8 +59,8 @@ export function useApiFavorites() {
   // Al borrar una fuente desde cualquier noticia, sus favoritos desaparecen.
   useEffect(() => {
     const handler = () => fetchFavorites()
-    window.addEventListener('rss2:source-deleted', handler)
-    return () => window.removeEventListener('rss2:source-deleted', handler)
+    window.addEventListener('morenews:source-deleted', handler)
+    return () => window.removeEventListener('morenews:source-deleted', handler)
   }, [fetchFavorites])
 
   const addFavorite = useCallback(async (noticiaId: string) => {
@@ -144,8 +144,8 @@ export function useApiLists(sortBy: string = 'updated_at') {
 
   useEffect(() => {
     const handler = () => fetchLists()
-    window.addEventListener('rss2:source-deleted', handler)
-    return () => window.removeEventListener('rss2:source-deleted', handler)
+    window.addEventListener('morenews:source-deleted', handler)
+    return () => window.removeEventListener('morenews:source-deleted', handler)
   }, [fetchLists])
 
   const createList = useCallback(async (name: string, keywords?: string): Promise<number> => {
@@ -247,8 +247,8 @@ export function useSuggestedNews() {
 
   useEffect(() => {
     const handler = () => fetchSuggestedNews()
-    window.addEventListener('rss2:source-deleted', handler)
-    return () => window.removeEventListener('rss2:source-deleted', handler)
+    window.addEventListener('morenews:source-deleted', handler)
+    return () => window.removeEventListener('morenews:source-deleted', handler)
   }, [fetchSuggestedNews])
 
   return { suggestedNews, loading, refresh: fetchSuggestedNews }

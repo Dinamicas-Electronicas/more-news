@@ -1,5 +1,5 @@
-// RSS2 — instalador nativo (F3). Ventana con logo centrado, explicación,
-// 8 pasos y progreso. Ejecuta rss2ctl install --progress-json (sin PowerShell).
+// More News — instalador nativo (F3). Ventana con logo centrado, explicación,
+// 8 pasos y progreso. Ejecuta more-newsctl install --progress-json (sin PowerShell).
 // SPDX-License-Identifier: MIT
 
 #include <windows.h>
@@ -29,7 +29,7 @@
 using namespace Gdiplus;
 
 namespace {
-constexpr wchar_t kClassName[] = L"RSS2SetupWindow";
+constexpr wchar_t kClassName[] = L"MoreNewsSetupWindow";
 constexpr int kSteps = 8;
 constexpr UINT WM_APP_STEP = WM_APP + 10;
 constexpr UINT WM_APP_DONE = WM_APP + 11;
@@ -56,7 +56,7 @@ const wchar_t* kStepDetails[kSteps] = {
     L"Crea las tablas del esquema y siembra países, idiomas, categorías, topics y los feeds iniciales.",
     L"Instala y arranca los 12 servicios de Windows: API, ingestor, traductor, NER, embeddings y más.",
     L"Comprueba que la API responde en /health y que todos los servicios están en ejecución.",
-    L"Guarda los accesos directos y la entrada de desinstalación para abrir RSS2 desde el menú Inicio.",
+    L"Guarda los accesos directos y la entrada de desinstalación para abrir More News desde el menú Inicio.",
 };
 
 const wchar_t* kUninstallLabels[16] = {
@@ -96,8 +96,8 @@ std::wstring g_exeDir;
 std::wstring g_payload;
 std::wstring g_toolsDir;
 std::wstring g_ctlPath;
-std::wstring g_appDir = L"C:\\Program Files\\RSS2";
-std::wstring g_dataDir = L"C:\\ProgramData\\RSS2";
+std::wstring g_appDir = L"C:\\Program Files\\MoreNews";
+std::wstring g_dataDir = L"C:\\ProgramData\\MoreNews";
 std::atomic<bool> g_running{false};
 std::atomic<int> g_current{0};
 std::atomic<int> g_percent{0};
@@ -151,7 +151,7 @@ std::wstring ExeDirectory() {
     return path;
 }
 
-// Extrae un recurso RCDATA (motor rss2ctl y logo) para que el instalador sea
+// Extrae un recurso RCDATA (motor more-newsctl y logo) para que el instalador sea
 // un único ejecutable sin ficheros auxiliares.
 bool ExtractResource(HINSTANCE instance, int id, const std::wstring& path) {
     HRSRC resource = FindResourceW(instance, MAKEINTRESOURCEW(id), RT_RCDATA);
@@ -176,13 +176,13 @@ void CreateShortcut(const std::wstring& linkPath) {
             IID_PPV_ARGS(&link)))) {
         return;
     }
-    std::wstring exe = g_appDir + L"\\current\\RSS2.exe";
-    std::wstring icon = g_appDir + L"\\current\\rss2.ico";
+    std::wstring exe = g_appDir + L"\\current\\MoreNews.exe";
+    std::wstring icon = g_appDir + L"\\current\\more-news.ico";
     std::wstring work = g_appDir + L"\\current";
     link->SetPath(exe.c_str());
     link->SetWorkingDirectory(work.c_str());
     link->SetIconLocation(icon.c_str(), 0);
-    link->SetDescription(L"RSS2 — Agregador multilingüe de noticias RSS");
+    link->SetDescription(L"More News — Agregador multilingüe de noticias RSS");
     IPersistFile* file = nullptr;
     if (SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&file)))) {
         file->Save(linkPath.c_str(), TRUE);
@@ -194,7 +194,7 @@ void CreateShortcut(const std::wstring& linkPath) {
 void RegisterUninstall() {
     HKEY key = nullptr;
     if (RegCreateKeyExW(HKEY_LOCAL_MACHINE,
-            L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\RSS2",
+            L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\MoreNews",
             0, nullptr, 0, KEY_WRITE, nullptr, &key, nullptr) != ERROR_SUCCESS) {
         return;
     }
@@ -203,11 +203,11 @@ void RegisterUninstall() {
             reinterpret_cast<const BYTE*>(value.c_str()),
             static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t)));
     };
-    set(L"DisplayName", L"RSS2");
+    set(L"DisplayName", L"More News");
     set(L"DisplayVersion", L"1.0.0");
     set(L"Publisher", L"Dinámicas Electrónicas");
     set(L"InstallLocation", g_appDir);
-    set(L"DisplayIcon", g_appDir + L"\\current\\rss2.ico");
+    set(L"DisplayIcon", g_appDir + L"\\current\\more-news.ico");
     set(L"UninstallString", L"\"" + g_appDir + L"\\uninstall.exe\" --uninstall --auto --app-dir \"" + g_appDir + L"\"");
     set(L"QuietUninstallString", L"\"" + g_appDir + L"\\uninstall.exe\" --uninstall --auto --app-dir \"" + g_appDir + L"\"");
     DWORD one = 1;
@@ -227,18 +227,18 @@ void CreateShortcutsAndRegistry() {
         CopyFileW(self, dest.c_str(), FALSE);
     }
     // El desinstalador necesita el logo junto a él.
-    std::wstring logoSrc = g_exeDir + L"\\rss2-logo.png";
-    std::wstring logoDst = g_appDir + L"\\rss2-logo.png";
+    std::wstring logoSrc = g_exeDir + L"\\more-news-logo.png";
+    std::wstring logoDst = g_appDir + L"\\more-news-logo.png";
     if (_wcsicmp(logoSrc.c_str(), logoDst.c_str()) != 0) {
         CopyFileW(logoSrc.c_str(), logoDst.c_str(), FALSE);
     }
     wchar_t path[MAX_PATH]{};
     if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_PROGRAMS, nullptr, 0, path))) {
-        std::wstring menu = std::wstring(path) + L"\\RSS2.lnk";
+        std::wstring menu = std::wstring(path) + L"\\MoreNews.lnk";
         CreateShortcut(menu);
     }
     if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_COMMON_DESKTOPDIRECTORY, nullptr, 0, path))) {
-        std::wstring desktop = std::wstring(path) + L"\\RSS2.lnk";
+        std::wstring desktop = std::wstring(path) + L"\\MoreNews.lnk";
         CreateShortcut(desktop);
     }
     RegisterUninstall();
@@ -246,7 +246,7 @@ void CreateShortcutsAndRegistry() {
 
 std::wstring BuildCommand() {
     if (g_uninstall) {
-        std::wstring ctl = g_appDir + L"\\current\\bin\\rss2ctl.exe";
+        std::wstring ctl = g_appDir + L"\\current\\bin\\more-newsctl.exe";
         if (GetFileAttributesW(ctl.c_str()) == INVALID_FILE_ATTRIBUTES) {
             ctl = g_ctlPath;
         }
@@ -332,7 +332,7 @@ void InstallThread(HWND window) {
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) {
         log << "CreateProcess failed: " << GetLastError() << "\n";
-        g_lastError = L"No se pudo iniciar el motor de instalación (rss2ctl.exe).";
+        g_lastError = L"No se pudo iniciar el motor de instalación (more-newsctl.exe).";
         CloseHandle(readPipe);
         PostMessageW(window, WM_APP_DONE, 1, 0);
         return;
@@ -484,11 +484,11 @@ void Paint(HWND window) {
         SolidBrush muted(Color(255, 74, 96, 108));
         StringFormat center;
         center.SetAlignment(StringAlignmentCenter);
-        g.DrawString(g_uninstall ? L"Desinstalación de RSS2" : L"Instalación de RSS2",
+        g.DrawString(g_uninstall ? L"Desinstalación de More News" : L"Instalación de More News",
             -1, &title, RectF(0, 198, (float)width, 40), &center, &ink);
         std::wstring intro = g_uninstall
             ? L"Se eliminarán la aplicación, la base de datos, los servicios y la configuración de este equipo. Esta acción no se puede deshacer."
-            : L"Bienvenido a la instalación de RSS2, una aplicación para obtener información del mundo en tu escritorio.";
+            : L"Bienvenido a la instalación de More News, una aplicación para obtener información del mundo en tu escritorio.";
         RectF introRect(92, 240, (float)width - 184, 56);
         StringFormat left;
         left.SetAlignment(StringAlignmentNear);
@@ -517,8 +517,8 @@ void Paint(HWND window) {
         if (g_success) {
             cardTitle = g_uninstall ? L"Desinstalación completada" : L"Instalación completada";
             cardBody = g_uninstall
-                ? L"RSS2 y todos sus datos se han eliminado de este equipo."
-                : L"RSS2 y sus 12 servicios están funcionando. Puedes cerrar esta ventana.";
+                ? L"More News y todos sus datos se han eliminado de este equipo."
+                : L"More News y sus 12 servicios están funcionando. Puedes cerrar esta ventana.";
             cardDetail = g_uninstall
                 ? L"Puedes cerrar esta ventana; se cerrará sola en unos segundos."
                 : L"Accesos directos creados en el menú Inicio y el escritorio.";
@@ -609,9 +609,9 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             if (!g_uninstall && g_online.empty()) {
                 std::wstring server = g_payload + L"\\bin\\server.exe";
                 if (GetFileAttributesW(server.c_str()) == INVALID_FILE_ATTRIBUTES) {
-                    std::wstring msg = L"No se encuentra el payload de RSS2 en:\n\n" + g_payload +
+                    std::wstring msg = L"No se encuentra el payload de More News en:\n\n" + g_payload +
                         L"\n\nComprueba que la carpeta contiene bin, pgsql, ai y database.";
-                    MessageBoxW(window, msg.c_str(), L"RSS2", MB_OK | MB_ICONERROR);
+                    MessageBoxW(window, msg.c_str(), L"More News", MB_OK | MB_ICONERROR);
                     return 0;
                 }
             }
@@ -635,7 +635,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
         } else if (LOWORD(wParam) == 2) {
             if (g_running) {
                 if (MessageBoxW(window, L"La instalación está en curso. ¿Detenerla?",
-                        L"RSS2", MB_YESNO | MB_ICONQUESTION) == IDYES) {
+                        L"More News", MB_YESNO | MB_ICONQUESTION) == IDYES) {
                     HANDLE child = g_child.load();
                     if (child) TerminateProcess(child, 1);
                     DestroyWindow(window);
@@ -670,7 +670,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             g_success = true;
             g_failed = false;
             g_detail = g_uninstall
-                ? L"RSS2 y todos sus datos se han eliminado."
+                ? L"More News y todos sus datos se han eliminado."
                 : L"Accesos directos creados en el menú Inicio y el escritorio.";
             for (int i = 0; i < g_stepCount; ++i) g_done[i] = true;
             g_current = g_stepCount;
@@ -692,7 +692,7 @@ LRESULT CALLBACK WndProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam
             std::wstring msg = (g_uninstall ? L"La desinstalación no se pudo completar.\n\n"
                                             : L"La instalación no se pudo completar.\n\n") + detail +
                 L"\n\nEl registro completo está en:\n" + g_exeDir + L"\\setup.log";
-            MessageBoxW(window, msg.c_str(), L"RSS2", MB_OK | MB_ICONERROR);
+            MessageBoxW(window, msg.c_str(), L"More News", MB_OK | MB_ICONERROR);
             SetWindowTextW(g_install, L"Reintentar");
         }
         InvalidateRect(window, nullptr, FALSE);
@@ -756,13 +756,13 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     // Instalador de un solo fichero: extrae el motor y el logo embebidos.
     wchar_t tempPath[MAX_PATH]{};
     GetTempPathW(MAX_PATH, tempPath);
-    g_toolsDir = std::wstring(tempPath) + L"rss2-setup-" + std::to_wstring(GetCurrentProcessId());
+    g_toolsDir = std::wstring(tempPath) + L"more-news-setup-" + std::to_wstring(GetCurrentProcessId());
     CreateDirectoryW(g_toolsDir.c_str(), nullptr);
-    const std::wstring embeddedCtl = g_toolsDir + L"\\rss2ctl.exe";
-    const std::wstring embeddedLogo = g_toolsDir + L"\\rss2-logo.png";
+    const std::wstring embeddedCtl = g_toolsDir + L"\\more-newsctl.exe";
+    const std::wstring embeddedLogo = g_toolsDir + L"\\more-news-logo.png";
     const bool haveCtl = ExtractResource(instance, 2, embeddedCtl);
     const bool haveLogo = ExtractResource(instance, 3, embeddedLogo);
-    g_ctlPath = haveCtl ? embeddedCtl : g_exeDir + L"\\rss2ctl.exe";
+    g_ctlPath = haveCtl ? embeddedCtl : g_exeDir + L"\\more-newsctl.exe";
 
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -791,11 +791,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         if (_wcsnicmp(self, prefix.c_str(), prefix.size()) == 0) {
             wchar_t tempDir[MAX_PATH]{};
             GetTempPathW(MAX_PATH, tempDir);
-            std::wstring temp = std::wstring(tempDir) + L"rss2-uninstall-" +
+            std::wstring temp = std::wstring(tempDir) + L"more-news-uninstall-" +
                 std::to_wstring(GetCurrentProcessId()) + L".exe";
             if (CopyFileW(self, temp.c_str(), FALSE)) {
-                std::wstring tempLogo = std::wstring(tempDir) + L"rss2-logo.png";
-                CopyFileW((g_appDir + L"\\rss2-logo.png").c_str(), tempLogo.c_str(), FALSE);
+                std::wstring tempLogo = std::wstring(tempDir) + L"more-news-logo.png";
+                CopyFileW((g_appDir + L"\\more-news-logo.png").c_str(), tempLogo.c_str(), FALSE);
                 std::wstring args = L"\"" + temp + L"\" --uninstall --auto --app-dir \"" + g_appDir + L"\"";
                 STARTUPINFOW si{};
                 si.cb = sizeof(si);
@@ -817,7 +817,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
         }
     }
 
-    std::wstring logoPath = haveLogo ? embeddedLogo : g_exeDir + L"\\rss2-logo.png";
+    std::wstring logoPath = haveLogo ? embeddedLogo : g_exeDir + L"\\more-news-logo.png";
     g_logo = Image::FromFile(logoPath.c_str());
     if (!g_logo || g_logo->GetLastStatus() != Ok) {
         delete g_logo;
@@ -839,7 +839,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (!RegisterClassExW(&wc)) return 1;
 
     HWND window = CreateWindowExW(0, kClassName,
-        g_uninstall ? L"Desinstalación de RSS2" : L"Instalación de RSS2",
+        g_uninstall ? L"Desinstalación de More News" : L"Instalación de More News",
         WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, 900, 724, nullptr, nullptr, instance, nullptr);
     if (!window) return 1;

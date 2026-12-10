@@ -149,7 +149,7 @@ def build(geojson: dict, eps: float) -> list[dict]:
 
 def render(countries: list[dict]) -> str:
     lines = [
-        "// RSS2 — Agregador multilingüe de noticias RSS",
+        "// More News — Agregador multilingüe de noticias RSS",
         "// Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>",
         "// SPDX-License-Identifier: MIT",
         "//",
@@ -195,7 +195,7 @@ def main() -> int:
             data = json.load(fh)
     else:
         print("descargando %s" % SRC_URL, file=sys.stderr)
-        req = urllib.request.Request(SRC_URL, headers={"User-Agent": "rss2-gen-map"})
+        req = urllib.request.Request(SRC_URL, headers={"User-Agent": "more-news-gen-map"})
         with urllib.request.urlopen(req, timeout=60) as resp:
             data = json.load(resp)
 

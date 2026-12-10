@@ -1,9 +1,9 @@
-# RSS2 — descarga e instala los componentes del manifiesto.
+# More News — descarga e instala los componentes del manifiesto.
 #
 # Uso (lo llama el instalador online):
-#   bootstrap.ps1 -Manifest payload-manifest.json -Dest "C:\Program Files\RSS2" \
+#   bootstrap.ps1 -Manifest payload-manifest.json -Dest "C:\Program Files\MoreNews" \
 #                 -Components core,pgsql,webview2,ai-base,translator
-# Modo offline: -Offline -LocalDir D:\rss2-payload
+# Modo offline: -Offline -LocalDir D:\more-news-payload
 param(
     [Parameter(Mandatory)][string]$Manifest,
     [Parameter(Mandatory)][string]$Dest,
@@ -22,7 +22,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 if (-not (Test-Path -LiteralPath $Manifest)) { throw "No existe el manifiesto: $Manifest" }
 if (-not (Test-Path -LiteralPath $Dest)) { New-Item -ItemType Directory -Force -Path $Dest | Out-Null }
-if (-not $CacheDir) { $CacheDir = Join-Path $env:TEMP "rss2-cache" }
+if (-not $CacheDir) { $CacheDir = Join-Path $env:TEMP "more-news-cache" }
 New-Item -ItemType Directory -Force -Path $CacheDir | Out-Null
 
 $tar = Join-Path $env:SystemRoot "System32\tar.exe"

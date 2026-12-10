@@ -1,4 +1,4 @@
-# RSS2 — Registro de Decisiones
+# More News — Registro de Decisiones
 
 > **Separación estricta**: la Parte A contiene decisiones **verificadas en el código** (tomadas y
 > aplicadas). La Parte B contiene **recomendaciones nuevas** (NO son decisiones: nadie las ha
@@ -283,7 +283,7 @@ envía sólo el prefijo y todo da 404. `API.conf:36-44, 75-91`.
 (es decir: `systemctl restart API`).
 
 > El `frontend/API.conf:37` usa un `proxy_pass` **estático** — mismo anti-patrón, pero es código
-> muerto en esta topología (nada alcanza `rss2_frontend:80` directamente).
+> muerto en esta topología (nada alcanza `more-news_frontend:80` directamente).
 
 ---
 
@@ -326,7 +326,7 @@ envía sólo el prefijo y todo da 404. `API.conf:36-44, 75-91`.
 
 ---
 
-## A-21 · Las réplicas `rss2-backend-run-*` se gestionan a mano
+## A-21 · Las réplicas `more-news-backend-run-*` se gestionan a mano
 
 **Contexto.** Se crearon con `nativo run` para escalar el clustering worker.
 

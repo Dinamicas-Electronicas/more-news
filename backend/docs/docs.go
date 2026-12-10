@@ -1,17 +1,17 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
-// Package docs provides Swagger documentation for the RSS2 API
+// Package docs provides Swagger documentation for the More News API
 //
-// @title           RSS2 API
+// @title           More News API
 // @version         1.0
-// @description     RSS2 News Aggregator API - A comprehensive news aggregation and analysis platform
+// @description     More News Aggregator API - A comprehensive news aggregation and analysis platform
 // @termsOfService  http://swagger.io/terms/
 //
-// @contact.name   RSS2 Team
-// @contact.url    http://github.com/rss2
-// @contact.email  support@rss2.example.com
+// @contact.name   More News Team
+// @contact.url    http://github.com/more-news
+// @contact.email  support@more-news.example.com
 //
 // @license.name  MIT
 // @license.url   https://opensource.org/licenses/MIT

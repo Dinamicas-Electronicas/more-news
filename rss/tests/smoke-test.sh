@@ -6,7 +6,7 @@
 # .deb, arranca el binario `server` y comprueba /health y la SPA embebida.
 # No toca /etc, /var/lib ni los servicios del sistema.
 #
-#   ./rss/tests/smoke-test.sh [ruta/al/rss2.deb]
+#   ./rss/tests/smoke-test.sh [ruta/al/more-news.deb]
 #
 # Variables:
 #   PGPORT_BASE  puerto del clúster temporal (por defecto 55439)
@@ -19,11 +19,11 @@ set -euo pipefail
 EDITION_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DEB="${1:-}"
 if [ -z "$DEB" ]; then
-    DEB="$(ls -1t "$EDITION_DIR"/dist/rss2_*_*.deb 2>/dev/null | head -n1 || true)"
+    DEB="$(ls -1t "$EDITION_DIR"/dist/more-news_*_*.deb 2>/dev/null | head -n1 || true)"
 fi
 [ -f "$DEB" ] || { echo "no encuentro el .deb: $DEB" >&2; exit 1; }
 
-WORK="$(mktemp -d /tmp/rss2-smoke.XXXXXX)"
+WORK="$(mktemp -d /tmp/more-news-smoke.XXXXXX)"
 PORT="${PGPORT_BASE:-55439}"
 HTTP_PORT="${SMOKE_HTTP_PORT:-18080}"
 PGBIN=""
@@ -54,22 +54,22 @@ ok() { printf '\033[32m[ok]\033[0m   %s\n' "$*"; }
 echo "Paquete: $DEB"
 dpkg-deb -I "$DEB" | sed -n '1,12p'
 dpkg-deb -x "$DEB" "$WORK/root"
-[ -x "$WORK/root/usr/lib/rss2/bin/server" ] || fail "el paquete no trae usr/lib/rss2/bin/server"
+[ -x "$WORK/root/usr/lib/more-news/bin/server" ] || fail "el paquete no trae usr/lib/more-news/bin/server"
 
 # --- Ficha de la tienda e icono -------------------------------------------
-[ -f "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" ] \
-    || fail "el paquete no trae la ficha AppStream (usr/share/metainfo/rss2.metainfo.xml)"
-grep -q '<id>com.dinamicas.rss2.desktop</id>' "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
+[ -f "$WORK/root/usr/share/metainfo/more-news.metainfo.xml" ] \
+    || fail "el paquete no trae la ficha AppStream (usr/share/metainfo/more-news.metainfo.xml)"
+grep -q '<id>com.dinamicas.more-news.desktop</id>' "$WORK/root/usr/share/metainfo/more-news.metainfo.xml" \
     || fail "la ficha AppStream no declara el id esperado"
-grep -q '<launchable type="desktop-id">com.dinamicas.rss2.desktop</launchable>' \
-    "$WORK/root/usr/share/metainfo/rss2.metainfo.xml" \
+grep -q '<launchable type="desktop-id">com.dinamicas.more-news.desktop</launchable>' \
+    "$WORK/root/usr/share/metainfo/more-news.metainfo.xml" \
     || fail "la ficha AppStream no apunta al .desktop de la aplicación"
-[ -f "$WORK/root/usr/share/icons/hicolor/512x512/apps/rss2.png" ] \
-    || fail "falta el icono de 512 px (usr/share/icons/hicolor/512x512/apps/rss2.png)"
-[ -f "$WORK/root/usr/share/applications/com.dinamicas.rss2.desktop" ] \
-    || fail "falta la entrada del menú (usr/share/applications/com.dinamicas.rss2.desktop)"
-[ -f "$WORK/root/usr/lib/systemd/system/rss2-translator@.service" ] \
-    || fail "falta la plantilla rss2-translator@.service (workers del traductor)"
+[ -f "$WORK/root/usr/share/icons/hicolor/512x512/apps/more-news.png" ] \
+    || fail "falta el icono de 512 px (usr/share/icons/hicolor/512x512/apps/more-news.png)"
+[ -f "$WORK/root/usr/share/applications/com.dinamicas.more-news.desktop" ] \
+    || fail "falta la entrada del menú (usr/share/applications/com.dinamicas.more-news.desktop)"
+[ -f "$WORK/root/usr/lib/systemd/system/more-news-translator@.service" ] \
+    || fail "falta la plantilla more-news-translator@.service (workers del traductor)"
 ok "ficha de la tienda, icono y unidades"
 
 # --- PostgreSQL desechable -------------------------------------------------
@@ -94,48 +94,48 @@ if [ ! -f "/usr/share/postgresql/$MAJOR/extension/vector.control" ]; then
 fi
 
 echo "PostgreSQL $MAJOR en el puerto $PORT (datos en $WORK/pgdata)"
-"$PGBIN/initdb" -D "$WORK/pgdata" -U rss -E UTF8 --locale=C.UTF-8 --auth=trust \
+"$PGBIN/initdb" -D "$WORK/pgdata" -U morenews -E UTF8 --locale=C.UTF-8 --auth=trust \
     >"$WORK/initdb.log" 2>&1 || { cat "$WORK/initdb.log"; fail "initdb"; }
 "$PGBIN/pg_ctl" -D "$WORK/pgdata" -l "$WORK/postgres.log" -w \
     -o "-p $PORT -k $WORK -c listen_addresses=127.0.0.1 ${EXTRA[*]}" start >/dev/null \
     || { cat "$WORK/postgres.log"; fail "postgres no arranca"; }
-"$PGBIN/createdb" -h 127.0.0.1 -p "$PORT" -U rss rss
+"$PGBIN/createdb" -h 127.0.0.1 -p "$PORT" -U morenews morenews
 ok "clúster temporal arrancado"
 
 # --- Configuración y esquema del paquete -----------------------------------
 mkdir -p "$WORK/etc" "$WORK/state/logs" "$WORK/state/wiki_images" "$WORK/state/tts_audio"
-cat >"$WORK/etc/rss2.env" <<EOF
+cat >"$WORK/etc/more-news.env" <<EOF
 SERVER_HOST=127.0.0.1
 SERVER_PORT=$HTTP_PORT
 DB_HOST=127.0.0.1
 DB_PORT=$PORT
-DB_NAME=rss
-DB_USER=rss
+DB_NAME=morenews
+DB_USER=morenews
 DB_PASS=smoke
 PG_PASS=smoke
-DATABASE_URL=postgres://rss@127.0.0.1:$PORT/rss?sslmode=disable
+DATABASE_URL=postgres://morenews@127.0.0.1:$PORT/morenews?sslmode=disable
 SECRET_KEY=prueba-de-humo
 REDIS_URL=
-RSS2_DATA_DIR=$WORK/state
+MORENEWS_DATA_DIR=$WORK/state
 WIKI_IMAGES_PATH=$WORK/state/wiki_images
 TTS_AUDIO_PATH=$WORK/state/tts_audio
 TARGET_LANGS=es
 LOG_LEVEL=warn
 EOF
 
-export RSS2_ETC="$WORK/etc"
-export RSS2_LIB="$WORK/root/usr/lib/rss2"
-export RSS2_STATE="$WORK/state"
+export MORENEWS_ETC="$WORK/etc"
+export MORENEWS_LIB="$WORK/root/usr/lib/more-news"
+export MORENEWS_STATE="$WORK/state"
 
-sh "$RSS2_LIB/scripts/apply-schema.sh"
+sh "$MORENEWS_LIB/scripts/apply-schema.sh"
 ok "schema.sql + seed/core.sql aplicados"
-sh "$RSS2_LIB/scripts/seed-feeds.sh"
-FEEDS="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -tAc 'SELECT count(*) FROM feeds')"
+sh "$MORENEWS_LIB/scripts/seed-feeds.sh"
+FEEDS="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -tAc 'SELECT count(*) FROM feeds')"
 [ "$FEEDS" -gt 1000 ] || fail "solo $FEEDS feeds sembrados"
 
 # --- Servidor --------------------------------------------------------------
 echo "arrancando el server del paquete en 127.0.0.1:$HTTP_PORT"
-RSS2_ENV_FILE="$WORK/etc/rss2.env" "$RSS2_LIB/bin/server" >"$WORK/server.log" 2>&1 &
+MORENEWS_ENV_FILE="$WORK/etc/more-news.env" "$MORENEWS_LIB/bin/server" >"$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 
 for _ in $(seq 1 60); do
@@ -161,7 +161,7 @@ mkdir -p "$WORK/www"
 cat >"$WORK/www/feed.xml" <<'XML'
 <?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"><channel>
-<title>Prueba RSS2</title><link>http://127.0.0.1/</link>
+<title>Prueba More News</title><link>http://127.0.0.1/</link>
 <description>feed local de la prueba de humo</description>
 <item>
   <title>Noticia de prueba del paquete .deb</title>
@@ -198,17 +198,17 @@ for _ in $(seq 1 20); do
 done
 curl -fsS --max-time 3 "http://127.0.0.1:$FEED_PORT/feed.xml" >/dev/null 2>&1 \
     || { tail -10 "$WORK/http.log"; fail "el servidor del feed local no responde en 127.0.0.1:$FEED_PORT"; }
-PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -q \
+PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -q \
     -c "DELETE FROM feeds" \
     -c "INSERT INTO feeds (nombre, url, activo) VALUES ('Prueba local', 'http://127.0.0.1:$FEED_PORT/feed.xml', true)" \
     >/dev/null
 
-( set -a; . "$WORK/etc/rss2.env"; set +a; exec "$RSS2_LIB/bin/rss-ingestor" ) \
+( set -a; . "$WORK/etc/more-news.env"; set +a; exec "$MORENEWS_LIB/bin/rss-ingestor" ) \
     >"$WORK/ingestor.log" 2>&1 &
 ING_PID=$!
 NEWS=0
 for _ in $(seq 1 60); do
-    NEWS="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -tAc 'SELECT count(*) FROM noticias' | tr -d '[:space:]')"
+    NEWS="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -tAc 'SELECT count(*) FROM noticias' | tr -d '[:space:]')"
     [ "${NEWS:-0}" -ge 1 ] && break
     kill -0 "$ING_PID" 2>/dev/null || break
     sleep 1
@@ -224,13 +224,13 @@ ING_PID=""
 HTTP_PID=""
 
 for t in app.schema feeds noticias traducciones users; do
-    PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -tAc "SELECT 1 FROM $t LIMIT 1" >/dev/null 2>&1 \
+    PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -tAc "SELECT 1 FROM $t LIMIT 1" >/dev/null 2>&1 \
         || fail "falta la tabla $t"
 done
 ok "tablas del esquema presentes (app.schema, feeds, noticias, traducciones, users)"
 
-VER="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -tAc 'SELECT version FROM app.schema')"
-EXT="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U rss -d rss -tAc "SELECT extversion FROM pg_extension WHERE extname='vector'")"
+VER="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -tAc 'SELECT version FROM app.schema')"
+EXT="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p "$PORT" -U morenews -d morenews -tAc "SELECT extversion FROM pg_extension WHERE extname='vector'")"
 ok "esquema $VER, pgvector $EXT, $FEEDS feeds"
 echo
 echo "Prueba de humo correcta."

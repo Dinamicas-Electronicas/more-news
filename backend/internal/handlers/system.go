@@ -1,4 +1,4 @@
-// RSS2 — panel de sistema para la edición nativa de Windows.
+// More News — panel de sistema para la edición nativa de Windows.
 // Expone estado de traducciones, hardware, GPU y control de los servicios.
 // SPDX-License-Identifier: MIT
 
@@ -23,8 +23,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/db"
 )
 
 type systemServiceDef struct {
@@ -33,26 +33,26 @@ type systemServiceDef struct {
 }
 
 var systemServices = []systemServiceDef{
-	{"RSS2Postgres", "PostgreSQL"},
-	{"RSS2Server", "API + SPA"},
-	{"RSS2Ingestor", "Ingestor RSS"},
-	{"RSS2Scraper", "Scraper de contenido"},
-	{"RSS2Discovery", "Descubrimiento de feeds"},
-	{"RSS2Topics", "Clasificación por topics"},
-	{"RSS2Wiki", "Resúmenes de Wikipedia"},
-	{"RSS2EventClustering", "Agrupación de eventos"},
-	{"RSS2Langdetect", "Detección de idioma"},
-	{"RSS2NER", "Entidades (NER)"},
-	{"RSS2Embeddings", "Embeddings"},
-	{"RSS2Translator", "Traductor NLLB"},
-	{"RSS2TTS", "Noticiario por voz"},
+	{"MoreNewsPostgres", "PostgreSQL"},
+	{"MoreNewsServer", "API + SPA"},
+	{"MoreNewsIngestor", "Ingestor RSS"},
+	{"MoreNewsScraper", "Scraper de contenido"},
+	{"MoreNewsDiscovery", "Descubrimiento de feeds"},
+	{"MoreNewsTopics", "Clasificación por topics"},
+	{"MoreNewsWiki", "Resúmenes de Wikipedia"},
+	{"MoreNewsEventClustering", "Agrupación de eventos"},
+	{"MoreNewsLangdetect", "Detección de idioma"},
+	{"MoreNewsNER", "Entidades (NER)"},
+	{"MoreNewsEmbeddings", "Embeddings"},
+	{"MoreNewsTranslator", "Traductor NLLB"},
+	{"MoreNewsTTS", "Noticiario por voz"},
 }
 
 // Servicios que no se pueden parar desde el API sin dejar la aplicación sin
 // interfaz o sin base de datos.
 var systemProtectedServices = map[string]bool{
-	"RSS2Server":   true,
-	"RSS2Postgres": true,
+	"MoreNewsServer":   true,
+	"MoreNewsPostgres": true,
 }
 
 type systemServiceInfo struct {
@@ -204,7 +204,7 @@ func readGPUInfo() systemGPU {
 		}
 	} else if runtime.GOOS == "linux" {
 		// Edición nativa Linux: basta con el driver (nvidia-smi); cuBLAS y
-		// cuDNN los pone `rss2ctl ai install-nvidia` en el venv del pack.
+		// cuDNN los pone `more-newsctl ai install-nvidia` en el venv del pack.
 		out, err := exec.Command("nvidia-smi", "--query-gpu=name,driver_version,memory.total",
 			"--format=csv,noheader,nounits").Output()
 		if err == nil && strings.TrimSpace(string(out)) != "" {
@@ -217,7 +217,7 @@ func readGPUInfo() systemGPU {
 				g.MemoryMB, _ = strconv.Atoi(strings.TrimSpace(parts[2]))
 				g.Compatible = g.MemoryMB >= 3000
 				g.PackConfigured = true
-				g.InstallHint = "sudo rss2ctl ai install-nvidia"
+				g.InstallHint = "sudo more-newsctl ai install-nvidia"
 				g.PackInstalled = translatorGPUConfigured()
 				if g.PackInstalled {
 					g.PackVersion = "cuda"
@@ -252,9 +252,9 @@ func jsonUnmarshal(data []byte, v any) error {
 }
 
 // translatorGPUConfigured indica si el traductor tiene el drop-in de systemd
-// que lo pasa a CUDA (lo escribe `rss2ctl ai install-nvidia`).
+// que lo pasa a CUDA (lo escribe `more-newsctl ai install-nvidia`).
 func translatorGPUConfigured() bool {
-	_, err := os.Stat("/etc/systemd/system/rss2-translator.service.d/nvidia.conf")
+	_, err := os.Stat("/etc/systemd/system/more-news-translator.service.d/nvidia.conf")
 	return err == nil
 }
 
@@ -263,7 +263,7 @@ func gpuRoot() string {
 	if base == "" {
 		return ""
 	}
-	return filepath.Join(base, "RSS2", "gpu")
+	return filepath.Join(base, "MoreNews", "gpu")
 }
 
 func gpuPackMarkerPath() string {
@@ -275,7 +275,7 @@ func gpuPackMarkerPath() string {
 }
 
 func gpuPackURL() string {
-	if v := strings.TrimSpace(os.Getenv("RSS2_GPU_PACK_URL")); v != "" {
+	if v := strings.TrimSpace(os.Getenv("MORENEWS_GPU_PACK_URL")); v != "" {
 		return v
 	}
 	var v string
@@ -315,7 +315,7 @@ func GetSystemInfo(c *gin.Context) {
 	wWorkers, _ := strconv.Atoi(wWorkersRaw)
 	mode := "native"
 	if runtime.GOOS == "windows" {
-		if queryServiceState("RSS2Translator") == "running" {
+		if queryServiceState("MoreNewsTranslator") == "running" {
 			wStatus = "running"
 		} else {
 			wStatus = "stopped"
@@ -433,8 +433,8 @@ func PostSystemWorkers(c *gin.Context) {
 		}
 		if err := updateTranslatorEnv(env); err != nil {
 			warning = "Configuración guardada, pero no se pudo editar el servicio: " + err.Error()
-		} else if _, err := serviceAction("RSS2Translator", "stop"); err == nil {
-			if _, err := serviceAction("RSS2Translator", "start"); err != nil {
+		} else if _, err := serviceAction("MoreNewsTranslator", "stop"); err == nil {
+			if _, err := serviceAction("MoreNewsTranslator", "start"); err != nil {
 				warning = "Configuración guardada, pero el traductor no arrancó: " + err.Error()
 			}
 		} else {
@@ -446,7 +446,7 @@ func PostSystemWorkers(c *gin.Context) {
 		if _, _, err := ensureTranslatorInstances(req.Workers); err != nil {
 			warning = "Se guardó el número de workers, pero no se pudo aplicar: " + err.Error()
 		} else if req.Type == "gpu" {
-			warning = "Para usar la GPU en Linux ejecuta: sudo rss2ctl ai install-nvidia"
+			warning = "Para usar la GPU en Linux ejecuta: sudo more-newsctl ai install-nvidia"
 		}
 	}
 
@@ -468,7 +468,7 @@ func updateTranslatorEnv(env map[string]string) error {
 	if base == "" {
 		return fmt.Errorf("ProgramData no definido")
 	}
-	path := filepath.Join(base, "RSS2", "services", "RSS2Translator.xml")
+	path := filepath.Join(base, "MoreNews", "services", "MoreNewsTranslator.xml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -500,7 +500,7 @@ func PrepareGPUPack(c *gin.Context) {
 	if url == "" {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error":   "pack_no_configurado",
-			"message": "Define RSS2_GPU_PACK_URL (o config.gpu_pack_url) con la URL del ZIP del pack CUDA/cuDNN.",
+			"message": "Define MORENEWS_GPU_PACK_URL (o config.gpu_pack_url) con la URL del ZIP del pack CUDA/cuDNN.",
 		})
 		return
 	}
@@ -579,7 +579,7 @@ func downloadGPUPack(url string) {
 	}
 	out.Close()
 
-	if want := strings.ToLower(strings.TrimSpace(os.Getenv("RSS2_GPU_PACK_SHA256"))); want != "" {
+	if want := strings.ToLower(strings.TrimSpace(os.Getenv("MORENEWS_GPU_PACK_SHA256"))); want != "" {
 		got := hex.EncodeToString(h.Sum(nil))
 		if got != want {
 			os.Remove(zipPath)
@@ -610,8 +610,8 @@ func downloadGPUPack(url string) {
 		"GPU_PACK_DIR":     dest,
 	}
 	_ = updateTranslatorEnv(env)
-	_, _ = serviceAction("RSS2Translator", "stop")
-	_, _ = serviceAction("RSS2Translator", "start")
+	_, _ = serviceAction("MoreNewsTranslator", "stop")
+	_, _ = serviceAction("MoreNewsTranslator", "start")
 
 	gpuPackState.Lock()
 	gpuPackState.status = "ready"

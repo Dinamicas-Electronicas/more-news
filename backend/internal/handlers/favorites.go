@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -12,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
 	"github.com/gin-gonic/gin"
-	"github.com/rss2/backend/internal/db"
 )
 
 // --- Favorites ---
@@ -520,7 +520,7 @@ func GetListExport(c *gin.Context) {
 	}
 
 	sb.WriteString("\n📊 Total: " + fmt.Sprintf("%d", itemNum-1) + " noticias\n")
-	sb.WriteString("Generado por RSS2 News")
+	sb.WriteString("Generado por More News")
 
 	c.Header("Content-Type", "text/plain; charset=utf-8")
 	c.String(http.StatusOK, sb.String())

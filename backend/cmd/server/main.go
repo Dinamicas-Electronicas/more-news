@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -13,18 +13,18 @@ import (
 	"syscall"
 	"time"
 
+	_ "github.com/Dinamicas-Electronicas/more-news/backend/docs"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/auth"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/cache"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/config"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/handlers"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/logger"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/middleware"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/services"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/sqljobs"
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/webui"
 	"github.com/gin-gonic/gin"
-	_ "github.com/rss2/backend/docs"
-	"github.com/rss2/backend/internal/auth"
-	"github.com/rss2/backend/internal/cache"
-	"github.com/rss2/backend/internal/config"
-	"github.com/rss2/backend/internal/db"
-	"github.com/rss2/backend/internal/handlers"
-	"github.com/rss2/backend/internal/logger"
-	"github.com/rss2/backend/internal/middleware"
-	"github.com/rss2/backend/internal/services"
-	"github.com/rss2/backend/internal/sqljobs"
-	"github.com/rss2/backend/internal/webui"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
@@ -328,7 +328,7 @@ func Main() {
 
 	// Initialize structured logger
 	logLevel := os.Getenv("LOG_LEVEL")
-	logger.Init("rss2-api", logLevel)
+	logger.Init("more-news-api", logLevel)
 	log := logger.GetLogger()
 
 	if err := db.Connect(cfg.DatabaseURL); err != nil {
@@ -365,7 +365,7 @@ func Main() {
 
 	r.GET("/health", func(c *gin.Context) {
 		if webui.Enabled() {
-			c.Header("X-RSS2-Desktop", "1")
+			c.Header("X-MoreNews-Desktop", "1")
 		}
 		c.JSON(200, gin.H{"status": "ok"})
 	})

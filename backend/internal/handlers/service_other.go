@@ -1,12 +1,12 @@
 //go:build !windows
 
-// Control de los servicios de RSS2 en la edición Linux.
+// Control de los servicios de More News en la edición Linux.
 //
-// La edición nativa registra unidades systemd rss2-* y el panel System debe
+// La edición nativa registra unidades systemd more-news-* y el panel System debe
 // poder consultarlas, arrancarlas, pararlas y reiniciarlas, igual que en
 // Windows con el SCM.
 //
-// El API corre como el usuario rss2; /etc/polkit-1/rules.d/49-rss2.rules le
+// El API corre como el usuario morenews; /etc/polkit-1/rules.d/49-more-news.rules le
 // permite gestionar solo sus propias unidades sin pedir contraseña.
 //
 // SPDX-License-Identifier: MIT
@@ -25,19 +25,19 @@ import (
 // linuxUnits traduce los nombres internos (los mismos que usa Windows) a las
 // unidades systemd del paquete.
 var linuxUnits = map[string]string{
-	"RSS2Postgres":        "rss2-postgres",
-	"RSS2Server":          "rss2-server",
-	"RSS2Ingestor":        "rss2-ingestor",
-	"RSS2Scraper":         "rss2-scraper",
-	"RSS2Discovery":       "rss2-discovery",
-	"RSS2Topics":          "rss2-topics",
-	"RSS2Wiki":            "rss2-wiki",
-	"RSS2EventClustering": "rss2-event-clustering",
-	"RSS2Langdetect":      "rss2-langdetect",
-	"RSS2NER":             "rss2-ner",
-	"RSS2Embeddings":      "rss2-embeddings",
-	"RSS2Translator":      "rss2-translator",
-	"RSS2TTS":             "rss2-tts",
+	"MoreNewsPostgres":        "more-news-postgres",
+	"MoreNewsServer":          "more-news-server",
+	"MoreNewsIngestor":        "more-news-ingestor",
+	"MoreNewsScraper":         "more-news-scraper",
+	"MoreNewsDiscovery":       "more-news-discovery",
+	"MoreNewsTopics":          "more-news-topics",
+	"MoreNewsWiki":            "more-news-wiki",
+	"MoreNewsEventClustering": "more-news-event-clustering",
+	"MoreNewsLangdetect":      "more-news-langdetect",
+	"MoreNewsNER":             "more-news-ner",
+	"MoreNewsEmbeddings":      "more-news-embeddings",
+	"MoreNewsTranslator":      "more-news-translator",
+	"MoreNewsTTS":             "more-news-tts",
 }
 
 func linuxUnit(name string) string {
@@ -124,16 +124,16 @@ func controlService(name, action string) (string, error) {
 //
 // La edición Linux trae una unidad por worker:
 //
-//	rss2-translator.service     → worker 1 (TRANSLATOR_ID=1)
-//	rss2-translator@N.service   → workers 2..N (TRANSLATOR_ID=N)
+//	more-news-translator.service     → worker 1 (TRANSLATOR_ID=1)
+//	more-news-translator@N.service   → workers 2..N (TRANSLATOR_ID=N)
 //
 // El número deseado vive en config.translator_workers y el servidor lo
 // reconcilia cada 30 s (StartTranslatorReconciler): así el ajuste sobrevive a
 // reinicios sin necesidad de `systemctl enable` por instancia (polkit solo
 // autoriza org.freedesktop.systemd1.manage-units, no manage-unit-files).
 
-const translatorBaseUnit = "rss2-translator"
-const translatorTemplateUnit = "rss2-translator@"
+const translatorBaseUnit = "more-news-translator"
+const translatorTemplateUnit = "more-news-translator@"
 
 func translatorInstanceUnit(i int) string {
 	if i <= 1 {
@@ -201,7 +201,7 @@ func ensureTranslatorInstances(n int) ([]string, []string, error) {
 		running[instanceNumber(inst.ID)] = inst.State == "running" || inst.State == "starting"
 	}
 	if !running[1] {
-		running[1] = queryServiceState("RSS2Translator") == "running"
+		running[1] = queryServiceState("MoreNewsTranslator") == "running"
 	}
 
 	var started, stopped []string
@@ -238,7 +238,7 @@ func ensureTranslatorInstances(n int) ([]string, []string, error) {
 	// ConditionPathExists: si no hay pack de IA no hay nada que escalar y hay
 	// que decirlo en vez de fingir que hay N workers.
 	if len(started) > 0 && !packReady() {
-		return started, stopped, fmt.Errorf("el pack de IA no está instalado (sudo rss2ctl ai install)")
+		return started, stopped, fmt.Errorf("el pack de IA no está instalado (sudo more-newsctl ai install)")
 	}
 	return started, stopped, nil
 }
@@ -286,9 +286,9 @@ func instanceNumber(id string) int {
 // packReady comprueba que el pack de IA con NLLB está instalado: sin él la
 // unidad del traductor se salta por ConditionPathExists.
 func packReady() bool {
-	base := strings.TrimSpace(os.Getenv("RSS2_DATA_DIR"))
+	base := strings.TrimSpace(os.Getenv("MORENEWS_DATA_DIR"))
 	if base == "" {
-		base = "/var/lib/rss2"
+		base = "/var/lib/more-news"
 	}
 	if _, err := os.Stat(filepath.Join(base, "ai", "venv", "bin", "python")); err != nil {
 		return false

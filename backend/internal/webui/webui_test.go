@@ -13,8 +13,8 @@ func TestRegisterServesSPAAndPreservesNotFound(t *testing.T) {
 	previousAssets := assets
 	t.Cleanup(func() { assets = previousAssets })
 	assets = fstest.MapFS{
-		"index.html":    {Data: []byte("<html>RSS2</html>")},
-		"assets/app.js": {Data: []byte("/* RSS2 */")},
+		"index.html":    {Data: []byte("<html>More News</html>")},
+		"assets/app.js": {Data: []byte("/* More News */")},
 	}
 	router := gin.New()
 	Register(router)

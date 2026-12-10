@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -50,7 +50,7 @@ export function OnboardingPage() {
       <div className="max-w-2xl w-full">
         {/* Header */}
         <div className="text-center mb-8">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">RSS2</h1>
+          <h1 className="text-4xl font-bold text-gray-900 mb-2">More News</h1>
           <p className="text-gray-600">{t('Tu agregador de noticias inteligente')}</p>
         </div>
 
@@ -206,7 +206,7 @@ export function OnboardingPage() {
                   </div>
                 </div>
                 <p className="mt-2 text-xs text-rss-text-secondary">
-                  {t('Asegúrate de que el servidor RSS2 esté ejecutándose en tu teléfono.')}
+                  {t('Asegúrate de que el servidor More News esté ejecutándose en tu teléfono.')}
                 </p>
               </div>
             )}
@@ -228,7 +228,7 @@ export function OnboardingPage() {
         <p className="text-center text-rss-text-secondary text-sm mt-6">
           {serverMode === 'cloud' 
             ? t('El modo cloud requiere una suscripción activa.')
-            : t('El modo local requiere tener RSS2 Server instalado en tu dispositivo.')}
+            : t('El modo local requiere tener More News Server instalado en tu dispositivo.')}
         </p>
       </div>
     </div>

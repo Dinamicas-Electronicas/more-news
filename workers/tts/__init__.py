@@ -1,8 +1,8 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
-"""Subsistema de sintesis de voz (TTS) de RSS2.
+"""Subsistema de sintesis de voz (TTS) de More News.
 
 Modulos:
 

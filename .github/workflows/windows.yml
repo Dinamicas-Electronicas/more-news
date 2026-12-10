@@ -1,9 +1,9 @@
-# RSS2 — instalador Windows (MSI) todo-en-uno.
+# More News — instalador Windows (MSI) todo-en-uno.
 #
 # Construye binarios Go nativos (con la SPA embebida), PostgreSQL portable,
 # pgvector compilado con MSVC y el MSI con WiX. El MSI es 100 % declarativo:
-# instala los ficheros y el servicio RSS2Bootstrap, que en el primer arranque
-# ejecuta bin\rss2ctl.exe (motor Go) para inicializar la base y los servicios.
+# instala los ficheros y el servicio MoreNewsBootstrap, que en el primer arranque
+# ejecuta bin\more-newsctl.exe (motor Go) para inicializar la base y los servicios.
 #
 # Al empujar un tag `v*` (o a mano con publish_release) el MSI se publica como
 # GitHub Release junto a su SHA-256. Con un certificado configurado en los
@@ -78,28 +78,28 @@ jobs:
         id: ver
         shell: pwsh
         env:
-          RSS2_BUILD_REF: ${{ github.ref_name }}
-          RSS2_REF_TYPE: ${{ github.ref_type }}
-          RSS2_INPUT_VERSION: ${{ inputs.version }}
-          RSS2_PUBLISH: ${{ inputs.publish_release }}
+          MORENEWS_BUILD_REF: ${{ github.ref_name }}
+          MORENEWS_REF_TYPE: ${{ github.ref_type }}
+          MORENEWS_INPUT_VERSION: ${{ inputs.version }}
+          MORENEWS_PUBLISH: ${{ inputs.publish_release }}
         run: |
           # El ProductVersion de un MSI solo admite X.Y.Z: los tags con sufijo
           # (-rc1) se rechazan para que la versión del release y la del MSI no
           # se desincronicen.
           $v = ''
-          if ($env:RSS2_REF_TYPE -eq 'tag') {
-            if ($env:RSS2_BUILD_REF -notmatch '^v(\d+\.\d+\.\d+)$') {
-              throw "El tag $($env:RSS2_BUILD_REF) debe ser vX.Y.Z (sin sufijos) para generar el MSI."
+          if ($env:MORENEWS_REF_TYPE -eq 'tag') {
+            if ($env:MORENEWS_BUILD_REF -notmatch '^v(\d+\.\d+\.\d+)$') {
+              throw "El tag $($env:MORENEWS_BUILD_REF) debe ser vX.Y.Z (sin sufijos) para generar el MSI."
             }
             $v = $Matches[1]
           }
-          if (-not $v -and $env:RSS2_INPUT_VERSION) {
-            if ($env:RSS2_INPUT_VERSION -notmatch '^\d+\.\d+\.\d+$') {
-              throw "version debe ser X.Y.Z (recibido: $($env:RSS2_INPUT_VERSION))."
+          if (-not $v -and $env:MORENEWS_INPUT_VERSION) {
+            if ($env:MORENEWS_INPUT_VERSION -notmatch '^\d+\.\d+\.\d+$') {
+              throw "version debe ser X.Y.Z (recibido: $($env:MORENEWS_INPUT_VERSION))."
             }
-            $v = $env:RSS2_INPUT_VERSION
+            $v = $env:MORENEWS_INPUT_VERSION
           }
-          if (-not $v -and $env:RSS2_PUBLISH -eq 'true' -and $env:RSS2_REF_TYPE -ne 'tag') {
+          if (-not $v -and $env:MORENEWS_PUBLISH -eq 'true' -and $env:MORENEWS_REF_TYPE -ne 'tag') {
             throw 'publish_release requiere un tag v* o el campo version (X.Y.Z).'
           }
           if (-not $v) { $v = '1.0.0' }
@@ -157,46 +157,46 @@ jobs:
       - name: Construir el MSI
         shell: pwsh
         env:
-          RSS2_BUILD_VERSION: ${{ steps.ver.outputs.version }}
-          RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
-          RSS2_BUILD_AI: ${{ inputs.with_ai }}
-          RSS2_BUILD_TTS: ${{ inputs.with_tts }}
-          RSS2_REF_TYPE: ${{ github.ref_type }}
-          RSS2_WEBVIEW2_CAB: ${{ vars.RSS2_WEBVIEW2_CAB }}
-          RSS2_WEBVIEW2_SHA256: ${{ vars.RSS2_WEBVIEW2_SHA256 }}
+          MORENEWS_BUILD_VERSION: ${{ steps.ver.outputs.version }}
+          MORENEWS_BUILD_DESKTOP: ${{ inputs.with_desktop }}
+          MORENEWS_BUILD_AI: ${{ inputs.with_ai }}
+          MORENEWS_BUILD_TTS: ${{ inputs.with_tts }}
+          MORENEWS_REF_TYPE: ${{ github.ref_type }}
+          MORENEWS_WEBVIEW2_CAB: ${{ vars.MORENEWS_WEBVIEW2_CAB }}
+          MORENEWS_WEBVIEW2_SHA256: ${{ vars.MORENEWS_WEBVIEW2_SHA256 }}
         run: |
-          $desktop = $env:RSS2_BUILD_DESKTOP -eq 'true'
+          $desktop = $env:MORENEWS_BUILD_DESKTOP -eq 'true'
           # En un tag, si el repositorio tiene configurada la CAB de WebView2,
           # se publica la edición de escritorio; si no, el núcleo (SPA en el
           # navegador), que no necesita la CAB. Las ejecuciones manuales
           # respetan el input with_desktop.
-          $hasCab = $env:RSS2_WEBVIEW2_CAB -and $env:RSS2_WEBVIEW2_SHA256
-          if (-not $desktop -and $env:RSS2_REF_TYPE -eq 'tag' -and $hasCab) {
+          $hasCab = $env:MORENEWS_WEBVIEW2_CAB -and $env:MORENEWS_WEBVIEW2_SHA256
+          if (-not $desktop -and $env:MORENEWS_REF_TYPE -eq 'tag' -and $hasCab) {
             $desktop = $true
           }
-          $tts = $env:RSS2_BUILD_TTS -eq 'true'
-          $ai = $tts -or ($env:RSS2_BUILD_AI -eq 'true')
+          $tts = $env:MORENEWS_BUILD_TTS -eq 'true'
+          $ai = $tts -or ($env:MORENEWS_BUILD_AI -eq 'true')
           # -SkipInstaller omite el .exe de Inno: aquí solo se publica el MSI.
-          .\windows\build.ps1 -Version $env:RSS2_BUILD_VERSION -WithAI:$ai -WithTTS:$tts `
+          .\windows\build.ps1 -Version $env:MORENEWS_BUILD_VERSION -WithAI:$ai -WithTTS:$tts `
             -CoreOnly:(-not $desktop) -Msi -SkipInstaller
 
       - name: Instalar y verificar el MSI en el runner
         shell: pwsh
         env:
-          RSS2_BUILD_DESKTOP: ${{ inputs.with_desktop }}
-          RSS2_REF_TYPE: ${{ github.ref_type }}
-          RSS2_WEBVIEW2_CAB: ${{ vars.RSS2_WEBVIEW2_CAB }}
-          RSS2_WEBVIEW2_SHA256: ${{ vars.RSS2_WEBVIEW2_SHA256 }}
+          MORENEWS_BUILD_DESKTOP: ${{ inputs.with_desktop }}
+          MORENEWS_REF_TYPE: ${{ github.ref_type }}
+          MORENEWS_WEBVIEW2_CAB: ${{ vars.MORENEWS_WEBVIEW2_CAB }}
+          MORENEWS_WEBVIEW2_SHA256: ${{ vars.MORENEWS_WEBVIEW2_SHA256 }}
         run: |
-          $desktop = $env:RSS2_BUILD_DESKTOP -eq 'true'
-          $hasCab = $env:RSS2_WEBVIEW2_CAB -and $env:RSS2_WEBVIEW2_SHA256
-          if (-not $desktop -and $env:RSS2_REF_TYPE -eq 'tag' -and $hasCab) {
+          $desktop = $env:MORENEWS_BUILD_DESKTOP -eq 'true'
+          $hasCab = $env:MORENEWS_WEBVIEW2_CAB -and $env:MORENEWS_WEBVIEW2_SHA256
+          if (-not $desktop -and $env:MORENEWS_REF_TYPE -eq 'tag' -and $hasCab) {
             $desktop = $true
           }
-          $msi = Get-ChildItem dist/windows -Filter 'RSS2-*.msi' | Select-Object -First 1
+          $msi = Get-ChildItem dist/windows -Filter 'MoreNews-*.msi' | Select-Object -First 1
           if (-not $msi) { throw 'No se generó ningún MSI.' }
-          $appDir = Join-Path $env:ProgramFiles 'RSS2'
-          $logPath = Join-Path $env:RUNNER_TEMP 'rss2-msi.log'
+          $appDir = Join-Path $env:ProgramFiles 'MoreNews'
+          $logPath = Join-Path $env:RUNNER_TEMP 'more-news-msi.log'
 
           $install = Start-Process msiexec.exe -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList "/i `"$($msi.FullName)`" /qn /norestart /l*v `"$logPath`""
@@ -205,7 +205,7 @@ jobs:
             throw "msiexec /i terminó con código $($install.ExitCode)."
           }
 
-          # El MSI no ejecuta nada: arranca el servicio RSS2Bootstrap, que
+          # El MSI no ejecuta nada: arranca el servicio MoreNewsBootstrap, que
           # inicializa PostgreSQL/servicios en segundo plano. Hay que esperar.
           $ready = $false
           $deadline = (Get-Date).AddMinutes(15)
@@ -217,49 +217,49 @@ jobs:
             Start-Sleep -Seconds 5
           }
           if (-not $ready) {
-            foreach ($dir in @((Join-Path $appDir 'bootstrap'), (Join-Path $env:ProgramData 'RSS2\logs'))) {
+            foreach ($dir in @((Join-Path $appDir 'bootstrap'), (Join-Path $env:ProgramData 'MoreNews\logs'))) {
               Get-ChildItem $dir -Filter '*.log' -ErrorAction SilentlyContinue | ForEach-Object {
                 Write-Host "--- $($_.FullName)"
                 Get-Content $_.FullName -Tail 80 | Write-Host
               }
             }
-            throw 'RSS2 no respondió en /health: la inicialización del primer arranque falló.'
+            throw 'More News no respondió en /health: la inicialización del primer arranque falló.'
           }
 
-          # /health aparece antes de que rss2ctl termine de escribir el marcador
+          # /health aparece antes de que more-newsctl termine de escribir el marcador
           # y de dejar el bootstrap en Manual; se espera para que la prueba sea
           # determinista.
-          $okFile = Join-Path $env:ProgramData 'RSS2\install-ok.txt'
+          $okFile = Join-Path $env:ProgramData 'MoreNews\install-ok.txt'
           $okDeadline = (Get-Date).AddMinutes(5)
           while (-not (Test-Path $okFile) -and (Get-Date) -lt $okDeadline) { Start-Sleep -Seconds 2 }
-          if (-not (Test-Path $okFile)) { throw 'rss2ctl no escribió install-ok.txt.' }
+          if (-not (Test-Path $okFile)) { throw 'more-newsctl no escribió install-ok.txt.' }
 
           # El motor Go verifica /health, el esquema y los servicios.
-          & (Join-Path $appDir 'bin\rss2ctl.exe') verify --app-dir $appDir
-          if ($LASTEXITCODE -ne 0) { throw 'rss2ctl verify falló.' }
+          & (Join-Path $appDir 'bin\more-newsctl.exe') verify --app-dir $appDir
+          if ($LASTEXITCODE -ne 0) { throw 'more-newsctl verify falló.' }
 
           if ($desktop) {
-            $app = Start-Process -FilePath (Join-Path $appDir 'RSS2.exe') -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
+            $app = Start-Process -FilePath (Join-Path $appDir 'MoreNews.exe') -ArgumentList '--smoke-test' -PassThru -WindowStyle Hidden
             if (-not $app.WaitForExit(75000)) {
               Stop-Process -InputObject $app -Force
-              throw 'RSS2 Desktop superó el tiempo de espera.'
+              throw 'More News Desktop superó el tiempo de espera.'
             }
-            if ($app.ExitCode -ne 0) { throw "RSS2 Desktop terminó con código $($app.ExitCode)." }
+            if ($app.ExitCode -ne 0) { throw "More News Desktop terminó con código $($app.ExitCode)." }
           }
 
           # Desinstalar también se prueba: servicios fuera y ficheros borrados,
-          # conservando C:\ProgramData\RSS2.
-          $uninstallLog = Join-Path $env:RUNNER_TEMP 'rss2-msi-uninstall.log'
+          # conservando C:\ProgramData\MoreNews.
+          $uninstallLog = Join-Path $env:RUNNER_TEMP 'more-news-msi-uninstall.log'
           $uninstall = Start-Process msiexec.exe -Wait -PassThru -WindowStyle Hidden `
             -ArgumentList "/x `"$($msi.FullName)`" /qn /norestart /l*v `"$uninstallLog`""
           if ($uninstall.ExitCode -ne 0) {
             Get-Content $uninstallLog -Tail 120 | Write-Host
             throw "msiexec /x terminó con código $($uninstall.ExitCode)."
           }
-          $left = @(Get-Service -Name 'RSS2*' -ErrorAction SilentlyContinue)
+          $left = @(Get-Service -Name 'More News*' -ErrorAction SilentlyContinue)
           if ($left.Count -gt 0) { throw "Quedaron servicios: $($left.Name -join ', ')" }
           if (Test-Path (Join-Path $appDir 'bin\server.exe')) { throw 'Quedaron ficheros de la aplicación.' }
-          if (-not (Test-Path (Join-Path $env:ProgramData 'RSS2\rss2.env'))) {
+          if (-not (Test-Path (Join-Path $env:ProgramData 'MoreNews\more-news.env'))) {
             throw 'La desinstalación borró los datos (debe conservarlos).'
           }
 
@@ -269,10 +269,10 @@ jobs:
       - name: Firmar el MSI (opcional)
         shell: pwsh
         env:
-          RSS2_SIGN_PFX_BASE64: ${{ secrets.RSS2_SIGN_PFX_BASE64 }}
-          RSS2_SIGN_PFX_PASSWORD: ${{ secrets.RSS2_SIGN_PFX_PASSWORD }}
+          MORENEWS_SIGN_PFX_BASE64: ${{ secrets.MORENEWS_SIGN_PFX_BASE64 }}
+          MORENEWS_SIGN_PFX_PASSWORD: ${{ secrets.MORENEWS_SIGN_PFX_PASSWORD }}
         run: |
-          if (-not $env:RSS2_SIGN_PFX_BASE64) {
+          if (-not $env:MORENEWS_SIGN_PFX_BASE64) {
             Write-Warning 'Sin certificado de firma: el MSI se publica sin firmar y SmartScreen puede avisar.'
             exit 0
           }
@@ -282,11 +282,11 @@ jobs:
               Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
           }
           if (-not $signtool) { throw 'No se encontró signtool.exe.' }
-          $pfx = Join-Path $env:RUNNER_TEMP 'rss2-sign.pfx'
+          $pfx = Join-Path $env:RUNNER_TEMP 'more-news-sign.pfx'
           try {
-            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:RSS2_SIGN_PFX_BASE64))
-            Get-ChildItem dist/windows -Filter 'RSS2-*.msi' | ForEach-Object {
-              & $signtool sign /fd SHA256 /f $pfx /p $env:RSS2_SIGN_PFX_PASSWORD `
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:MORENEWS_SIGN_PFX_BASE64))
+            Get-ChildItem dist/windows -Filter 'MoreNews-*.msi' | ForEach-Object {
+              & $signtool sign /fd SHA256 /f $pfx /p $env:MORENEWS_SIGN_PFX_PASSWORD `
                 /tr http://timestamp.digicert.com /td SHA256 $_.FullName
               if ($LASTEXITCODE -ne 0) { throw "No se pudo firmar $($_.Name)." }
             }
@@ -299,7 +299,7 @@ jobs:
       - name: Checksum
         shell: pwsh
         run: |
-          $msis = @(Get-ChildItem dist/windows/RSS2-*.msi)
+          $msis = @(Get-ChildItem dist/windows/MoreNews-*.msi)
           if (-not $msis) { throw 'No se generó ningún MSI.' }
           $lines = foreach ($msi in $msis) {
             $h = (Get-FileHash -Algorithm SHA256 $msi.FullName).Hash.ToLower()
@@ -310,14 +310,14 @@ jobs:
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: RSS2-Windows-MSI
-          path: dist/windows/RSS2-*.msi
+          name: MoreNews-Windows-MSI
+          path: dist/windows/MoreNews-*.msi
           if-no-files-found: error
 
       - name: Subir checksums
         uses: actions/upload-artifact@v4
         with:
-          name: RSS2-Windows-SHA256
+          name: MoreNews-Windows-SHA256
           path: dist/windows/SHA256SUMS.txt
           if-no-files-found: error
 
@@ -340,19 +340,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RSS2-Windows-MSI
+          name: MoreNews-Windows-MSI
           path: release
 
       - uses: actions/download-artifact@v4
         with:
-          name: RSS2-Windows-SHA256
+          name: MoreNews-Windows-SHA256
           path: release
 
       - name: Comprobar el límite de GitHub Releases
         run: |
           # GitHub rechaza assets de 2 GiB o más. La variante con IA supera ese
           # tamaño: hay que publicarla en otro host.
-          for f in release/RSS2-*.msi; do
+          for f in release/MoreNews-*.msi; do
             size=$(stat -c%s "$f")
             if [ "$size" -ge 2147483648 ]; then
               echo "::error::$f pesa $size bytes; GitHub Releases admite como máximo 2 GiB por asset."
@@ -366,10 +366,10 @@ jobs:
           # En un tag se reutiliza el tag que disparó el workflow; en una
           # ejecución manual se crea v<versión> desde el commit actual.
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.installer.outputs.version) }}
-          name: RSS2 ${{ needs.installer.outputs.version }}
+          name: More News ${{ needs.installer.outputs.version }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            release/RSS2-*.msi
+            release/MoreNews-*.msi
             release/SHA256SUMS.txt

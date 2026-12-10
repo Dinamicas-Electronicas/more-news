@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -110,7 +110,7 @@ export function Layout() {
             <div className="flex items-center">
               <Link to="/" className="flex items-center gap-2">
                 <Rss className="h-8 w-8 text-primary-600" />
-                <span className="text-xl font-bold text-gray-900">RSS2</span>
+                <span className="text-xl font-bold text-gray-900">More News</span>
               </Link>
               <div className="hidden sm:flex ml-10 space-x-8">
                 <Link to="/" className="flex items-center gap-2 text-gray-600 hover:text-primary-600 transition-colors">

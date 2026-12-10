@@ -1,4 +1,4 @@
-# RSS2 — construye el "AI pack" para Windows (Python embeddable + modelos).
+# More News — construye el "AI pack" para Windows (Python embeddable + modelos).
 #
 #   powershell -ExecutionPolicy Bypass -File windows\build-ai.ps1
 #   ... -WithTTS                      # anade MeloTTS/Chatterbox/OpenVoice
@@ -173,8 +173,8 @@ if ($WithTTS) {
     $git = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
     $bash = Join-Path (Split-Path -Parent (Split-Path -Parent $git)) 'bin\bash.exe'
     if (-not (Test-Path -LiteralPath $bash)) { throw 'No se encontro Git Bash para preparar los pesos de TTS.' }
-    $env:RSS2_TTS_MODELS_DIR = $Models.Replace('\', '/')
-    $env:RSS2_TTS_NATIVE_BUILD = '1'
+    $env:MORENEWS_TTS_MODELS_DIR = $Models.Replace('\', '/')
+    $env:MORENEWS_TTS_NATIVE_BUILD = '1'
     $env:HF_HOME = Join-Path $Models 'hf'
     $env:NLTK_DATA = Join-Path $Models 'nltk'
     Push-Location $Root

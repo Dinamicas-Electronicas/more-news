@@ -1,6 +1,6 @@
-# RSS2 en Windows (edición nativa)
+# More News en Windows (edición nativa)
 
-Para una introducción sin tecnicismos: [`QUE-ES-RSS2.md`](QUE-ES-RSS2.md) y el
+Para una introducción sin tecnicismos: [`QUE-ES-MORE-NEWS.md`](QUE-ES-MORE-NEWS.md) y el
 [`README`](../README.md).
 
 **Estado**: integración en curso. El núcleo (API, SPA embebida, PostgreSQL,
@@ -18,14 +18,14 @@ la edición Linux.
 
 | Ruta | Contenido |
 |---|---|
-| `C:\Program Files\RSS2\` | binarios (`bin\`), PostgreSQL portable (`pgsql\`), AI pack (`ai\`), runtime WebView2 privado (`webview2\`), `database\`, `feeds.csv`, scripts de mantenimiento |
-| `C:\ProgramData\RSS2\` | `pgdata\` (**no borrar**), `services\` (XML de WinSW), `logs\`, `rss2.env`, `wiki_images\`, `tts_audio\`, `tts_voices\`, `tts_tmp\`, `models\`, `install-ok.txt` |
-| `%LOCALAPPDATA%\RSS2\WebView2\` | perfil del navegador embebido (por usuario) |
+| `C:\Program Files\MoreNews\` | binarios (`bin\`), PostgreSQL portable (`pgsql\`), AI pack (`ai\`), runtime WebView2 privado (`webview2\`), `database\`, `feeds.csv`, scripts de mantenimiento |
+| `C:\ProgramData\MoreNews\` | `pgdata\` (**no borrar**), `services\` (XML de WinSW), `logs\`, `more-news.env`, `wiki_images\`, `tts_audio\`, `tts_voices\`, `tts_tmp\`, `models\`, `install-ok.txt` |
+| `%LOCALAPPDATA%\MoreNews\WebView2\` | perfil del navegador embebido (por usuario) |
 
-Servicios (`services.msc`): `RSS2Postgres`, `RSS2Server`, `RSS2Ingestor`,
-`RSS2Scraper`, `RSS2Discovery`, `RSS2Topics`, `RSS2Wiki`, `RSS2EventClustering`
-y, con AI pack, `RSS2Langdetect`, `RSS2NER`, `RSS2Embeddings`, `RSS2Translator`
-(más `RSS2TTS` si se construyó con `-WithTTS`). Los envoltorios son de WinSW:
+Servicios (`services.msc`): `MoreNewsPostgres`, `MoreNewsServer`, `MoreNewsIngestor`,
+`MoreNewsScraper`, `MoreNewsDiscovery`, `MoreNewsTopics`, `MoreNewsWiki`, `MoreNewsEventClustering`
+y, con AI pack, `MoreNewsLangdetect`, `MoreNewsNER`, `MoreNewsEmbeddings`, `MoreNewsTranslator`
+(más `MoreNewsTTS` si se construyó con `-WithTTS`). Los envoltorios son de WinSW:
 un `.exe` normal no implementa el protocolo del SCM y `New-Service` falla con el
 error 1053.
 
@@ -45,7 +45,7 @@ encendida.
 | 18081–18085 | 127.0.0.1 | `/health` de los workers Go |
 
 No se abre ningún puerto en la LAN ni se crean reglas de firewall. El API
-escucha en loopback porque `rss2.env` fija `SERVER_HOST=127.0.0.1`; con la
+escucha en loopback porque `more-news.env` fija `SERVER_HOST=127.0.0.1`; con la
 variable vacía escucha en todas las interfaces (solo recomendable detrás de un
 proxy).
 
@@ -73,26 +73,26 @@ global).
 .\windows\build.ps1 -CoreOnly -WithAI:$false
 
 # Instalador online (~2 MB) con componentes descargables y manifiesto
-.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/rss2/1.0.0
+.\windows\build-online.ps1 -Version 1.0.0 -BaseUrl https://mi-cdn/more-news/1.0.0
 ```
 
 > Nota (2026-11-25): el Setup online de `dist\windows` es anterior al layout
-> versionado (`versions\<v>` + junction `current`) y al motor `rss2ctl`;
+> versionado (`versions\<v>` + junction `current`) y al motor `more-newsctl`;
 > regenéralo con `windows\build-online.ps1` antes de publicar. `dist\` no se
 > versiona: es salida de build.
 
-Salidas: `dist\windows\RSS2-Desktop-<versión>-x64.msi` (escritorio),
-`dist\windows\RSS2-Core-<versión>-x64.msi` (núcleo interno), además de los
-`RSS2-Setup-*.exe` de Inno si no se pasa `-SkipInstaller`.
+Salidas: `dist\windows\MoreNews-Desktop-<versión>-x64.msi` (escritorio),
+`dist\windows\MoreNews-Core-<versión>-x64.msi` (núcleo interno), además de los
+`MoreNews-Setup-*.exe` de Inno si no se pasa `-SkipInstaller`.
 
 ### Instalación del MSI
 
-El MSI copia los ficheros de forma declarativa en `C:\Program Files\RSS2`; no
-ejecuta `install.ps1`. Un *custom action* lanza `bin\rss2ctl.exe` (motor Go,
-sin PowerShell), que genera `rss2.env`, inicializa PostgreSQL, aplica
+El MSI copia los ficheros de forma declarativa en `C:\Program Files\MoreNews`; no
+ejecuta `install.ps1`. Un *custom action* lanza `bin\more-newsctl.exe` (motor Go,
+sin PowerShell), que genera `more-news.env`, inicializa PostgreSQL, aplica
 `database\schema.sql` + semilla, registra los servicios WinSW y espera a
-`/health`. Al desinstalar, `rss2ctl` para y elimina los servicios y el MSI
-borra los ficheros; `C:\ProgramData\RSS2` se conserva.
+`/health`. Al desinstalar, `more-newsctl` para y elimina los servicios y el MSI
+borra los ficheros; `C:\ProgramData\MoreNews` se conserva.
 
 ### Publicación automática (GitHub Actions)
 
@@ -105,9 +105,9 @@ git push origin v1.2.3
 ```
 
 El tag debe ser `vX.Y.Z` (el `ProductVersion` de un MSI no admite sufijos como
-`-rc1`). El release recibe `RSS2-*.msi` + `SHA256SUMS.txt` como assets. Si el
-repositorio tiene configuradas las variables `RSS2_WEBVIEW2_CAB` y
-`RSS2_WEBVIEW2_SHA256` (Settings → Secrets and variables → Actions →
+`-rc1`). El release recibe `MoreNews-*.msi` + `SHA256SUMS.txt` como assets. Si el
+repositorio tiene configuradas las variables `MORENEWS_WEBVIEW2_CAB` y
+`MORENEWS_WEBVIEW2_SHA256` (Settings → Secrets and variables → Actions →
 Variables) se construye la edición de escritorio; si no, el núcleo con la SPA
 en el navegador.
 
@@ -122,7 +122,7 @@ SmartScreen decide por reputación y firma del binario descargado, no por el
 formato. Para que un MSI descargado no muestre el aviso hay que firmarlo con un
 certificado de firma de código (Authenticode); uno EV da reputación inmediata.
 El workflow firma el MSI automáticamente si existen los secretos
-`RSS2_SIGN_PFX_BASE64` (PFX en base64) y `RSS2_SIGN_PFX_PASSWORD`; sin ellos el
+`MORENEWS_SIGN_PFX_BASE64` (PFX en base64) y `MORENEWS_SIGN_PFX_PASSWORD`; sin ellos el
 release se publica sin firmar.
 
 > Un MSI con el pack de IA completo pesa ~2,2-2,6 GB y **supera el límite de
@@ -147,39 +147,39 @@ cd backend; go test ./...               # incluye la SPA embebida (-tags webui e
 El workflow `.github/workflows/windows.yml` se lanza a mano o con un tag `v*`:
 comprueba paridad de `textclean`, pruebas de los dos módulos Go y la SPA
 embebida, construye el MSI, lo instala en el runner, ejecuta
-`rss2ctl verify` (y `RSS2.exe --smoke-test` en la edición de escritorio),
+`more-newsctl verify` (y `MoreNews.exe --smoke-test` en la edición de escritorio),
 lo desinstala para comprobar servicios/ficheros y publica el `.msi` con su
 SHA-256.
 
 ## Instalación, actualización y desinstalación
 
 El MSI es **100 % declarativo**: no contiene *custom actions* ni ejecuta
-scripts. Copia los ficheros en `C:\Program Files\RSS2`, crea los accesos
-directos y registra el servicio **`RSS2Bootstrap`** (WinSW, LocalSystem,
+scripts. Copia los ficheros en `C:\Program Files\MoreNews`, crea los accesos
+directos y registra el servicio **`MoreNewsBootstrap`** (WinSW, LocalSystem,
 Automático). Windows Installer lo arranca al terminar (`ServiceControl
-Start="install"`) y ese servicio ejecuta `bin\rss2ctl.exe` (motor Go, sin
+Start="install"`) y ese servicio ejecuta `bin\more-newsctl.exe` (motor Go, sin
 PowerShell), que:
 
-1. crea `%ProgramData%\RSS2` con ACL restringida (SYSTEM, Administradores y
+1. crea `%ProgramData%\MoreNews` con ACL restringida (SYSTEM, Administradores y
    NetworkService) y genera contraseña de PostgreSQL y `SECRET_KEY`
-   (`rss2.env`); en una reinstalación conserva las credenciales existentes;
+   (`more-news.env`); en una reinstalación conserva las credenciales existentes;
 2. `initdb` con `scram-sha-256`, UTF-8 y locale `C`, `listen_addresses=127.0.0.1`
    y puerto 55432;
-3. registra `RSS2Postgres` y espera a que acepte conexiones;
-4. crea la base `rss` y aplica el **esquema monolítico** (`database\schema.sql` + semilla)
+3. registra `MoreNewsPostgres` y espera a que acepte conexiones;
+4. crea la base `morenews` y aplica el **esquema monolítico** (`database\schema.sql` + semilla)
    solo si `app.schema` no existe (en upgrades se conserva);
 5. siembra `feeds.csv` si la tabla `feeds` está vacía;
 6. activa las feature flags de los trabajos SQL disponibles;
-7. escribe `rss2.env` y registra cada servicio con WinSW;
+7. escribe `more-news.env` y registra cada servicio con WinSW;
 8. espera `http://127.0.0.1:8080/health`, escribe `install-ok.txt` y deja
-   `RSS2Bootstrap` en **Manual** para no repetir la inicialización en cada
+   `MoreNewsBootstrap` en **Manual** para no repetir la inicialización en cada
    arranque (los servicios de la aplicación son Automáticos).
 
 El MSI no espera a que termine la inicialización: `Start="install"` solo pide
 al SCM que arranque el servicio. Si falla, el diagnóstico queda en
-`bootstrap\RSS2Bootstrap.*.log` y en `%ProgramData%\RSS2\logs`. Al
+`bootstrap\MoreNewsBootstrap.*.log` y en `%ProgramData%\MoreNews\logs`. Al
 desinstalar, el propio MSI para y elimina los servicios (`ServiceControl`) y
-borra los ficheros; `C:\ProgramData\RSS2` se conserva.
+borra los ficheros; `C:\ProgramData\MoreNews` se conserva.
 
 Si quieres que el instalador **ni siquiera pida arrancar** el servicio de
 bootstrap (cero ejecución durante la instalación), compila con
@@ -193,34 +193,34 @@ Reparar o actualizar sin instalador (como administrador):
 
 ```powershell
 # Instalación MSI (motor Go)
-& "C:\Program Files\RSS2\bin\rss2ctl.exe" install --in-place --app-dir "C:\Program Files\RSS2"
+& "C:\Program Files\MoreNews\bin\more-newsctl.exe" install --in-place --app-dir "C:\Program Files\MoreNews"
 
 # Instalación legacy de Inno Setup
-powershell -ExecutionPolicy Bypass -File "C:\Program Files\RSS2\install.ps1" -AppDir "C:\Program Files\RSS2"
+powershell -ExecutionPolicy Bypass -File "C:\Program Files\MoreNews\install.ps1" -AppDir "C:\Program Files\MoreNews"
 ```
 
-Conserva `pgdata`, `rss2.env`, la contraseña y `SECRET_KEY`; si `app.schema`
+Conserva `pgdata`, `more-news.env`, la contraseña y `SECRET_KEY`; si `app.schema`
 existe, conserva el esquema y vuelve a registrar los servicios. Si la base no
-tiene `app.schema`, el script pide desinstalar y borrar `%ProgramData%\RSS2`.
+tiene `app.schema`, el script pide desinstalar y borrar `%ProgramData%\MoreNews`.
 
-Desinstalar conserva `%ProgramData%\RSS2` (base de datos, configuración y
+Desinstalar conserva `%ProgramData%\MoreNews` (base de datos, configuración y
 audios). Borrar esa carpeta equivale a empezar de cero.
 
 ## Identidad de los servicios y secretos
 
 Los servicios de la aplicación se registran como `NT AUTHORITY\NetworkService`,
 no como `LocalSystem` (que es como los registraba la primera versión del
-instalador). `RSS2Postgres` se queda con la cuenta que le da `pg_ctl register`
+instalador). `MoreNewsPostgres` se queda con la cuenta que le da `pg_ctl register`
 (LocalSystem): cambiarla exige desregistrar el servicio con la base en marcha y
 no aporta nada, porque el proceso solo lee y escribe en `pgdata`.
 
 Con esa cuenta:
 
-- lectura sobre `C:\Program Files\RSS2` y escritura solo en `ai\models`;
-- lectura/escritura sobre `%ProgramData%\RSS2` (base, logs, audios);
-- `SECRET_KEY` y `TTS_API_KEY` **solo** llegan a `RSS2Server` y `RSS2TTS`; el
+- lectura sobre `C:\Program Files\MoreNews` y escritura solo en `ai\models`;
+- lectura/escritura sobre `%ProgramData%\MoreNews` (base, logs, audios);
+- `SECRET_KEY` y `TTS_API_KEY` **solo** llegan a `MoreNewsServer` y `MoreNewsTTS`; el
   resto de servicios no los ven en su entorno;
-- `RSS2_ENV_FILE` (ruta a `rss2.env`) solo la recibe `RSS2Server`, como vía de
+- `MORENEWS_ENV_FILE` (ruta a `more-news.env`) solo la recibe `MoreNewsServer`, como vía de
   reparación manual. Los workers reciben su configuración del XML de WinSW.
 
 Si un equipo concreto no puede arrancar los servicios con esa cuenta,
@@ -230,15 +230,15 @@ servicio. Es una degradación explícita, no el comportamiento por defecto.
 
 ## Logs y diagnóstico en cuenta estándar
 
-`%ProgramData%\RSS2\logs` y `install-ok.txt` son legibles por cualquier usuario
-local; `rss2.env` y `pgdata` solo por SYSTEM, Administradores y NetworkService.
+`%ProgramData%\MoreNews\logs` y `install-ok.txt` son legibles por cualquier usuario
+local; `more-news.env` y `pgdata` solo por SYSTEM, Administradores y NetworkService.
 
 ```powershell
-powershell -File "C:\Program Files\RSS2\verify.ps1" -AppDir "C:\Program Files\RSS2"
+powershell -File "C:\Program Files\MoreNews\verify.ps1" -AppDir "C:\Program Files\MoreNews"
 ```
 
 Comprueba servicios (y su cuenta), `/health`, la SPA, `pg_dump` y `pg_isready`.
-Sin elevación no puede leer `rss2.env`, así que omite pgvector, feeds y el
+Sin elevación no puede leer `more-news.env`, así que omite pgvector, feeds y el
 esquema con un aviso: ejecútalo como administrador para el diagnóstico
 completo.
 
@@ -248,16 +248,16 @@ completo.
 una base vacía:
 
 ```powershell
-psql -h 127.0.0.1 -p 55432 -U rss -d rss -v ON_ERROR_STOP=1 -f database\schema.sql
-psql -h 127.0.0.1 -p 55432 -U rss -d rss -v ON_ERROR_STOP=1 -f database\seed\core.sql
+psql -h 127.0.0.1 -p 55432 -U morenews -d morenews -v ON_ERROR_STOP=1 -f database\schema.sql
+psql -h 127.0.0.1 -p 55432 -U morenews -d morenews -v ON_ERROR_STOP=1 -f database\seed\core.sql
 ```
 
 No hay migraciones incrementales, `app.schema_migrations` ni `migrate.ps1`.
 `app.schema` guarda una sola fila con la versión y el SHA-256 del esquema para
 diagnóstico. Cada release se instala de cero: si la base no tiene `app.schema`,
-el instalador se detiene y pide desinstalar y borrar `C:\ProgramData\RSS2`.
+el instalador se detiene y pide desinstalar y borrar `C:\ProgramData\MoreNews`.
 
-En Linux, `rss2ctl db apply` aplica los mismos dos archivos
+En Linux, `more-newsctl db apply` aplica los mismos dos archivos
 (`database/schema.sql` y `database/seed/core.sql`). Para desarrollo se recrea
 la base; no se aplican parches sueltos.
 
@@ -270,20 +270,20 @@ La entrada **System** (`/admin/workers`) muestra en tiempo real:
 
 - traducciones pendientes, hechas y con error, y el ritmo de los últimos 5 min;
 - núcleos de CPU, RAM libre/total y disco libre;
-- tabla de los 12 servicios `RSS2*` con su estado y botones **parar / iniciar /
+- tabla de los 12 servicios `More News*` con su estado y botones **parar / iniciar /
   reiniciar**;
 - configuración del traductor (CPU/GPU y número de workers);
 - detección de GPU y preparación del pack CUDA.
 
 `install.ps1` concede al servicio del API (`NetworkService`) los permisos
-`RP`/`WP` sobre los servicios `RSS2*` para que el panel pueda arrancarlos y
-pararlos sin elevar cada acción. `RSS2Postgres` y `RSS2Server` aparecen como
+`RP`/`WP` sobre los servicios `More News*` para que el panel pueda arrancarlos y
+pararlos sin elevar cada acción. `MoreNewsPostgres` y `MoreNewsServer` aparecen como
 **protegidos**: pararlos desde el propio panel dejaría la base o la interfaz sin
 servicio.
 
 Al guardar la configuración, el backend escribe `CT2_DEVICE`,
 `CT2_COMPUTE_TYPE` y `CT2_INTER_THREADS` en el XML de WinSW del traductor y
-reinicia `RSS2Translator`.
+reinicia `MoreNewsTranslator`.
 
 ## GPU
 
@@ -295,11 +295,11 @@ Para preparar la traducción por GPU:
 
 1. Publica un ZIP con las DLL de CUDA/cuBLAS/cuDNN y el runtime compatible en
    una URL accesible.
-2. Define en el entorno del servicio `RSS2Server`:
-   `RSS2_GPU_PACK_URL=https://.../rss2-gpu-pack.zip` y, opcionalmente,
-   `RSS2_GPU_PACK_SHA256=<sha256>`.
+2. Define en el entorno del servicio `MoreNewsServer`:
+   `MORENEWS_GPU_PACK_URL=https://.../more-news-gpu-pack.zip` y, opcionalmente,
+   `MORENEWS_GPU_PACK_SHA256=<sha256>`.
 3. En **System → GPU**, pulsa **Preparar GPU**. El backend descarga el ZIP,
-   verifica el hash, lo extrae en `%ProgramData%\RSS2\gpu\cuda`, escribe el
+   verifica el hash, lo extrae en `%ProgramData%\MoreNews\gpu\cuda`, escribe el
    marcador `pack.json` y configura el traductor con `CT2_DEVICE=cuda` y
    `CT2_COMPUTE_TYPE=int8_float16`.
 
@@ -322,7 +322,7 @@ descubrimiento de feeds.
   instalado (`-WebViewDir`). Sin ninguno solo se puede construir `-CoreOnly`
   (abre la SPA en el navegador).
 - **Firma de código**: el MSI se firma solo si el workflow tiene los secretos
-  `RSS2_SIGN_PFX_BASE64`/`RSS2_SIGN_PFX_PASSWORD`; sin certificado, Windows
+  `MORENEWS_SIGN_PFX_BASE64`/`MORENEWS_SIGN_PFX_PASSWORD`; sin certificado, Windows
   puede mostrar el aviso de SmartScreen al descargarlo.
 - **TTS**: experimental en Windows (MeloTTS/Chatterbox/OpenVoice necesitan
   toolchain C++ y alguna rueda no oficial). Si falla, el build continúa sin TTS.

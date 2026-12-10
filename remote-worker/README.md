@@ -79,7 +79,7 @@ kill $(cat worker-*.pid)
 
 ```
 Remote Worker 1 ─┐
-Remote Worker 2 ─┼── WebSocket ──► Backend RSS2 (procesos systemd/SCM)
+Remote Worker 2 ─┼── WebSocket ──► Backend More News (procesos systemd/SCM)
 Remote Worker N ─┘
 ```
 

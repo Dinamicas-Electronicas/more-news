@@ -1,10 +1,10 @@
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
-# Dependencias del servicio de TTS de RSS2 (para ejecutar las pruebas en local).
+# Dependencias del servicio de TTS de More News (para ejecutar las pruebas en local).
 #
-# Se instalan en el venv del servicio (rss2ctl ai install usa el indice de
+# Se instalan en el venv del servicio (more-newsctl ai install usa el indice de
 # torch CPU y MeloTTS/OpenVoice desde git). Este fichero es solo para el
 # entorno de desarrollo:
 #

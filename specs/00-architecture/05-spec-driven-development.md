@@ -1,4 +1,4 @@
-# Spec-Driven Development (SDD) — Plan para RSS2
+# Spec-Driven Development (SDD) — Plan para More News
 
 ## Principios
 

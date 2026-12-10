@@ -1,4 +1,4 @@
-# RSS2 Android App - Setup Instructions
+# More News Android App - Setup Instructions
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ cd frontend
 npm install @capacitor/core @capacitor/cli @capacitor/android
 
 # Inicializar Capacitor
-npx cap init RSS2App com.rss2.app --web-dir=dist
+npx cap init MoreNewsApp com.morenews.app --web-dir=dist
 
 # Añadir plataforma Android
 npx cap add android
@@ -81,7 +81,7 @@ android/
 ├── app/
 │   └── src/
 │       └── main/
-│           ├── java/com/rss2/app/
+│           ├── java/com/more-news/app/
 │           │   ├── MainActivity.kt
 │           │   ├── data/
 │           │   │   ├── api/
@@ -130,7 +130,7 @@ Asegúrate de que tu backend tiene configuradas las siguientes variables:
 POSTGRES_PASSWORD=x
 REDIS_PASSWORD=x
 SECRET_KEY=your-secret-key-here
-DATABASE_URL=postgres://rss:x@db:5432/rss?sslmode=disable
+DATABASE_URL=postgres://morenews:x@db:5432/morenews?sslmode=disable
 ```
 
 ## API Endpoints para Suscripciones

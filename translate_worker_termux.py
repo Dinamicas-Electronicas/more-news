@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -25,14 +25,14 @@ WORKER_NAME = os.environ.get("WORKER_NAME", f"termux-{os.getpid()}")
 WORKER_SERVER = os.environ.get("WORKER_SERVER", "ws://10.0.2.2:8080/ws/worker")
 
 # API key: pedir si no está puesta
-if not os.environ.get("RSS2_API_KEY"):
-    api_key = input("🔑 API key de RSS2: ").strip()
+if not os.environ.get("MORENEWS_API_KEY"):
+    api_key = input("🔑 API key de More News: ").strip()
     if not api_key:
         print("❌ Key requerida. Saliendo.")
         sys.exit(1)
-    os.environ["RSS2_API_KEY"] = api_key
+    os.environ["MORENEWS_API_KEY"] = api_key
 
-WORKER_API_KEY = os.environ["RSS2_API_KEY"]
+WORKER_API_KEY = os.environ["MORENEWS_API_KEY"]
 
 # Código de idiomas simples
 LANG_MAP = {

@@ -1,12 +1,12 @@
-# RSS2 — instalador de un solo fichero (online).
+# More News — instalador de un solo fichero (online).
 #
-#   .\windows\setup\build-single.ps1 -Rss2Ctl .\dist\windows\payload-desktop\bin\rss2ctl.exe
+#   .\windows\setup\build-single.ps1 -MoreNewsCtl .\dist\windows\payload-desktop\bin\more-newsctl.exe
 #
-# Genera dist\windows\single\RSS2-Setup-<version>.exe, sin ficheros al lado:
-# el motor rss2ctl y el logo se extraen de los recursos al arrancar.
+# Genera dist\windows\single\MoreNews-Setup-<version>.exe, sin ficheros al lado:
+# el motor more-newsctl y el logo se extraen de los recursos al arrancar.
 param(
     [string]$OutDir = "",
-    [string]$Rss2Ctl = "",
+    [string]$MoreNewsCtl = "",
     [string]$Version = "1.0.0"
 )
 
@@ -15,10 +15,10 @@ $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 if (-not $OutDir) { $OutDir = Join-Path $Root "dist\windows\single" }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
-if (-not $Rss2Ctl) { $Rss2Ctl = Join-Path $Root "dist\windows\payload-desktop\bin\rss2ctl.exe" }
-if (-not (Test-Path -LiteralPath $Rss2Ctl)) { throw "Falta rss2ctl.exe: $Rss2Ctl" }
-$logo = Join-Path $Root "windows\assets\rss2-logo.png"
-$icon = Join-Path $Root "windows\assets\rss2.ico"
+if (-not $MoreNewsCtl) { $MoreNewsCtl = Join-Path $Root "dist\windows\payload-desktop\bin\more-newsctl.exe" }
+if (-not (Test-Path -LiteralPath $MoreNewsCtl)) { throw "Falta more-newsctl.exe: $MoreNewsCtl" }
+$logo = Join-Path $Root "windows\assets\more-news-logo.png"
+$icon = Join-Path $Root "windows\assets\more-news.ico"
 if (-not (Test-Path -LiteralPath $logo)) { throw "Falta el logo: $logo" }
 if (-not (Test-Path -LiteralPath $icon)) { throw "Falta el icono: $icon" }
 
@@ -34,7 +34,7 @@ if (Test-Path $vswhere) {
 $setupRes = Join-Path $OutDir "setup.res"
 $payloadRes = Join-Path $OutDir "payload.res"
 $payloadRc = Join-Path $OutDir "payload.rc"
-$exe = Join-Path $OutDir "RSS2-Setup-$Version.exe"
+$exe = Join-Path $OutDir "MoreNews-Setup-$Version.exe"
 
 # Icono, manifiesto UAC y version info.
 Push-Location $PSScriptRoot
@@ -46,7 +46,7 @@ try {
 }
 
 # Motor y logo embebidos (ID 2 y 3, RCDATA).
-$ctlPath = (Resolve-Path -LiteralPath $Rss2Ctl).Path.Replace('\', '\\')
+$ctlPath = (Resolve-Path -LiteralPath $MoreNewsCtl).Path.Replace('\', '\\')
 $logoPath = (Resolve-Path -LiteralPath $logo).Path.Replace('\', '\\')
 Set-Content -LiteralPath $payloadRc -Encoding ASCII -Value @(
     "2 RCDATA `"$ctlPath`""

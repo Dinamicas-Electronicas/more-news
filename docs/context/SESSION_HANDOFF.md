@@ -1,4 +1,4 @@
-# RSS2 — Traspaso de Sesión
+# More News — Traspaso de Sesión
 
 > Documento breve para continuar el trabajo en otra sesión.
 > Última sesión: **2026-10-26** — auditoría técnica completa + plan de corrección.
@@ -8,7 +8,7 @@
 
 ## 1. Qué se estaba haciendo
 
-Auditoría técnica de RSS2 de extremo a extremo (Fases A–H del encargo):
+Auditoría técnica de More News de extremo a extremo (Fases A–H del encargo):
 inventario del repositorio → reconstrucción de la arquitectura → flujo de datos → análisis de
 PostgreSQL/Redis y de los procesos de fondo → investigación de problemas → creación de la
 documentación de contexto → plan de corrección.
@@ -111,7 +111,7 @@ datos.
 
 ### 5.2 Estado del sistema al terminar la sesión
 
-- **20 servicios** compose en marcha (perfil por defecto) + 5 réplicas `rss2-backend-run-*` no
+- **20 servicios** compose en marcha (perfil por defecto) + 5 réplicas `more-news-backend-run-*` no
   gestionadas por compose. Los 4 del perfil `monitoring`/`gpu` están apagados.
 - Base de datos: 3.592 MB, PostgreSQL 16.15, 814.290 noticias, 453.724 traducciones.
 - Redis: 413.732 claves, 137 MB de 512 MB.

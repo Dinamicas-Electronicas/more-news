@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -159,7 +159,7 @@ func TestGetEnvDuration(t *testing.T) {
 }
 
 // Get cachea la configuracion: los handlers la llaman en cada peticion y no
-// deben re-leer rss2.env del disco ni re-evaluar el entorno.
+// deben re-leer more-news.env del disco ni re-evaluar el entorno.
 func TestGetCachesConfig(t *testing.T) {
 	t.Setenv("SECRET_KEY", "cache-test-secret")
 	first := Get()

@@ -1,4 +1,4 @@
-# RSS2 Intelligence Center - Estado de Auditoría
+# More News Intelligence Center - Estado de Auditoría
 
 ## Fecha: 2026-10-12 (Actualizado)
 
@@ -6,11 +6,11 @@
 
 ### Servicios - Todos Healthy
 ```
-rss2_backend          Up ~15 min (healthy)
-rss2_db               Up ~8 hours (healthy)
-rss2_frontend         Up ~30 min (healthy)
-rss2_API            Up ~30 min (healthy)
-rss2_cooccurrences    Up ~5 min (healthy) - nuevo worker
+more-news_backend          Up ~15 min (healthy)
+more-news_db               Up ~8 hours (healthy)
+more-news_frontend         Up ~30 min (healthy)
+more-news_API            Up ~30 min (healthy)
+more-news_cooccurrences    Up ~5 min (healthy) - nuevo worker
 (+ 13 workers adicionales - todos healthy)
 ```
 
@@ -104,7 +104,7 @@ rss2_cooccurrences    Up ~5 min (healthy) - nuevo worker
 
 ```yaml
 cooccurrences:
-  image: rss2-backend
+  image: more-news-backend
   entrypoint: ["/cooccurrences"]
   interval: 24h  # Por defecto
   # También soporta --once para ejecución manual
@@ -162,7 +162,7 @@ curl "http://localhost:8888/"                             # ✅ SPA
 curl "http://localhost:8888/feeds"                          # ✅ SPA
 
 # Database
-nativo exec rss2_db psql -U rss -d rss -c "SELECT COUNT(*) FROM entity_cooccurrences"
+nativo exec more-news_db psql -U morenews -d morenews -c "SELECT COUNT(*) FROM entity_cooccurrences"
 # Resultado: 375,120 registros
 ```
 

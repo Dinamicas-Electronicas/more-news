@@ -1,6 +1,6 @@
 //go:build windows
 
-// Instalación completa de RSS2 sin PowerShell (F2).
+// Instalación completa de More News sin PowerShell (F2).
 // SPDX-License-Identifier: MIT
 
 package main
@@ -105,7 +105,7 @@ func runEnv(env []string, name string, args ...string) error {
 	return cmd.Run()
 }
 
-// envValue lee una clave del rss2.env sin cargar todo el fichero.
+// envValue lee una clave del more-news.env sin cargar todo el fichero.
 func envValue(path, key string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -148,7 +148,7 @@ func sqlWithoutRestrict(path string) (string, func(), error) {
 	}
 	defer in.Close()
 
-	tmp, err := os.CreateTemp("", "rss2-sql-*.sql")
+	tmp, err := os.CreateTemp("", "more-news-sql-*.sql")
 	if err != nil {
 		return "", func() {}, err
 	}
@@ -201,10 +201,10 @@ func applySchema(pgBin, pass, schema, seed string) error {
 	}
 	defer cleanupSeed()
 
-	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", schemaRun); err != nil {
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", "morenews", "-v", "ON_ERROR_STOP=1", "-q", "-f", schemaRun); err != nil {
 		return fmt.Errorf("schema.sql: %w", err)
 	}
-	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q", "-f", seedRun); err != nil {
+	if err := runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", "morenews", "-v", "ON_ERROR_STOP=1", "-q", "-f", seedRun); err != nil {
 		return fmt.Errorf("seed/core.sql: %w", err)
 	}
 	// El hash es el del fichero distribuido, no el del temporal filtrado.
@@ -212,7 +212,7 @@ func applySchema(pgBin, pass, schema, seed string) error {
 	if b, err := os.ReadFile(schema); err == nil {
 		sum = sha256Hex(b)
 	}
-	_ = runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
+	_ = runEnv(env, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", "morenews", "-q", "-c",
 		fmt.Sprintf("UPDATE app.schema SET sha256='%s', applied_at=now() WHERE id", sum))
 	return nil
 }
@@ -224,7 +224,7 @@ func sha256Hex(b []byte) string {
 
 func psqlOutput(pgBin, pass, db, sql string) string {
 	cmd := hiddenCmd(filepath.Join(pgBin, "psql.exe"),
-		"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", db, "-tAc", sql)
+		"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", db, "-tAc", sql)
 	cmd.Env = append(os.Environ(), "PGPASSWORD="+pass, "PGCLIENTENCODING=UTF8")
 	out, err := cmd.Output()
 	if err != nil {
@@ -236,7 +236,7 @@ func psqlOutput(pgBin, pass, db, sql string) string {
 func installFeeds(pgBin, pass, csv string) error {
 	env := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
 	psql := filepath.Join(pgBin, "psql.exe")
-	base := []string{"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-v", "ON_ERROR_STOP=1", "-q"}
+	base := []string{"-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", "morenews", "-v", "ON_ERROR_STOP=1", "-q"}
 	execSQL := func(sql string) error {
 		return runEnv(env, psql, append(base, "-c", sql)...)
 	}
@@ -275,7 +275,7 @@ func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool)
 		_ = hiddenCmd("cmd.exe", "/c", "rmdir", "/s", "/q", data).Run()
 	}
 	// Un servicio previo impide registrar el nuevo.
-	deleteService("RSS2Postgres")
+	deleteService("MoreNewsPostgres")
 	time.Sleep(time.Second)
 
 	if _, err := os.Stat(filepath.Join(data, "PG_VERSION")); os.IsNotExist(err) {
@@ -288,7 +288,7 @@ func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool)
 		}
 		defer os.Remove(pwfile)
 		initdb := filepath.Join(pgBin, "initdb.exe")
-		if err := run(initdb, "-D", data, "-U", "rss", "--pwfile", pwfile, "-A", "scram-sha-256", "-E", "UTF8", "--locale=C"); err != nil {
+		if err := run(initdb, "-D", data, "-U", "morenews", "--pwfile", pwfile, "-A", "scram-sha-256", "-E", "UTF8", "--locale=C"); err != nil {
 			return fmt.Errorf("initdb: %w", err)
 		}
 		conf := fmt.Sprintf("\nport = %d\nlisten_addresses = '127.0.0.1'\nmax_connections = 100\nshared_buffers = 256MB\n", pgPort)
@@ -302,12 +302,12 @@ func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool)
 	// lo ejecutó. Se garantiza el acceso de SYSTEM, Administradores y NetworkService.
 	_ = run("icacls.exe", data, "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "*S-1-5-20:(OI)(CI)F")
 
-	if serviceState("RSS2Postgres") == "not_installed" {
-		if err := run(filepath.Join(pgBin, "pg_ctl.exe"), "register", "-N", "RSS2Postgres", "-D", data, "-S", "auto", "-w"); err != nil {
+	if serviceState("MoreNewsPostgres") == "not_installed" {
+		if err := run(filepath.Join(pgBin, "pg_ctl.exe"), "register", "-N", "MoreNewsPostgres", "-D", data, "-S", "auto", "-w"); err != nil {
 			return fmt.Errorf("pg_ctl register: %w", err)
 		}
 	}
-	if _, err := actService("RSS2Postgres", "start"); err != nil {
+	if _, err := actService("MoreNewsPostgres", "start"); err != nil {
 		return fmt.Errorf("arrancar PostgreSQL: %w", err)
 	}
 	deadline := time.Now().Add(60 * time.Second)
@@ -325,9 +325,9 @@ func ensurePostgres(opt installOptions, current, pgBin, pass string, fresh bool)
 func buildEnv(appCurrent, dataDir, pass, secret string) map[string]string {
 	return map[string]string{
 		"SERVER_HOST": "127.0.0.1", "SERVER_PORT": fmt.Sprint(appPort),
-		"DATABASE_URL": fmt.Sprintf("postgres://rss:%s@127.0.0.1:%d/rss?sslmode=disable", pass, pgPort),
+		"DATABASE_URL": fmt.Sprintf("postgres://morenews:%s@127.0.0.1:%d/morenews?sslmode=disable", pass, pgPort),
 		"SECRET_KEY":   secret, "REDIS_URL": "",
-		"RSS2_DATA_DIR": dataDir, "PG_BIN_DIR": filepath.Join(appCurrent, "pgsql", "bin"),
+		"MORENEWS_DATA_DIR": dataDir, "PG_BIN_DIR": filepath.Join(appCurrent, "pgsql", "bin"),
 		"WIKI_IMAGES_PATH": filepath.Join(dataDir, "wiki_images"),
 		"TTS_AUDIO_PATH":   filepath.Join(dataDir, "tts_audio"),
 		"SQL_JOBS_ENABLED": "true",
@@ -335,8 +335,8 @@ func buildEnv(appCurrent, dataDir, pass, secret string) map[string]string {
 		"RSS_MAX_FAILURES": "10", "RSS_FEED_TIMEOUT": "60",
 		"WIKI_SLEEP": "5", "WIKI_BATCH": "40", "TOPICS_SLEEP": "10", "TOPICS_BATCH": "500",
 		"CLUSTERING_SLEEP": "900", "CLUSTERING_BATCH": "500",
-		"DB_HOST": "127.0.0.1", "DB_PORT": fmt.Sprint(pgPort), "DB_NAME": "rss",
-		"DB_USER": "rss", "DB_PASS": pass, "TARGET_LANGS": "es",
+		"DB_HOST": "127.0.0.1", "DB_PORT": fmt.Sprint(pgPort), "DB_NAME": "morenews",
+		"DB_USER": "morenews", "DB_PASS": pass, "TARGET_LANGS": "es",
 		"LANG_DETECT_BATCH": "1000", "LANG_DETECT_SLEEP": "60",
 		"NER_LANG": "es", "NER_BATCH": "64",
 		"ENTITY_CONFIG_PATH": filepath.Join(appCurrent, "entity_config.json"),
@@ -365,7 +365,7 @@ func serviceXML(s serviceSpec, logs string, env map[string]string) string {
 	if !s.AllowSecrets {
 		delete(pairs, "SECRET_KEY")
 		delete(pairs, "TTS_API_KEY")
-		delete(pairs, "RSS2_ENV_FILE")
+		delete(pairs, "MORENEWS_ENV_FILE")
 	}
 	for k, v := range s.ExtraEnv {
 		pairs[k] = v
@@ -386,7 +386,7 @@ func serviceXML(s serviceSpec, logs string, env map[string]string) string {
 	fmt.Fprintf(&b, "    <arguments>%s</arguments>\r\n", xmlEscape(s.Args))
 	fmt.Fprintf(&b, "    <workingdirectory>%s</workingdirectory>\r\n", xmlEscape(s.WorkDir))
 	b.WriteString("    <startmode>Automatic</startmode>\r\n    <stoptimeout>20sec</stoptimeout>\r\n")
-	b.WriteString("    <depend>RSS2Postgres</depend>\r\n    <onfailure action=\"restart\" delay=\"10 sec\"/>\r\n")
+	b.WriteString("    <depend>MoreNewsPostgres</depend>\r\n    <onfailure action=\"restart\" delay=\"10 sec\"/>\r\n")
 	fmt.Fprintf(&b, "    <logpath>%s</logpath>\r\n", xmlEscape(logs))
 	b.WriteString("    <log mode=\"roll-by-size\"><sizeThreshold>10240</sizeThreshold><keepFiles>5</keepFiles></log>\r\n")
 	b.WriteString("    <serviceaccount><username>NT AUTHORITY\\NetworkService</username><allowservicelogon>true</allowservicelogon></serviceaccount>\r\n")
@@ -446,8 +446,8 @@ func copyFile(src, dst string) error {
 
 func removeUninstallRegistry() {
 	keys := []string{
-		`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`,
-		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\RSS2`,
+		`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\MoreNews`,
+		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\MoreNews`,
 		`HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}_is1`,
 		`HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C1B7A-3D4E-4F5A-9B6C-1D2E3F4A5B6C}_is1`,
 	}
@@ -458,18 +458,18 @@ func removeUninstallRegistry() {
 
 func removeShortcuts() {
 	paths := []string{
-		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\RSS2`),
-		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\RSS2.lnk`),
-		filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\RSS2.lnk`),
-		filepath.Join(os.Getenv("PUBLIC"), `Desktop\RSS2.lnk`),
-		filepath.Join(os.Getenv("USERPROFILE"), `Desktop\RSS2.lnk`),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\MoreNews`),
+		filepath.Join(os.Getenv("ProgramData"), `Microsoft\Windows\Start Menu\Programs\MoreNews.lnk`),
+		filepath.Join(os.Getenv("APPDATA"), `Microsoft\Windows\Start Menu\Programs\MoreNews.lnk`),
+		filepath.Join(os.Getenv("PUBLIC"), `Desktop\MoreNews.lnk`),
+		filepath.Join(os.Getenv("USERPROFILE"), `Desktop\MoreNews.lnk`),
 	}
 	for _, p := range paths {
 		_ = os.RemoveAll(p)
 	}
 }
 
-// cleanupArtifacts deja la máquina como si RSS2 no se hubiera instalado:
+// cleanupArtifacts deja la máquina como si More News no se hubiera instalado:
 // servicios (los llama el llamador), accesos, registro, app y datos.
 func cleanupArtifacts(appDir, dataDir string, keepData bool) {
 	removeUninstallRegistry()
@@ -485,7 +485,7 @@ func cmdInstall(args []string) error {
 	payload := fs.String("payload", "", "payload a instalar")
 	version := fs.String("version", "1.0.0", "versión")
 	appDir := fs.String("app-dir", defaultAppDir, "directorio de instalación")
-	dataDir := fs.String("data-dir", `C:\ProgramData\RSS2`, "datos")
+	dataDir := fs.String("data-dir", `C:\ProgramData\MoreNews`, "datos")
 	fresh := fs.Bool("fresh", false, "borrar datos y base existentes")
 	skipSeed := fs.Bool("skip-seed", false, "no sembrar feeds")
 	progressJSON := fs.Bool("progress-json", false, "emitir progreso JSON por stdout")
@@ -608,7 +608,7 @@ func cmdInstall(args []string) error {
 		_ = run("icacls.exe", filepath.Join(appCurrent, "ai", "models"), "/grant", "*S-1-5-20:(OI)(CI)(M)")
 	}
 	pgBin := filepath.Join(appCurrent, "pgsql", "bin")
-	envFile := filepath.Join(*dataDir, "rss2.env")
+	envFile := filepath.Join(*dataDir, "more-news.env")
 	pass := randomAlpha(24)
 	secret := randomHex(48)
 	// Reinstalar sobre datos existentes (MSI: upgrade/reparación) debe conservar
@@ -639,7 +639,7 @@ func cmdInstall(args []string) error {
 			env["TTS_API_KEY"] = randomHex(64)
 		}
 	}
-	env["RSS2_ENV_FILE"] = envFile
+	env["MORENEWS_ENV_FILE"] = envFile
 	if err := writeEnv(envFile, env); err != nil {
 		return err
 	}
@@ -655,16 +655,16 @@ func cmdInstall(args []string) error {
 	opt.report(4, "done", "PostgreSQL en marcha")
 	// Crear la base y aplicar el esquema monolítico.
 	envPG := []string{"PGPASSWORD=" + pass, "PGCLIENTENCODING=UTF8"}
-	existsOut := psqlOutput(pgBin, pass, "postgres", "SELECT 1 FROM pg_database WHERE datname='rss'")
+	existsOut := psqlOutput(pgBin, pass, "postgres", "SELECT 1 FROM pg_database WHERE datname='morenews'")
 	if existsOut != "1" {
-		if err := runEnv(envPG, filepath.Join(pgBin, "createdb.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "rss"); err != nil {
+		if err := runEnv(envPG, filepath.Join(pgBin, "createdb.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "morenews"); err != nil {
 			return fmt.Errorf("createdb: %w", err)
 		}
 	}
 	opt.report(5, "running", "Preparando la base de datos")
 	// schema.sql es un dump: solo se aplica sobre una base vacía. En una
 	// reinstalación/upgrade (MSI) el esquema existente se conserva.
-	hasSchema := psqlOutput(pgBin, pass, "rss", "SELECT to_regclass('app.schema') IS NOT NULL")
+	hasSchema := psqlOutput(pgBin, pass, "morenews", "SELECT to_regclass('app.schema') IS NOT NULL")
 	if hasSchema != "t" {
 		if existsOut == "1" {
 			return fmt.Errorf("la base de datos existente no usa el esquema monolítico; instala desde cero (install --fresh)")
@@ -682,7 +682,7 @@ func cmdInstall(args []string) error {
 		fmt.Println("esquema monolítico existente; se conserva")
 	}
 	if !*skipSeed {
-		countOut := psqlOutput(pgBin, pass, "rss", "SELECT count(*) FROM feeds")
+		countOut := psqlOutput(pgBin, pass, "morenews", "SELECT count(*) FROM feeds")
 		if countOut == "0" {
 			fmt.Println("sembrando feeds")
 			if err := installFeeds(pgBin, pass, filepath.Join(appCurrent, "feeds.csv")); err != nil {
@@ -694,7 +694,7 @@ func cmdInstall(args []string) error {
 	if _, err := os.Stat(filepath.Join(appCurrent, "ai", "python.exe")); err == nil {
 		flags = "'sql_translation_scheduler', 'sql_related', 'sql_cooccurrences'"
 	}
-	_ = runEnv(envPG, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "rss", "-d", "rss", "-q", "-c",
+	_ = runEnv(envPG, filepath.Join(pgBin, "psql.exe"), "-h", "127.0.0.1", "-p", fmt.Sprint(pgPort), "-U", "morenews", "-d", "morenews", "-q", "-c",
 		"UPDATE app.feature_flags SET enabled=true WHERE key IN ("+flags+")")
 	opt.report(5, "done", "Base de datos preparada")
 
@@ -709,23 +709,23 @@ func cmdInstall(args []string) error {
 	bin := filepath.Join(appCurrent, "bin")
 	ai := filepath.Join(appCurrent, "ai")
 	specs := []serviceSpec{
-		{ID: "RSS2Server", Description: "RSS2 API + SPA + scheduler SQL", Exe: filepath.Join(bin, "server.exe"), WorkDir: bin, AllowSecrets: true},
-		{ID: "RSS2Ingestor", Description: "RSS2 ingestor RSS", Exe: filepath.Join(bin, "rss-ingestor.exe"), WorkDir: bin},
-		{ID: "RSS2Scraper", Description: "RSS2 scraper (contenido de noticias)", Exe: filepath.Join(bin, "scraper.exe"), WorkDir: bin, HealthPort: 18081},
-		{ID: "RSS2Discovery", Description: "RSS2 descubrimiento de feeds", Exe: filepath.Join(bin, "discovery.exe"), WorkDir: bin, HealthPort: 18082},
-		{ID: "RSS2Topics", Description: "RSS2 clasificacion por topics", Exe: filepath.Join(bin, "topics.exe"), WorkDir: bin, HealthPort: 18083},
-		{ID: "RSS2Wiki", Description: "RSS2 resumenes de Wikipedia", Exe: filepath.Join(bin, "wiki_worker.exe"), WorkDir: bin, HealthPort: 18084},
-		{ID: "RSS2EventClustering", Description: "RSS2 agrupacion de eventos", Exe: filepath.Join(bin, "event_clustering.exe"), WorkDir: bin, HealthPort: 18085},
+		{ID: "MoreNewsServer", Description: "More News API + SPA + scheduler SQL", Exe: filepath.Join(bin, "server.exe"), WorkDir: bin, AllowSecrets: true},
+		{ID: "MoreNewsIngestor", Description: "More News ingestor RSS", Exe: filepath.Join(bin, "rss-ingestor.exe"), WorkDir: bin},
+		{ID: "MoreNewsScraper", Description: "More News scraper (contenido de noticias)", Exe: filepath.Join(bin, "scraper.exe"), WorkDir: bin, HealthPort: 18081},
+		{ID: "MoreNewsDiscovery", Description: "More News descubrimiento de feeds", Exe: filepath.Join(bin, "discovery.exe"), WorkDir: bin, HealthPort: 18082},
+		{ID: "MoreNewsTopics", Description: "More News clasificacion por topics", Exe: filepath.Join(bin, "topics.exe"), WorkDir: bin, HealthPort: 18083},
+		{ID: "MoreNewsWiki", Description: "More News resumenes de Wikipedia", Exe: filepath.Join(bin, "wiki_worker.exe"), WorkDir: bin, HealthPort: 18084},
+		{ID: "MoreNewsEventClustering", Description: "More News agrupacion de eventos", Exe: filepath.Join(bin, "event_clustering.exe"), WorkDir: bin, HealthPort: 18085},
 	}
 	if _, err := os.Stat(filepath.Join(ai, "python.exe")); err == nil {
 		runner := filepath.Join(ai, "run-worker.py")
 		aiApp := filepath.Join(ai, "app")
 		embPath := filepath.Join(ai, "models", "embeddings")
 		specs = append(specs,
-			serviceSpec{ID: "RSS2Langdetect", Description: "RSS2 deteccion de idioma", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.langdetect_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
-			serviceSpec{ID: "RSS2NER", Description: "RSS2 NER (entidades)", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.ner_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
-			serviceSpec{ID: "RSS2Embeddings", Description: "RSS2 embeddings", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.embeddings_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
-			serviceSpec{ID: "RSS2Translator", Description: "RSS2 traductor NLLB", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" translator workers.ctranslator_worker`, runner), WorkDir: filepath.Join(ai, "translator"), ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "CT2_TOKENIZER_PATH": filepath.Join(ai, "models", "nllb-tokenizer"), "CT2_DEVICE": "cpu", "CT2_COMPUTE_TYPE": "int8", "CT2_INTER_THREADS": "2", "REDIS_URL": " "}},
+			serviceSpec{ID: "MoreNewsLangdetect", Description: "More News deteccion de idioma", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.langdetect_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "MoreNewsNER", Description: "More News NER (entidades)", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.ner_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "MoreNewsEmbeddings", Description: "More News embeddings", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" app workers.embeddings_worker`, runner), WorkDir: aiApp, ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "EMB_MODEL_PATH": embPath}},
+			serviceSpec{ID: "MoreNewsTranslator", Description: "More News traductor NLLB", Exe: filepath.Join(ai, "python.exe"), Args: fmt.Sprintf(`"%s" translator workers.ctranslator_worker`, runner), WorkDir: filepath.Join(ai, "translator"), ExtraEnv: map[string]string{"HF_HUB_OFFLINE": "1", "CT2_TOKENIZER_PATH": filepath.Join(ai, "models", "nllb-tokenizer"), "CT2_DEVICE": "cpu", "CT2_COMPUTE_TYPE": "int8", "CT2_INTER_THREADS": "2", "REDIS_URL": " "}},
 		)
 	}
 	for _, s := range specs {
@@ -756,8 +756,8 @@ func cmdInstall(args []string) error {
 	// El servicio de arranque ya cumplió: los servicios de la aplicación son
 	// Automatic y arrancan solos en los siguientes reinicios. Dejarlo en
 	// Manual evita repetir la instalación en cada boot.
-	if serviceState("RSS2Bootstrap") != "not_installed" {
-		_ = run("sc.exe", "config", "RSS2Bootstrap", "start=", "demand")
+	if serviceState("MoreNewsBootstrap") != "not_installed" {
+		_ = run("sc.exe", "config", "MoreNewsBootstrap", "start=", "demand")
 	}
 	opt.report(8, "done", "Instalación completada")
 	fmt.Println("Instalación completada")

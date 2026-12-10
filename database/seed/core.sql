@@ -303,11 +303,11 @@ SELECT pg_catalog.setval('public.paises_id_seq', 195, true);
 --
 INSERT INTO public.config (key, value) VALUES ('translator_type', 'cpu') ON CONFLICT (key) DO NOTHING;
 -- Un worker por defecto: cada instancia de NLLB reserva ~1,8 GiB de pico.
--- Se sube desde System Status (panel) o con `rss2ctl workers N`.
+-- Se sube desde System Status (panel) o con `more-newsctl workers N`.
 INSERT INTO public.config (key, value) VALUES ('translator_workers', '1') ON CONFLICT (key) DO NOTHING;
 INSERT INTO public.config (key, value) VALUES ('translator_status', 'stopped') ON CONFLICT (key) DO NOTHING;
 
--- RSS2 — Agregador multilingüe de noticias RSS
+-- More News — Agregador multilingüe de noticias RSS
 -- Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 -- SPDX-License-Identifier: MIT
 
@@ -330,7 +330,7 @@ ON CONFLICT (nombre) DO NOTHING;
 
 COMMIT;
 
--- RSS2 — Agregador multilingüe de noticias RSS
+-- More News — Agregador multilingüe de noticias RSS
 -- Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 -- SPDX-License-Identifier: MIT
 

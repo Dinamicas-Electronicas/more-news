@@ -1,6 +1,6 @@
-# RSS2 · Las noticias del mundo, en español y en tu ordenador
+# More News · Las noticias del mundo, en español y en tu ordenador
 
-**RSS2** reúne las noticias de cientos de medios internacionales, las ordena,
+**More News** reúne las noticias de cientos de medios internacionales, las ordena,
 las traduce al español y te deja buscar, seguir temas, recibir avisos y hasta
 escuchar un resumen. Todo funciona en tu propio equipo: no depende de una web
 de terceros ni de una cuenta en la nube.
@@ -13,7 +13,7 @@ de terceros ni de una cuenta en la nube.
 
 ## Índice
 
-- [¿Qué hace RSS2?](#qué-hace-rss2)
+- [¿Qué hace More News?](#qué-hace-more-news)
 - [¿Por qué existe?](#por-qué-existe)
 - [Cómo se lanza en Windows](#cómo-se-lanza-en-windows)
 - [Cómo se lanza en Linux (Ubuntu)](#cómo-se-lanza-en-linux-ubuntu)
@@ -27,13 +27,13 @@ de terceros ni de una cuenta en la nube.
 
 ---
 
-## ¿Qué hace RSS2?
+## ¿Qué hace More News?
 
-RSS2 se suscribe por ti a los canales de noticias de muchos medios (lo que se
+More News se suscribe por ti a los canales de noticias de muchos medios (lo que se
 llama **RSS**: una forma que tienen las webs de publicar sus titulares). Cada
 poco tiempo visita esos canales, recoge lo nuevo y lo deja preparado para ti.
 
-Con las noticias ya dentro, RSS2:
+Con las noticias ya dentro, More News:
 
 - **Traduce al español** las que vienen en otro idioma.
 - **Detecta de qué hablan**: personas, organizaciones, lugares y temas.
@@ -59,7 +59,7 @@ ventanas emergentes, vídeos que se reproducen solos y algoritmos que deciden
 por ti qué es importante. Y si el medio publica en otro idioma, directamente
 no lo lees.
 
-RSS2 propone lo contrario:
+More News propone lo contrario:
 
 - **Tú eliges las fuentes** (o empiezas con las que ya vienen incluidas).
 - **Tú decides el orden**: lo más reciente, lo más comentado, lo que tú has
@@ -75,15 +75,15 @@ que un algoritmo le enseñe.
 
 ## Cómo se lanza en Windows
 
-RSS2 para Windows se instala como cualquier programa: con un instalador y un
+More News para Windows se instala como cualquier programa: con un instalador y un
 acceso en el menú de inicio.
 
 1. Descarga el instalador desde la página de *Releases* del repositorio:
-   `RSS2-Desktop-<versión>-x64.msi` (ventana propia) o
-   `RSS2-Core-<versión>-x64.msi` (se abre en el navegador).
+   `MoreNews-Desktop-<versión>-x64.msi` (ventana propia) o
+   `MoreNews-Core-<versión>-x64.msi` (se abre en el navegador).
 2. Haz doble clic en el archivo y sigue el asistente. Windows puede pedir
    permiso de administrador: es normal, porque instala servicios del sistema.
-3. Al terminar, abre **RSS2** desde el menú de inicio (o el acceso del
+3. Al terminar, abre **More News** desde el menú de inicio (o el acceso del
    escritorio).
 4. La primera vez se abre en `http://127.0.0.1:8080`. **El primer usuario que se
    registre será el administrador.**
@@ -91,7 +91,7 @@ acceso en el menú de inicio.
    procesos de traducción se instalan y arrancan solos.
 
 Si usas la variante `Core`, abre esa dirección en tu navegador. Los datos se
-guardan en `C:\ProgramData\RSS2` y **no se borran** al desinstalar.
+guardan en `C:\ProgramData\MoreNews` y **no se borran** al desinstalar.
 
 La guía detallada de Windows (requisitos, variantes, instalación sin conexión,
 reparación y desinstalación) está en
@@ -99,23 +99,23 @@ reparación y desinstalación) está en
 
 ## Cómo se lanza en Linux (Ubuntu)
 
-RSS2 para Linux se instala con un único archivo `.deb`, como cualquier programa
+More News para Linux se instala con un único archivo `.deb`, como cualquier programa
 de Ubuntu.
 
-1. Descarga el paquete desde *Releases*: `rss2-<versión>-amd64.deb`.
+1. Descarga el paquete desde *Releases*: `more-news-<versión>-amd64.deb`.
 2. Instálalo con `apt` (no con `dpkg -i`, para que descargue lo que le falta):
 
    ```bash
-   sudo apt install ./rss2_1.2.0_amd64.deb
+   sudo apt install ./more-news_1.2.0_amd64.deb
    ```
 
-3. Al terminar, abre **RSS2** desde el menú de aplicaciones o entra en
+3. Al terminar, abre **More News** desde el menú de aplicaciones o entra en
    `http://127.0.0.1:8080`. Si ese puerto ya está ocupado por otro programa,
    el instalador elige el siguiente libre (8081, 8082…) y lo deja escrito; para
    saber la dirección exacta:
 
    ```bash
-   rss2ctl url
+   more-newsctl url
    ```
 
 4. **El primer usuario que se registre será el administrador.**
@@ -123,15 +123,15 @@ de Ubuntu.
    opcionales y se instalan aparte (descargan varios GB de modelos):
 
    ```bash
-   sudo rss2ctl ai install
+   sudo more-newsctl ai install
    ```
 
-Los datos se guardan en `/var/lib/rss2` y **no se borran** al desinstalar.
+Los datos se guardan en `/var/lib/more-news` y **no se borran** al desinstalar.
 Puedes comprobar el estado en cualquier momento con:
 
 ```bash
-rss2ctl status
-sudo rss2ctl verify
+more-newsctl status
+sudo more-newsctl verify
 ```
 
 La guía detallada de Linux (servicios, puertos, configuración, copias de
@@ -145,7 +145,7 @@ seguridad y compilación del paquete) está en [`docs/LINUX.md`](docs/LINUX.md).
    ya traducidas al español cuando haga falta.
 3. **Filtra por tema o país** con las categorías y los filtros de la cabecera.
 4. **Busca** lo que te interese. Prueba una frase normal, no solo palabras
-   sueltas: RSS2 busca por significado.
+   sueltas: More News busca por significado.
 5. **Añade tus propias fuentes** en *Feeds* si echas de menos algún medio. Con
    la dirección de su canal RSS basta.
 6. **Guarda lo que quieras leer después** con el corazón (favoritos) o crea una
@@ -176,42 +176,42 @@ lectura de los medios, el scraping de artículos y Wikipedia.
 - Las contraseñas se guardan cifradas (hash) y los secretos se generan
   aleatoriamente al instalar.
 - Puedes hacer copias de seguridad y restaurarlas desde la propia aplicación o
-  con `rss2ctl db backup` en Linux.
+  con `more-newsctl db backup` en Linux.
 
 ## Actualizar y desinstalar
 
 **Windows:** ejecuta el instalador nuevo encima del anterior. Conserva la base
 de datos, los usuarios y la configuración. Para desinstalar, usa *Configuración
-→ Aplicaciones → RSS2*; `C:\ProgramData\RSS2` se conserva.
+→ Aplicaciones → More News*; `C:\ProgramData\MoreNews` se conserva.
 
 **Linux:**
 
 ```bash
-sudo apt install ./rss2_<versión>_amd64.deb   # actualizar
-sudo apt remove rss2                          # desinstalar (conserva datos)
-sudo apt purge rss2                           # además borra /etc/rss2
+sudo apt install ./more-news_<versión>_amd64.deb   # actualizar
+sudo apt remove more-news                          # desinstalar (conserva datos)
+sudo apt purge more-news                           # además borra /etc/more-news
 ```
 
 Para borrar también las noticias y los modelos (empezar de cero):
 
 ```bash
-sudo rm -rf /var/lib/rss2 && sudo deluser --system rss2
+sudo rm -rf /var/lib/more-news && sudo deluser --system morenews
 ```
 
 ## Problemas frecuentes
 
 | Qué ves | Qué puedes hacer |
 |---|---|
-| La página no abre | Comprueba la dirección con `rss2ctl url` (Linux) o mira si el puerto 8080 está ocupado |
-| «El puerto está ocupado» al instalar | Cierra el otro programa o cambia `SERVER_PORT` en `/etc/rss2/rss2.env` y ejecuta `sudo dpkg --configure rss2` |
-| No aparecen noticias nuevas | Revisa que el servicio de ingesta esté activo: `rss2ctl status` |
+| La página no abre | Comprueba la dirección con `more-newsctl url` (Linux) o mira si el puerto 8080 está ocupado |
+| «El puerto está ocupado» al instalar | Cierra el otro programa o cambia `SERVER_PORT` en `/etc/more-news/more-news.env` y ejecuta `sudo dpkg --configure more-news` |
+| No aparecen noticias nuevas | Revisa que el servicio de ingesta esté activo: `more-newsctl status` |
 | La traducción no avanza | Es normal al principio: hay una cola larga. Las noticias más recientes se traducen primero |
-| Quiero ver los errores | `sudo rss2ctl logs rss2-server -f` (Linux) o los `.log` de `C:\ProgramData\RSS2\logs` (Windows) |
+| Quiero ver los errores | `sudo more-newsctl logs more-news-server -f` (Linux) o los `.log` de `C:\ProgramData\MoreNews\logs` (Windows) |
 | He olvidado la contraseña | Restaura una copia de seguridad o recrea la base (perderás usuarios y noticias) |
 
 ## Documentación
 
-- [`docs/QUE-ES-RSS2.md`](docs/QUE-ES-RSS2.md) — qué hace el programa con más
+- [`docs/QUE-ES-MORE-NEWS.md`](docs/QUE-ES-MORE-NEWS.md) — qué hace el programa con más
   detalle, pantalla por pantalla, explicado sin tecnicismos.
 - [`docs/LINUX.md`](docs/LINUX.md) — guía técnica de la edición Linux.
 - [`docs/WINDOWS.md`](docs/WINDOWS.md) — guía técnica de la edición Windows.

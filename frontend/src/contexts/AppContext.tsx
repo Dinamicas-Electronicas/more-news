@@ -1,9 +1,9 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
 /**
- * App Context - Estado global de la aplicación RSS2
+ * App Context - Estado global de la aplicación More News
  * 
  * Maneja:
  * - Estado de autenticación

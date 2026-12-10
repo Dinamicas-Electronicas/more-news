@@ -1,4 +1,4 @@
-# RSS2 — Base de Datos
+# More News — Base de Datos
 
 > Análisis de PostgreSQL 16 + pgvector y Redis 7.
 > Mediciones tomadas el **2026-10-26 ~18:40 UTC** contra la instancia de producción.

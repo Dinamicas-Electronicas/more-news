@@ -81,10 +81,10 @@ try {
 
     $include = Join-Path $sdk 'build\native\include'
     $loader = Join-Path $sdk 'build\native\x64\WebView2LoaderStatic.lib'
-    $exe = Join-Path $Payload 'RSS2.exe'
+    $exe = Join-Path $Payload 'MoreNews.exe'
 
     # Icono de la aplicacion (barra de tareas, escritorio y Alt+Tab).
-    $icon = Join-Path $PSScriptRoot '..\assets\rss2.ico'
+    $icon = Join-Path $PSScriptRoot '..\assets\more-news.ico'
     if (-not (Test-Path -LiteralPath $icon)) { throw "Falta el icono $icon" }
     $rc = (Get-Command rc.exe -ErrorAction SilentlyContinue).Source
     if (-not $rc) {
@@ -92,18 +92,18 @@ try {
             Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1 -ExpandProperty FullName
     }
     if (-not $rc) { throw 'No se encontro rc.exe (Windows SDK)' }
-    $rcFile = Join-Path $stage 'rss2.rc'
-    $res = Join-Path $stage 'rss2.res'
+    $rcFile = Join-Path $stage 'more-news.rc'
+    $res = Join-Path $stage 'more-news.res'
     Set-Content -LiteralPath $rcFile -Encoding ASCII -Value ('1 ICON "{0}"' -f (Resolve-Path -LiteralPath $icon).Path.Replace('\', '\\'))
     & $rc /nologo /fo $res $rcFile
-    if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el icono de RSS2.' }
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar el icono de More News.' }
 
     Push-Location $stage
     try {
         & cl.exe /nologo /std:c++20 /utf-8 /EHsc /O2 /MT /DUNICODE /D_UNICODE "/I$include" `
             (Join-Path $PSScriptRoot 'main.cpp') $res $loader /link /SUBSYSTEM:WINDOWS "/OUT:$exe" `
             user32.lib gdi32.lib ole32.lib shell32.lib advapi32.lib version.lib shlwapi.lib winhttp.lib uuid.lib
-        if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar RSS2.exe.' }
+        if ($LASTEXITCODE -ne 0) { throw 'No se pudo compilar MoreNews.exe.' }
     } finally {
         Pop-Location
     }

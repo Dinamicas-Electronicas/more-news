@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RSS2 — Agregador multilingüe de noticias RSS
+# More News — Agregador multilingüe de noticias RSS
 # Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 # SPDX-License-Identifier: MIT
 
@@ -16,7 +16,7 @@
 # (ON CONFLICT (url) DO NOTHING), así que se puede ejecutar en cada despliegue.
 #
 # Funciona contra PostgreSQL local. La conexión se toma de DATABASE_URL o de
-# DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS. Si existe `/etc/rss2/rss2.env` o
+# DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASS. Si existe `/etc/more-news/more-news.env` o
 # `.env`, se cargan primero.
 
 set -euo pipefail
@@ -34,9 +34,9 @@ load_env_file() {
 }
 
 # Orden: entorno del proceso, .env del repo y, por último, la instalación
-# nativa de Linux (solo legible por root:rss2).
+# nativa de Linux (solo legible por root:morenews).
 load_env_file "$ROOT_DIR/.env" || true
-load_env_file /etc/rss2/rss2.env || true
+load_env_file /etc/more-news/more-news.env || true
 
 CSV="${1:-feeds.csv}"
 if [ ! -f "$CSV" ]; then
@@ -54,9 +54,9 @@ if [ -n "${DATABASE_URL:-}" ]; then
 else
     export PGHOST="${DB_HOST:-127.0.0.1}"
     export PGPORT="${DB_PORT:-5432}"
-    export PGDATABASE="${DB_NAME:-rss}"
-    export PGUSER="${DB_USER:-rss}"
-    export PGPASSWORD="${DB_PASS:-${PG_PASS:-rss}}"
+    export PGDATABASE="${DB_NAME:-morenews}"
+    export PGUSER="${DB_USER:-morenews}"
+    export PGPASSWORD="${DB_PASS:-${PG_PASS:-morenews}}"
     PSQL=(psql -v ON_ERROR_STOP=1)
 fi
 

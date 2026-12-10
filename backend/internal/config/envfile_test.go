@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -23,16 +23,16 @@ func envTestDir(t *testing.T) string {
 	return dir
 }
 
-// La instalacion Windows lee la configuracion de rss2.env: finales de linea
+// La instalacion Windows lee la configuracion de more-news.env: finales de linea
 // CRLF, rutas con barras invertidas y comentarios. No debe pisar lo que ya
 // viene del entorno (WinSW pasa las variables al proceso del servicio).
 func TestLoadEnvFile(t *testing.T) {
 	dir := envTestDir(t)
-	path := filepath.Join(dir, "rss2.env")
+	path := filepath.Join(dir, "more-news.env")
 	content := "# comentario\r\n" +
 		"SECRET_KEY=desde-el-fichero\r\n" +
-		"RSS2_DATA_DIR=C:\\ProgramData\\RSS2\r\n" +
-		"QUOTED=\"C:\\Program Files\\RSS2\"\r\n" +
+		"MORENEWS_DATA_DIR=C:\\ProgramData\\MoreNews\r\n" +
+		"QUOTED=\"C:\\Program Files\\MoreNews\"\r\n" +
 		"LINEA_SIN_IGUAL\r\n" +
 		"\r\n" +
 		"VACIA=\r\n"
@@ -40,10 +40,10 @@ func TestLoadEnvFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("RSS2_ENV_FILE", path)
+	t.Setenv("MORENEWS_ENV_FILE", path)
 	t.Setenv("SECRET_KEY", "desde-el-entorno")
 	// Aseguramos que las claves que debe rellenar el fichero no esten puestas.
-	clearEnv(t, "RSS2_DATA_DIR")
+	clearEnv(t, "MORENEWS_DATA_DIR")
 	clearEnv(t, "QUOTED")
 	clearEnv(t, "VACIA")
 
@@ -52,10 +52,10 @@ func TestLoadEnvFile(t *testing.T) {
 	if got := os.Getenv("SECRET_KEY"); got != "desde-el-entorno" {
 		t.Fatalf("el fichero no debe pisar el entorno: %q", got)
 	}
-	if got := os.Getenv("RSS2_DATA_DIR"); got != `C:\ProgramData\RSS2` {
-		t.Fatalf("RSS2_DATA_DIR = %q (se esperaba la ruta sin CR)", got)
+	if got := os.Getenv("MORENEWS_DATA_DIR"); got != `C:\ProgramData\MoreNews` {
+		t.Fatalf("MORENEWS_DATA_DIR = %q (se esperaba la ruta sin CR)", got)
 	}
-	if got := os.Getenv("QUOTED"); got != `C:\Program Files\RSS2` {
+	if got := os.Getenv("QUOTED"); got != `C:\Program Files\MoreNews` {
 		t.Fatalf("QUOTED = %q", got)
 	}
 	if v, ok := os.LookupEnv("VACIA"); !ok || v != "" {
@@ -64,7 +64,7 @@ func TestLoadEnvFile(t *testing.T) {
 }
 
 func TestLoadEnvFileMissingIsSilent(t *testing.T) {
-	t.Setenv("RSS2_ENV_FILE", filepath.Join(envTestDir(t), "no-existe.env"))
+	t.Setenv("MORENEWS_ENV_FILE", filepath.Join(envTestDir(t), "no-existe.env"))
 	loadEnvFile() // no debe paniquear ni cambiar nada
 }
 

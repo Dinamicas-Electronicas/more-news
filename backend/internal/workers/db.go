@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -11,8 +11,8 @@ import (
 	"os"
 	"strconv"
 
+	"github.com/Dinamicas-Electronicas/more-news/backend/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/rss2/backend/internal/db"
 )
 
 type Config struct {
@@ -27,9 +27,9 @@ func LoadDBConfig() *Config {
 	return &Config{
 		Host:     getEnv("DB_HOST", "localhost"),
 		Port:     getEnvInt("DB_PORT", 5432),
-		DBName:   getEnv("DB_NAME", "rss"),
-		User:     getEnv("DB_USER", "rss"),
-		Password: getEnv("DB_PASS", "rss"),
+		DBName:   getEnv("DB_NAME", "morenews"),
+		User:     getEnv("DB_USER", "morenews"),
+		Password: getEnv("DB_PASS", "morenews"),
 	}
 }
 

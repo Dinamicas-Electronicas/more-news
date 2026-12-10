@@ -1,4 +1,4 @@
-// RSS2 — Agregador multilingüe de noticias RSS
+// More News — Agregador multilingüe de noticias RSS
 // Copyright (c) 2026 Dinámicas Electrónicas <dinamicas.electronicas@gmail.com>
 // SPDX-License-Identifier: MIT
 
@@ -27,7 +27,7 @@ const account: Record<string, string> = {
   'Introduce tu correo': 'Enter your email',
   'Introduce tu contraseña': 'Enter your password',
   'Contraseña olvidada': 'Forgot password',
-  'Bienvenido a RSS2': 'Welcome to RSS2',
+  'Bienvenido a More News': 'Welcome to More News',
   'Bienvenido de nuevo': 'Welcome back',
   'Crea tu cuenta': 'Create your account',
   'El primer usuario registrado se convierte en administrador automáticamente':
@@ -131,8 +131,8 @@ const account: Record<string, string> = {
   // Asistente de bienvenida
   'Tu agregador de noticias del mundo': 'Your world news aggregator',
   'Pon tu contraseña de administrador': 'Set your administrator password',
-  'Solo la necesitas para administrar RSS2 en este equipo.':
-    'You only need it to manage RSS2 on this computer.',
+  'Solo la necesitas para administrar More News en este equipo.':
+    'You only need it to manage More News on this computer.',
   'Mínimo 6 caracteres': 'At least 6 characters',
   'Mostrar contraseña': 'Show password',
   'Ocultar contraseña': 'Hide password',
@@ -160,13 +160,13 @@ const account: Record<string, string> = {
   'Ocultar servidor manual': 'Hide manual server',
   'Configurar servidor manual': 'Configure server manually',
   'Verificar': 'Verify',
-  'Asegúrate de que el servidor RSS2 esté ejecutándose en tu teléfono.':
-    'Make sure the RSS2 server is running on your phone.',
+  'Asegúrate de que el servidor More News esté ejecutándose en tu teléfono.':
+    'Make sure the More News server is running on your phone.',
   'Continuar': 'Continue',
   'El modo cloud requiere una suscripción activa.':
     'Cloud mode requires an active subscription.',
-  'El modo local requiere tener RSS2 Server instalado en tu dispositivo.':
-    'Local mode requires RSS2 Server installed on your device.',
+  'El modo local requiere tener More News Server instalado en tu dispositivo.':
+    'Local mode requires More News Server installed on your device.',
 }
 
 export default account

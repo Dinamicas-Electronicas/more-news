@@ -1,11 +1,11 @@
-# RSS2 — paquete .deb para Ubuntu (edición Linux nativa).
+# More News — paquete .deb para Ubuntu (edición Linux nativa).
 #
 # Compila el frontend, incrusta la SPA en los binarios Go, empaqueta el .deb,
 # lo prueba de verdad (esquema + API + ingestor) y, en un tag vX.Y.Z o con
 # publish_release, lo publica como GitHub Release junto al MSI de Windows.
 #
 # El pack de IA no va dentro del .deb (son varios GB de modelos): se instala en
-# el equipo destino con `sudo rss2ctl ai install`.
+# el equipo destino con `sudo more-newsctl ai install`.
 
 name: Linux Package
 
@@ -101,7 +101,7 @@ jobs:
       - name: Construir el .deb
         run: |
           ./rss/build-deb.sh --version "${{ steps.ver.outputs.version }}"
-          dpkg-deb -I rss/dist/rss2_*.deb
+          dpkg-deb -I rss/dist/more-news_*.deb
 
       - name: Prueba de humo (esquema + API + ingestor, sin root)
         run: ./rss/tests/smoke-test.sh
@@ -110,17 +110,17 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.install_test == true
         run: |
           set -euo pipefail
-          sudo apt-get install -y ./rss/dist/rss2_*.deb
-          sudo rss2ctl verify
-          url="$(rss2ctl url)"
+          sudo apt-get install -y ./rss/dist/more-news_*.deb
+          sudo more-newsctl verify
+          url="$(more-newsctl url)"
           echo "URL de la instalación de prueba: $url"
           curl -fsS "$url/health"
           curl -fsS "$url/" | grep -q 'id="root"'
           # La desinstalación no debe llevarse los datos por delante.
-          sudo apt-get purge -y rss2
-          # /var/lib/rss2 es 0750 rss2:rss2: hay que comprobarlo como root.
-          sudo test -f /var/lib/rss2/install-ok.txt
-          if systemctl list-unit-files 'rss2-*' --no-pager | grep -q 'rss2-.*\.service'; then
+          sudo apt-get purge -y more-news
+          # /var/lib/more-news es 0750 morenews:morenews: hay que comprobarlo como root.
+          sudo test -f /var/lib/more-news/install-ok.txt
+          if systemctl list-unit-files 'more-news-*' --no-pager | grep -q 'more-news-.*\.service'; then
             echo "::error::Quedaron unidades systemd tras purgar."
             exit 1
           fi
@@ -128,20 +128,20 @@ jobs:
       - name: Checksums
         run: |
           cd rss/dist
-          sha256sum rss2_*.deb > SHA256SUMS-linux.txt
+          sha256sum more-news_*.deb > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
 
       - name: Subir artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: RSS2-Linux-DEB
-          path: rss/dist/rss2_*_amd64.deb
+          name: MoreNews-Linux-DEB
+          path: rss/dist/more-news_*_amd64.deb
           if-no-files-found: error
 
       - name: Subir checksums
         uses: actions/upload-artifact@v4
         with:
-          name: RSS2-Linux-SHA256
+          name: MoreNews-Linux-SHA256
           path: rss/dist/SHA256SUMS-linux.txt
           if-no-files-found: error
 
@@ -161,12 +161,12 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: RSS2-Linux-DEB
+          name: MoreNews-Linux-DEB
           path: release
 
       - uses: actions/download-artifact@v4
         with:
-          name: RSS2-Linux-SHA256
+          name: MoreNews-Linux-SHA256
           path: release
 
       - name: Comprobar el límite de GitHub Releases
@@ -183,7 +183,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', needs.build.outputs.version) }}
-          name: RSS2 ${{ needs.build.outputs.version }}
+          name: More News ${{ needs.build.outputs.version }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           fail_on_unmatched_files: true

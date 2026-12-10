@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# RSS2 — runner de migraciones sobre la base del compose.
+# More News — runner de migraciones sobre la base del compose.
 #
 #   ./scripts/migrations.sh status     # que falta / que cambio
 #   ./scripts/migrations.sh apply      # aplica lo pendiente y lo registra
@@ -26,8 +26,8 @@ if [[ -f .env ]]; then
     set +a
 fi
 
-DB_USER="${POSTGRES_USER:-rss}"
-DB_NAME="${POSTGRES_DB:-rss}"
+DB_USER="${POSTGRES_USER:-morenews}"
+DB_NAME="${POSTGRES_DB:-morenews}"
 INIT_DIR="$ROOT_DIR/init-db"
 LEDGER="$INIT_DIR/73-schema-migrations.sql"
 MODE="${1:-status}"
