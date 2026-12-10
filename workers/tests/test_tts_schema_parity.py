@@ -67,12 +67,17 @@ EXPECTED_TABLES = {
 }
 
 
+def only_tts(tables: dict) -> dict:
+    """``database/schema.sql`` es monolítico; aquí solo importan las tts_*."""
+    return {name: cols for name, cols in tables.items() if name.startswith("tts_")}
+
+
 @pytest.mark.parametrize("path", SQL_FILES, ids=["schema"])
 def test_sql_files_have_the_same_tables(path):
     if not os.path.isfile(path):
         pytest.skip("Fichero de esquema no encontrado: %s" % path)
     with open(path, "r", encoding="utf-8") as handle:
-        tables = extract_tables(handle.read())
+        tables = only_tts(extract_tables(handle.read()))
     assert set(tables) == EXPECTED_TABLES
 
 
@@ -81,7 +86,7 @@ def test_python_ddl_matches_the_sql_files(path):
     if not os.path.isfile(path):
         pytest.skip("Fichero de esquema no encontrado: %s" % path)
     with open(path, "r", encoding="utf-8") as handle:
-        sql_tables = extract_tables(handle.read())
+        sql_tables = only_tts(extract_tables(handle.read()))
     python_tables = extract_tables_from_ddl(DDL_STATEMENTS)
 
     assert set(python_tables) == set(sql_tables), "Las tablas no coinciden"
