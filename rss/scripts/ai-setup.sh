@@ -30,6 +30,13 @@ MODELS="$AI/models"
 
 mkdir -p "$MODELS" "$HF" "$MORENEWS_LOG"
 
+# sentence-transformers comprueba rutas relativas (p. ej.
+# "sentence-transformers/<modelo>/modules.json") antes de descargar. Si el
+# proceso hereda un CWD al que morenews no puede acceder (típico: /home/<otro>
+# al lanzar `sudo more-newsctl ai install`), ese stat lanza PermissionError.
+# Trabajar siempre desde el directorio del pack, que es suyo.
+cd "$AI"
+
 compatible_python() {
     case "$1" in
         3.11|3.12) return 0 ;;

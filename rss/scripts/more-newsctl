@@ -377,8 +377,8 @@ EOF
 
     if [ -z "$(nvidia_lib_path)" ]; then
         printf 'Instalando cuBLAS y cuDNN en el venv (~2 GB, una sola vez)…\n'
-        if ! runuser -u morenews -- "$venv/bin/pip" install --quiet --upgrade \
-                nvidia-cublas-cu12 nvidia-cudnn-cu12; then
+        if ! runuser -u morenews -- sh -c 'cd "$1" && shift && exec "$@"' _ "$MORENEWS_STATE" \
+                "$venv/bin/pip" install --quiet --upgrade nvidia-cublas-cu12 nvidia-cudnn-cu12; then
             printf 'No se pudieron instalar nvidia-cublas-cu12 / nvidia-cudnn-cu12.\n' >&2
             exit 1
         fi
